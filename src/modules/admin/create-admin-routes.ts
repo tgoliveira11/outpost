@@ -50,6 +50,9 @@ export function createAdminRoutes(getServices: () => OutpostAdminServices | Prom
         "GET",
       ),
     },
+    adminAudit: {
+      GET: lazyServiceRoute(getServices, () => import("./handlers/admin-audit.js"), "GET"),
+    },
   };
 }
 

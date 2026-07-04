@@ -51,6 +51,7 @@ Details: [api.md](./api.md), [nextjs.md](./nextjs.md).
 | `POST` | `/admin/config` | Set config override |
 | `DELETE` | `/admin/config` | Clear override |
 | `GET` | `/admin/observability` | Queue depth, last worker run, OTel catalog |
+| `GET` | `/admin/audit?messageId=` | Append-only audit timeline for one message |
 
 Protected by host-provided `requireAdmin`. See [admin.md](./admin.md).
 
@@ -59,7 +60,7 @@ Protected by host-provided `requireAdmin`. See [admin.md](./admin.md).
 | Component | Typical route | Purpose |
 |---|---|---|
 | `AdminPanelPage` | `/admin` | Overview |
-| `AdminQueuePage` | `/admin/queue` | Queue + run worker |
+| `AdminQueuePage` | `/admin/queue` | Queue, pipeline config summary, last error, audit trail, run worker |
 | `AdminConfigPage` | `/admin/config` | Vault/env overrides |
 | `AdminObservabilityPage` | `/admin/observability` | Metrics / depth |
 
