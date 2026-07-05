@@ -84,6 +84,29 @@ describe("Outpost admin", () => {
     const body = await res.json();
     expect(body.queued.length).toBeGreaterThanOrEqual(1);
     expect(body.counts.queued).toBeGreaterThanOrEqual(1);
+    expect(body.queued[0]).toHaveProperty("lastError");
+  });
+
+  it("admin audit GET returns events for a message", async () => {
+    const sent = await outpost.send({
+      idempotencyKey: "admin-audit-test-1",
+      to: "audit@example.com",
+      subject: "Audit me",
+      html: "<p>Hi</p>",
+    });
+
+    const res = await admin.routes.adminAudit.GET(
+      new Request(`http://localhost/admin/audit?messageId=${sent.id}`),
+    );
+    expect(res.status).toBe(200);
+    const body = await res.json();
+    expect(body.messageId).toBe(sent.id);
+    expect(body.events.some((e: { eventType: string }) => e.eventType === "enqueued")).toBe(true);
+  });
+
+  it("admin audit GET requires messageId", async () => {
+    const res = await admin.routes.adminAudit.GET(new Request("http://localhost/admin/audit"));
+    expect(res.status).toBe(400);
   });
 
   it("admin worker POST runs tickSend", async () => {

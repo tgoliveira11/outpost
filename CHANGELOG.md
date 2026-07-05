@@ -9,8 +9,12 @@ Conventions for contributors and agents: [docs/contributing.md](./docs/contribut
 
 ## [Unreleased]
 
+## [1.2.1] - 2026-07-04
+
 ### Added
 
+- Admin queue page: effective pipeline config card, **Last error** column, per-message **audit trail** modal.
+- `GET /admin/audit?messageId=` admin endpoint for message audit timelines.
 - CI branch-prefix check (`feature/`, `fix/`, `docs/`, `chore/`) on pull requests.
 - `docs/contributing.md`, `docs/repo-settings.md`, `CONTRIBUTING.md`, and Cursor
   rules for branch/PR/publish workflow.

@@ -31,7 +31,7 @@ classes are scanned.
 | Page | Route suffix | Description |
 |---|---|---|
 | `AdminPanelPage` | `/admin` | Overview cards |
-| `AdminQueuePage` | `/admin/queue` | Queued/sending/failed messages + **Run send worker** |
+| `AdminQueuePage` | `/admin/queue` | Queued/sending/failed messages, **pipeline config** summary, **last error**, **audit trail**, + **Run send worker** |
 | `AdminConfigPage` | `/admin/config` | Vault/env settings — priority **admin → env.local → default** |
 | `AdminObservabilityPage` | `/admin/observability` | Queue depth, last worker run, OTel metric catalog |
 
@@ -73,6 +73,9 @@ export const DELETE = outpostAdmin.routes.adminConfig.DELETE;
 
 // app/api/outpost/admin/observability/route.ts
 export const GET = outpostAdmin.routes.adminObservability.GET;
+
+// app/api/outpost/admin/audit/route.ts
+export const GET = outpostAdmin.routes.adminAudit.GET;
 ```
 
 Run the `outpost_admin_config_overrides` migration (see `drizzle/`) before using
@@ -94,12 +97,11 @@ the config page.
 | Create API key | `outpost.keys.create({ label, scopes })` | — | `keys:manage` |
 | Revoke API key | `outpost.keys.revoke(id)` | — | `keys:manage` |
 | List API keys | `outpost.keys.list()` | — | `keys:manage` |
-| Audit trail for a message | `outpost.deps.audit.listForMessage(id)` | — | (server-side) |
+| Audit trail for a message | `outpost.deps.audit.listForMessage(id)` | `GET /api/outpost/admin/audit?messageId=` | (admin auth) |
 
-> Key management and audit listing are intentionally **not** exposed as HTTP
-> endpoints by default — they are high-privilege operations you should gate
-> behind your app's own admin authentication and call server-side via the
-> client. Add HTTP routes for them only if your architecture requires it.
+> Key management is intentionally **not** exposed as HTTP by default. Audit
+> listing is available on the **admin** API (gated by `requireAdmin`), not on
+> the public Outpost API key routes.
 
 ## Inspection respects encryption
 
@@ -139,5 +141,7 @@ driven from your OpenTelemetry metrics backend — see
 
 Every state-changing operation appends an immutable audit event (actor, type,
 timestamp, redactable detail). The audit trail survives PII redaction and has an
-independent (longer) retention than operational data. Read it server-side via
-`outpost.deps.audit.listForMessage(messageId)` to render a per-message timeline.
+independent (longer) retention than operational data. In the admin UI, open
+**View** on a queue row to load the timeline via
+`GET /api/outpost/admin/audit?messageId=…`, or call
+`outpost.deps.audit.listForMessage(messageId)` server-side.
