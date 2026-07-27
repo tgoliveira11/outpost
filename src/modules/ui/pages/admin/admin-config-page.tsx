@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect, useCallback } from "react";
+import { useState, useEffect, useCallback, type ReactNode } from "react";
 import Link from "next/link";
 import { PageShell } from "../../layouts/page-shell.js";
 import { Button } from "../../primitives/button.js";
@@ -12,7 +12,7 @@ import { LoadingState } from "../../primitives/loading-state.js";
 import { Input } from "../../primitives/input.js";
 import { useUiPaths } from "../use-page-ui.js";
 
-type ConfigKey = {
+export type ConfigKey = {
   key: string;
   source: "admin" | "env" | "default";
   value: unknown;
@@ -22,6 +22,38 @@ type ConfigKey = {
 type AdminConfigPageProps = {
   apiBase?: string;
 };
+
+export type AdminConfigLoadState =
+  | { status: "pending" }
+  | { status: "ready"; configKeys: ConfigKey[] }
+  | { status: "error"; message: string };
+
+type AdminConfigLoadBoundaryProps = {
+  state: AdminConfigLoadState;
+  onRetry: () => void;
+  children: (configKeys: ConfigKey[]) => ReactNode;
+};
+
+export function AdminConfigLoadBoundary({ state, onRetry, children }: AdminConfigLoadBoundaryProps) {
+  if (state.status === "pending") {
+    return <LoadingState label="Loading config" />;
+  }
+
+  if (state.status === "error") {
+    return (
+      <Alert variant="danger">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <span>{state.message}</span>
+          <Button variant="secondary" onClick={onRetry}>
+            Retry
+          </Button>
+        </div>
+      </Alert>
+    );
+  }
+
+  return children(state.configKeys);
+}
 
 function sourceBadge(source: ConfigKey["source"]) {
   if (source === "admin") return <Badge variant="info">admin</Badge>;
@@ -37,25 +69,25 @@ function valueDisplay(value: unknown, secret?: boolean): string {
 
 export function AdminConfigPage({ apiBase = "/api/outpost" }: AdminConfigPageProps) {
   const resolved = useUiPaths();
-  const [configKeys, setConfigKeys] = useState<ConfigKey[]>([]);
-  const [isLoading, setIsLoading] = useState(true);
-  const [error, setError] = useState("");
+  const [loadState, setLoadState] = useState<AdminConfigLoadState>({ status: "pending" });
+  const [actionError, setActionError] = useState("");
   const [editingKey, setEditingKey] = useState<string | null>(null);
   const [editValue, setEditValue] = useState("");
   const [saving, setSaving] = useState(false);
 
   const load = useCallback(async () => {
-    setIsLoading(true);
-    setError("");
+    setLoadState({ status: "pending" });
+    setActionError("");
     try {
       const res = await fetch(`${apiBase}/admin/config`);
       if (!res.ok) throw new Error("Failed to load");
       const data = await res.json();
-      setConfigKeys(data.keys ?? []);
+      setLoadState({
+        status: "ready",
+        configKeys: Array.isArray(data.keys) ? data.keys : [],
+      });
     } catch {
-      setError("Failed to load configuration.");
-    } finally {
-      setIsLoading(false);
+      setLoadState({ status: "error", message: "Failed to load configuration." });
     }
   }, [apiBase]);
 
@@ -78,7 +110,7 @@ export function AdminConfigPage({ apiBase = "/api/outpost" }: AdminConfigPagePro
 
   async function saveEdit(key: string) {
     setSaving(true);
-    setError("");
+    setActionError("");
     try {
       const res = await fetch(`${apiBase}/admin/config`, {
         method: "POST",
@@ -92,7 +124,7 @@ export function AdminConfigPage({ apiBase = "/api/outpost" }: AdminConfigPagePro
       setEditingKey(null);
       await load();
     } catch (e) {
-      setError(e instanceof Error ? e.message : "Failed to save.");
+      setActionError(e instanceof Error ? e.message : "Failed to save.");
     } finally {
       setSaving(false);
     }
@@ -100,15 +132,20 @@ export function AdminConfigPage({ apiBase = "/api/outpost" }: AdminConfigPagePro
 
   async function resetOverride(key: string) {
     setSaving(true);
+    setActionError("");
     try {
-      await fetch(`${apiBase}/admin/config`, {
+      const res = await fetch(`${apiBase}/admin/config`, {
         method: "DELETE",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ key }),
       });
+      if (!res.ok) {
+        const data = await res.json().catch(() => ({}));
+        throw new Error(data.error ?? "Reset failed");
+      }
       await load();
-    } catch {
-      setError("Failed to reset override.");
+    } catch (e) {
+      setActionError(e instanceof Error ? e.message : "Failed to reset override.");
     } finally {
       setSaving(false);
     }
@@ -128,107 +165,107 @@ export function AdminConfigPage({ apiBase = "/api/outpost" }: AdminConfigPagePro
         title="Configuration"
         description="Priority: admin override → env.local → package default. Secrets are masked in the UI."
         action={
-          <Button variant="secondary" onClick={load} disabled={isLoading}>
-            Refresh
+          <Button variant="secondary" onClick={load} disabled={loadState.status === "pending"}>
+            {loadState.status === "pending" ? "Loading…" : "Refresh"}
           </Button>
         }
       />
 
-      {error && (
+      {actionError && (
         <Alert variant="danger" className="mb-4">
-          {error}
+          {actionError}
         </Alert>
       )}
 
-      {isLoading ? (
-        <LoadingState label="Loading config" />
-      ) : (
-        <Card className="overflow-hidden">
-          <CardHeader>
-            <CardTitle>Vault & environment settings</CardTitle>
-            <CardDescription>
-              Keys mirror `.env.example` and `createOutpost` options. Admin overrides persist in the database.
-            </CardDescription>
-          </CardHeader>
-          <div className="overflow-x-auto">
-            <table className="w-full text-sm">
-              <thead className="border-b border-[var(--border)] bg-[var(--card-muted)]">
-                <tr>
-                  <th className="px-4 py-2 text-left font-medium text-[var(--muted)]">Key</th>
-                  <th className="px-4 py-2 text-left font-medium text-[var(--muted)]">Source</th>
-                  <th className="px-4 py-2 text-left font-medium text-[var(--muted)]">Value</th>
-                  <th className="px-4 py-2" />
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-[var(--border)]">
-                {configKeys.map((ck) => (
-                  <tr key={ck.key} className="hover:bg-[var(--card-muted)]">
-                    <td className="px-4 py-3 font-mono text-xs">{ck.key}</td>
-                    <td className="px-4 py-3">{sourceBadge(ck.source)}</td>
-                    <td className="px-4 py-3">
-                      {editingKey === ck.key ? (
-                        <Input
-                          className="h-7 text-xs"
-                          type={ck.secret ? "password" : "text"}
-                          placeholder={ck.secret ? "Enter new value" : undefined}
-                          value={editValue}
-                          onChange={(e) => setEditValue(e.target.value)}
-                          onKeyDown={(e) => {
-                            if (e.key === "Enter") void saveEdit(ck.key);
-                            if (e.key === "Escape") setEditingKey(null);
-                          }}
-                          autoFocus
-                        />
-                      ) : (
-                        <span className="font-mono text-xs">{valueDisplay(ck.value, ck.secret)}</span>
-                      )}
-                    </td>
-                    <td className="px-4 py-3 text-right">
-                      <div className="flex items-center justify-end gap-2">
+      <AdminConfigLoadBoundary state={loadState} onRetry={load}>
+        {(configKeys) => (
+          <Card className="overflow-hidden">
+            <CardHeader>
+              <CardTitle>Vault & environment settings</CardTitle>
+              <CardDescription>
+                Keys mirror `.env.example` and `createOutpost` options. Admin overrides persist in the database.
+              </CardDescription>
+            </CardHeader>
+            <div className="overflow-x-auto">
+              <table className="w-full text-sm">
+                <thead className="border-b border-[var(--border)] bg-[var(--card-muted)]">
+                  <tr>
+                    <th className="px-4 py-2 text-left font-medium text-[var(--muted)]">Key</th>
+                    <th className="px-4 py-2 text-left font-medium text-[var(--muted)]">Source</th>
+                    <th className="px-4 py-2 text-left font-medium text-[var(--muted)]">Value</th>
+                    <th className="px-4 py-2" />
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-[var(--border)]">
+                  {configKeys.map((ck) => (
+                    <tr key={ck.key} className="hover:bg-[var(--card-muted)]">
+                      <td className="px-4 py-3 font-mono text-xs">{ck.key}</td>
+                      <td className="px-4 py-3">{sourceBadge(ck.source)}</td>
+                      <td className="px-4 py-3">
                         {editingKey === ck.key ? (
-                          <>
-                            <Button
-                              variant="primary"
-                              className="text-xs"
-                              disabled={saving}
-                              onClick={() => saveEdit(ck.key)}
-                            >
-                              {saving ? "Saving…" : "Save"}
-                            </Button>
-                            <Button
-                              variant="secondary"
-                              className="text-xs"
-                              onClick={() => setEditingKey(null)}
-                            >
-                              Cancel
-                            </Button>
-                          </>
+                          <Input
+                            className="h-7 text-xs"
+                            type={ck.secret ? "password" : "text"}
+                            placeholder={ck.secret ? "Enter new value" : undefined}
+                            value={editValue}
+                            onChange={(e) => setEditValue(e.target.value)}
+                            onKeyDown={(e) => {
+                              if (e.key === "Enter") void saveEdit(ck.key);
+                              if (e.key === "Escape") setEditingKey(null);
+                            }}
+                            autoFocus
+                          />
                         ) : (
-                          <>
-                            <Button variant="secondary" className="text-xs" onClick={() => startEdit(ck)}>
-                              Edit
-                            </Button>
-                            {ck.source === "admin" && (
+                          <span className="font-mono text-xs">{valueDisplay(ck.value, ck.secret)}</span>
+                        )}
+                      </td>
+                      <td className="px-4 py-3 text-right">
+                        <div className="flex items-center justify-end gap-2">
+                          {editingKey === ck.key ? (
+                            <>
                               <Button
-                                variant="danger"
+                                variant="primary"
                                 className="text-xs"
                                 disabled={saving}
-                                onClick={() => resetOverride(ck.key)}
+                                onClick={() => saveEdit(ck.key)}
                               >
-                                Reset
+                                {saving ? "Saving…" : "Save"}
                               </Button>
-                            )}
-                          </>
-                        )}
-                      </div>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        </Card>
-      )}
+                              <Button
+                                variant="secondary"
+                                className="text-xs"
+                                onClick={() => setEditingKey(null)}
+                              >
+                                Cancel
+                              </Button>
+                            </>
+                          ) : (
+                            <>
+                              <Button variant="secondary" className="text-xs" onClick={() => startEdit(ck)}>
+                                Edit
+                              </Button>
+                              {ck.source === "admin" && (
+                                <Button
+                                  variant="danger"
+                                  className="text-xs"
+                                  disabled={saving}
+                                  onClick={() => resetOverride(ck.key)}
+                                >
+                                  Reset
+                                </Button>
+                              )}
+                            </>
+                          )}
+                        </div>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </Card>
+        )}
+      </AdminConfigLoadBoundary>
     </PageShell>
   );
 }

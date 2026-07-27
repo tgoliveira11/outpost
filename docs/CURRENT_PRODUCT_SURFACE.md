@@ -61,7 +61,7 @@ Protected by host-provided `requireAdmin`. See [admin.md](./admin.md).
 |---|---|---|
 | `AdminPanelPage` | `/admin` | Overview |
 | `AdminQueuePage` | `/admin/queue` | Queue, pipeline config summary, last error, audit trail, run worker |
-| `AdminConfigPage` | `/admin/config` | Vault/env overrides |
+| `AdminConfigPage` | `/admin/config` | Vault/env overrides; exclusive loading, ready, and retryable error states prevent unavailable data from appearing as an empty configuration |
 | `AdminObservabilityPage` | `/admin/observability` | Metrics / depth |
 
 ## Workers (`@tgoliveira/outpost/workers`)

@@ -9,6 +9,13 @@ Conventions for contributors and agents: [docs/contributing.md](./docs/contribut
 
 ## [Unreleased]
 
+### Fixed
+
+- `AdminConfigPage` now models configuration loading as exclusive pending,
+  ready, or error states. Failed initial loads and refreshes no longer render a
+  misleading empty configuration table, and the error state provides an
+  explicit retry action.
+
 ## [1.2.1] - 2026-07-04
 
 ### Added
