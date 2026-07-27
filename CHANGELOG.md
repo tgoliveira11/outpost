@@ -9,6 +9,8 @@ Conventions for contributors and agents: [docs/contributing.md](./docs/contribut
 
 ## [Unreleased]
 
+## [1.2.2] - 2026-07-27
+
 ### Fixed
 
 - `AdminConfigPage` now models configuration loading as exclusive pending,
