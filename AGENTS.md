@@ -258,6 +258,78 @@ pass it in `providers: [...]`. Nothing in the core changes.
 To **swap storage**: implement the repository ports
 (`src/ports/repositories.ts`). The Drizzle adapter is one implementation.
 
+## Developing Outpost (agents working in this repo)
+
+The sections above tell an application how to **use** Outpost. This section is
+for agents **changing** this repository. One primary Grok Build conversation is
+the engineering orchestrator. Do not add an orchestration framework, a custom
+task engine, or a second documentation tree.
+
+### Context
+
+- Product shape and ADRs: `docs/architecture.md`, `docs/adr/`, `docs/tdr.md`.
+  Code and tests are the current behavior. ADRs and the design record are the
+  intended behavior. When they disagree, say so and escalate. Do not treat a
+  proposal as an approved requirement.
+- Open work and lessons: `docs/backlog.md`, `docs/engineering-memory.md`.
+- Detailed discovery evidence stays outside this repo, under the local
+  discovery workspace. Do not copy credentials, raw logs, or exploit detail
+  into git.
+
+### Commands
+
+CI and the discovery baseline use Node 20. The machine default may differ.
+Run `npm run validate` with Node 20 (`fnm exec --using=20 -- npm run validate`
+when fnm is installed). `npm test` is the source-graph suite. `npm run lint`
+is `tsc --noEmit`. A change that can ship must also be checked on the built
+package (`npm run build`, then a local `npm pack` install). See
+`.agents/skills/artifact-validation/SKILL.md`. Do not publish.
+
+### Delegation
+
+Simple, local edits stay in the primary conversation. For cross-cutting,
+security, provider, or release-sensitive work, delegate to the project
+subagents in `.cursor/agents/`. Specialists:
+
+| Agent | Use |
+|---|---|
+| `architect` | Read-only design and invariant analysis |
+| `core-engineer` | Domain, application, and worker behavior |
+| `security-engineer` | Read-only review, or an explicitly assigned security change |
+| `integration-engineer` | Providers, webhooks, HTTP, Next.js, admin UI |
+| `platform-engineer` | Package, CI proposal, release process. Do not dispatch publish |
+| `quality-engineer` | Tests and coverage. Does not rewrite the implementation it is checking |
+| `technical-reviewer` | Read-only review of a finished change |
+
+Give each subagent the task, the allowed paths, and the acceptance check.
+Do not give two agents write access to the same files. Parallelize only
+independent paths. Use a separate isolated copy only when concurrent edits
+would otherwise collide. `model: inherit` means the parent model. It is not
+proof of which model ran. Use Grok 4.7. If a delegation would select another
+model, stop and report that.
+
+Skills in `.agents/skills/` are procedures, not permissions. `implement-task`
+is the default workflow for a product change. Load a skill by name when its
+description matches. Do not auto-load every skill for a one-file edit.
+
+### Human approval
+
+Ask the human before architectural changes, new security or privacy behavior,
+public API or package-export changes, dependency changes, CI or release
+changes, and any commit, push, pull request, or publish. Branch creation
+follows `docs/contributing.md`. Commits and pull requests happen only when
+asked.
+
+### Learning
+
+After a verified surprise (a test that passed in source and failed in `dist/`,
+a doc that contradicts code), add a short lesson to `docs/engineering-memory.md`
+when the human agrees. Do not record session ids, host paths, or secrets there.
+
+`.cursor/` and `.agents/` are not in the npm `files` list. `AGENTS.md` is
+published. Keep consumer instructions accurate and keep private evidence out
+of this file.
+
 ## Contributing to this repo (agents & humans)
 
 If you are **changing Outpost itself** (not integrating it), read these before
@@ -273,6 +345,10 @@ you branch:
   `## [Unreleased]`
 - [docs/repo-settings.md](./docs/repo-settings.md) — GitHub branch protection
   and `npmjs` environment
+- [docs/backlog.md](./docs/backlog.md) — open product work. Current behavior is not a promise to change it
+- [docs/engineering-memory.md](./docs/engineering-memory.md) — verified lessons
+- [.cursor/agents/](./.cursor/agents/) — project subagents
+- [.agents/skills/](./.agents/skills/) — task skills
 - [.cursor/rules/](./.cursor/rules/) — Cursor guardrails when present
 
 Hard rules: branch from `main` with `feature/`/`fix/`/`docs/`/`chore/` prefixes;
