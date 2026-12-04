@@ -1,0 +1,18 @@
+---
+name: provider-integration
+description: Email provider and webhook work in Outpost. Use when editing Resend, SMTP, webhook ingest, or adding a provider behind the EmailProvider port.
+---
+
+# Providers
+
+Implement `EmailProvider` in `src/ports/email-provider.ts` and pass it in `providers`. Do not branch the core on a vendor name except where the port already returns a provider id.
+
+Resend: HTTP via `fetch`, no SDK. `Idempotency-Key` is the message id. Webhooks use the Svix signature and `webhookSecret`. A 409 from Resend is classified permanent in the adapter source. The built package may still retry it because of the separate `ProviderError` class. Do not "fix" that unless the task is that defect.
+
+SMTP and Mailpit: no webhook and no idempotency key. Lifecycle stops at `sent`.
+
+Ingest verifies, records the raw event, then looks up `providerMessageId`. If the id is not stored yet, the event is not applied later. Duplicate deliveries append again. There is no timestamp freshness window in the verifier.
+
+Tests must not send real mail. Stub `fetch` or use `FakeEmailProvider`.
+
+References: `docs/adr/0008-channel-agnostic-core-email-only.md`, `src/adapters/providers/resend.ts`, `src/application/ingest-webhook.ts`.
