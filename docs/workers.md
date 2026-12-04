@@ -122,6 +122,24 @@ conservative:
 - Audit events have an independent, longer TTL (`auditTtlDays`, default 365) and
   are deleted separately.
 
+### start / stop while a tick is in flight
+
+This lifecycle applies to **RetentionWorker only**. Do not assume the same
+serialization on `SendWorker`.
+
+- `start()` is idempotent: a second call while already running is a no-op.
+- `stop()` clears the scheduled timer and prevents a new tick from starting. It
+  does **not** cancel a tick that is already in flight.
+- If `stop()` then `start()` happen while that tick is still pending, the
+  in-flight work finishes once. No second `execute()` runs for the same tick.
+  When it completes and the worker is running again, a **single** timer is
+  armed for the next interval.
+- The follow-up is always `setTimeout` (including `intervalMs` 0 or negative,
+  which follow `setTimeout` delay semantics) so the loop yields instead of
+  stacking synchronous ticks.
+- A thrown tick is logged and does not leave a second loop behind.
+- Manual `tick()` for cron / route-handler deployments is unchanged.
+
 ## Vercel Cron example
 
 Define two cron routes and schedule them in `vercel.json`. Both must run on the

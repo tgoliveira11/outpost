@@ -11,11 +11,18 @@ export interface RetentionWorkerOptions {
  * (TDR §3.9). Like the send worker it offers both a long-running `start()`
  * loop and a single `tick()` for cron/route-handler deployments. It only ever
  * touches terminal, aged rows, so it is safe to run alongside the send worker.
+ *
+ * Loop lifecycle (`start` / `stop`) is serialized on this class only. A tick
+ * already in flight is not cancelled by `stop()`, and a later `start()` does
+ * not run a second tick while that work is pending. The next interval is always
+ * armed with `setTimeout`, including `intervalMs` 0, so the loop yields.
+ * `SendWorker` does not inherit this guarantee.
  */
 export class RetentionWorker {
   private readonly purge: PurgeRetention;
   private running = false;
   private timer: ReturnType<typeof setTimeout> | null = null;
+  private inFlight = false;
 
   constructor(
     private readonly deps: CoreDeps,
@@ -31,25 +38,39 @@ export class RetentionWorker {
   start(): void {
     if (this.running) return;
     this.running = true;
-    const interval = this.options.intervalMs ?? 60 * 60 * 1000;
-    const loop = async () => {
-      if (!this.running) return;
-      try {
-        await this.tick();
-      } catch (err) {
-        this.deps.logger.log("error", "retention worker tick failed", {
-          error: err instanceof Error ? err.message : String(err),
-        });
-      } finally {
-        if (this.running) this.timer = setTimeout(loop, interval);
-      }
-    };
-    void loop();
+    void this.runLoopTick();
   }
 
   stop(): void {
     this.running = false;
-    if (this.timer) clearTimeout(this.timer);
-    this.timer = null;
+    if (this.timer !== null) {
+      clearTimeout(this.timer);
+      this.timer = null;
+    }
+  }
+
+  private intervalMs(): number {
+    return this.options.intervalMs ?? 60 * 60 * 1000;
+  }
+
+  private async runLoopTick(): Promise<void> {
+    if (this.inFlight) return;
+    if (!this.running) return;
+    this.inFlight = true;
+    try {
+      await this.tick();
+    } catch (err) {
+      this.deps.logger.log("error", "retention worker tick failed", {
+        error: err instanceof Error ? err.message : String(err),
+      });
+    } finally {
+      this.inFlight = false;
+      if (this.running) {
+        this.timer = setTimeout(() => {
+          this.timer = null;
+          void this.runLoopTick();
+        }, this.intervalMs());
+      }
+    }
   }
 }
