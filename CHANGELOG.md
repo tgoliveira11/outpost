@@ -9,6 +9,13 @@ Conventions for contributors and agents: [docs/contributing.md](./docs/contribut
 
 ## [Unreleased]
 
+### Fixed
+
+- RetentionWorker no longer starts a second loop when `stop()` then `start()`
+  happen while a tick is still in flight. `stop()` does not cancel in-flight
+  work. Follow-up scheduling always uses `setTimeout` (including `intervalMs`
+  0). See [workers.md](./docs/workers.md).
+
 ## [1.2.2] - 2026-07-27
 
 ### Fixed
