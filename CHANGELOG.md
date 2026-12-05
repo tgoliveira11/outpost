@@ -11,6 +11,10 @@ Conventions for contributors and agents: [docs/contributing.md](./docs/contribut
 
 ### Fixed
 
+- SMTP with `auth` requires `secure: true`. Mailpit without `auth` can still
+  omit TLS. `transportOptions` cannot replace `host`, `port`, `secure`, or
+  `auth`, and cannot set `tls.rejectUnauthorized` to false or pass a truthy
+  `url` or `service`.
 - New AES-GCM and hybrid envelopes are authenticated to the message id and the
   column (`recipient` or `body`). Opening a bound envelope with another id or
   the other column fails. `keyId` is checked when the envelope has one and the

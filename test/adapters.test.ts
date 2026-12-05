@@ -47,6 +47,120 @@ describe("SmtpEmailProvider", () => {
   it("uses a custom provider name", () => {
     expect(new SmtpEmailProvider({ host: "h", port: 25, from: "f@x.com", name: "mailpit" }).name).toBe("mailpit");
   });
+
+  it("requires TLS when auth is set and refuses options that disable verification", () => {
+    const auth = { user: "u", pass: "p" };
+    expect(() => new SmtpEmailProvider({ host: "h", port: 587, from: "f@x.com", auth })).toThrow(
+      /requires secure: true/,
+    );
+    expect(
+      () => new SmtpEmailProvider({ host: "h", port: 587, from: "f@x.com", auth, secure: false }),
+    ).toThrow(/requires secure: true/);
+    expect(
+      () =>
+        new SmtpEmailProvider({
+          host: "h",
+          port: 587,
+          from: "f@x.com",
+          auth,
+          secure: false,
+          name: "mailpit",
+        }),
+    ).toThrow(/requires secure: true/);
+    expect(
+      () =>
+        new SmtpEmailProvider({
+          host: "h",
+          port: 465,
+          from: "f@x.com",
+          auth,
+          secure: true,
+          transportOptions: { url: "smtp://user:pass@127.0.0.1:25" },
+        }),
+    ).toThrow(/refuses transportOptions.url/);
+    expect(
+      () =>
+        new SmtpEmailProvider({
+          host: "h",
+          port: 465,
+          from: "f@x.com",
+          auth,
+          secure: true,
+          transportOptions: { service: "Disroot" },
+        }),
+    ).toThrow(/refuses transportOptions.service/);
+    expect(
+      () =>
+        new SmtpEmailProvider({
+          host: "h",
+          port: 1025,
+          from: "f@x.com",
+          transportOptions: { tls: { rejectUnauthorized: false } },
+        }),
+    ).toThrow(/rejectUnauthorized/);
+    expect(
+      () =>
+        new SmtpEmailProvider({
+          host: "localhost",
+          port: 1025,
+          from: "f@x.com",
+          secure: false,
+        }),
+    ).not.toThrow();
+    expect(
+      () =>
+        new SmtpEmailProvider({
+          host: "localhost",
+          port: 465,
+          from: "f@x.com",
+          auth,
+          secure: true,
+          transportOptions: { tls: { rejectUnauthorized: true } },
+        }),
+    ).not.toThrow();
+  });
+
+  it("keeps constructor host, port, secure, and auth ahead of transportOptions", async () => {
+    const provider = new SmtpEmailProvider({
+      host: "localhost",
+      port: 465,
+      secure: true,
+      auth: { user: "u", pass: "p" },
+      from: "from@x.com",
+      transportOptions: {
+        jsonTransport: true,
+        secure: false,
+        host: "evil.example",
+        port: 25,
+        auth: { user: "other", pass: "other" },
+        tls: { servername: "localhost" },
+      },
+    });
+    await provider.send(msg());
+    const options = (provider as unknown as { transporter: { options: Record<string, unknown> } }).transporter
+      .options;
+    expect(options.host).toBe("localhost");
+    expect(options.port).toBe(465);
+    expect(options.secure).toBe(true);
+    expect(options.auth).toEqual({ user: "u", pass: "p" });
+    expect(options.jsonTransport).toBe(true);
+
+    const clear = new SmtpEmailProvider({
+      host: "localhost",
+      port: 1025,
+      from: "from@x.com",
+      transportOptions: {
+        jsonTransport: true,
+        secure: true,
+        auth: { user: "u", pass: "p" },
+      },
+    });
+    await clear.send(msg());
+    const clearOptions = (clear as unknown as { transporter: { options: Record<string, unknown> } }).transporter
+      .options;
+    expect(clearOptions.secure).toBe(false);
+    expect(clearOptions.auth).toBeUndefined();
+  });
 });
 
 describe("FakeEmailProvider", () => {
