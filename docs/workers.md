@@ -133,6 +133,11 @@ conservative:
   batches of `batchSize` to keep table locks short.
 - Audit events have an independent, longer TTL (`auditTtlDays`, default 365) and
   are deleted separately.
+- Webhook rows of every disposition, including `pending`, are deleted when
+  `receivedAt` is strictly before the same outbox cutoff. A row at that instant
+  stays. A custom webhook repository without `deleteOlderThan` keeps its rows,
+  and the outbox purge still runs. New records store a null `recipient`. The
+  raw payload is deleted with the row and is not rewritten in place.
 
 ### start / stop while a tick is in flight
 

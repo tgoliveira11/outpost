@@ -21,7 +21,7 @@ export interface WebhookEvent {
   readonly type: WebhookEventType;
   /** Provider's message id — used to correlate back to the outbox row. */
   readonly providerMessageId: string;
-  /** Recipient address as the provider reports it (used to derive the HMAC). */
+  /** Address the provider reported. Stored rows omit it. Suppression uses the outbox HMAC. */
   readonly recipient?: string;
   /** True for hard bounces; soft bounces should not suppress. */
   readonly isHardBounce?: boolean;

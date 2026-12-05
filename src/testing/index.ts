@@ -61,7 +61,7 @@ export function inMemoryRepositories(clock?: Clock) {
     suppressions: new InMemorySuppressionRepository(),
     audit,
     apiKeys: new InMemoryApiKeyRepository(),
-    webhookEvents: new InMemoryWebhookEventRepository(),
+    webhookEvents: new InMemoryWebhookEventRepository(now),
   };
 }
 

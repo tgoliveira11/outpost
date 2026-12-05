@@ -139,11 +139,11 @@ A worker polls the outbox for messages in a non-terminal, ready state and proces
 
 ### 3.9 Retention / purge worker
 
-- A worker enforces the retention policy: it acts on messages in a **terminal state, older than a configurable age, after the webhook window has closed** — never on `sent` alone (which would break bounce/complaint handling and idempotency).
+- A worker enforces the retention policy: it acts on messages in a **terminal state, older than a configurable age, after the webhook window has closed** — never on `sent` alone (which would break bounce/complaint handling and idempotency). Webhook rows older than that same cutoff are deleted.
 - The purge write repeats that select predicate against the cutoff for the cycle. A custom repository must implement `redactBatchIfEligible` and `deleteBatchIfEligible` or retention throws before an id-only write. `redactBatch` and `deleteBatch` stay id-only for existing callers.
 - Default behavior is **redaction, not blind deletion**: the PII payload (encrypted body, encrypted recipient) is purged while the audit row (metadata + HMAC hash) is preserved. This satisfies data-minimization while keeping the audit trail.
 - Operational data (short TTL) and audit data (longer TTL) have independent retention configuration.
-- Deletes run in **batches** (e.g. 1,000 rows with pauses) to avoid table locks that would starve the send worker. The worker never touches non-terminal rows.
+- Deletes run in **batches** (e.g. 1,000 rows with pauses) to avoid table locks that would starve the send worker. The worker does not redact or delete a non-terminal outbox row. It does delete webhook rows older than the cutoff, including pending rows.
 - The worker logs how many rows it purged/redacted per cycle (observability: detect both "stopped cleaning" and "cleaning too much").
 
 ### 3.10 Email authentication awareness
@@ -254,7 +254,7 @@ What is encrypted vs. clear:
 ### 5.5 PII minimization and retention
 
 - Bodies and recipients are PII; the audit trail and logs must not become a permanent plaintext PII store.
-- The retention worker (§3.9) is the *executor* of this policy: redact the PII payload on purge, keep the audit metadata. Encryption does not exempt data from expiry.
+- The retention worker (§3.9) is the *executor* of this policy: redact the PII payload on purge, keep the audit metadata, and delete webhook rows older than the outbox cutoff. Encryption does not exempt data from expiry.
 
 ### 5.6 Supply-chain security (publishing)
 
@@ -338,7 +338,7 @@ Tables (columns illustrative):
 - **`outbox`** — `id`, `idempotency_key` (unique), `state`, `recipient_hmac` (searchable), `recipient_sealed`, `body_sealed`, `subject`, `template_id`, `template_version`, `provider`, `metadata` (jsonb, clear), `attempts`, `next_attempt_at`, `scheduled_for`, `created_at`, `updated_at`. PII columns (`*_sealed`) are encrypted when encryption is enabled; index columns stay clear.
 - **`audit_events`** — append-only: `id`, `message_id`, `event_type`, `actor` (api key id / system), `provider_response` (redactable), `at`. Longer retention than `outbox`.
 - **`suppressions`** — `recipient_hmac` (unique), `reason` (`hard_bounce` | `complaint` | `unsubscribe` | `invalid` | `manual`), `created_at`, `created_by`.
-- **`webhook_events`** — raw verified provider events for traceability and replay.
+- **`webhook_events`** — raw verified provider events, kept until the retention cutoff and then deleted. New rows do not store the recipient address.
 - **`api_keys`** — `id`, `label`, `key_hash`, `scopes`, `expires_at`, `revoked_at`, `created_at`, `last_used_at`. Only the hash is stored.
 
 Indexing supports the polling worker (`state`, `next_attempt_at`), suppression lookups (`recipient_hmac`), and idempotency (`idempotency_key`).

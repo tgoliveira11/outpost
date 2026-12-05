@@ -70,7 +70,9 @@ and inserts are idempotent (`ON CONFLICT DO NOTHING`).
 
 ### `outpost_webhook_events`
 
-Raw verified events, retained for traceability/replay. Columns: `id` (uuid PK),
+Raw verified events, kept until the retention cutoff and then deleted. New
+writes leave `recipient` null. A value already in that column stays until the
+row is deleted. Columns: `id` (uuid PK),
 `provider` (text), `type` (text), `provider_message_id` (text), `recipient`
 (text, nullable), `is_hard_bounce` (boolean, nullable), `occurred_at`
 (timestamptz, nullable), `raw` (jsonb), `received_at` (timestamptz),

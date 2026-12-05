@@ -723,15 +723,22 @@ describe("webhook lifecycle + suppression feedback", () => {
     expect((await outpost.get(id)).state).toBe("delivered");
   });
 
-  it("suppresses on a hard bounce", async () => {
-    const { outpost } = setup();
+  it("suppresses on a hard bounce without storing the webhook recipient", async () => {
+    const { outpost, repos } = setup();
     const { id, providerMessageId } = await sendAndDispatch(outpost, "h@example.com");
     await outpost.webhook("fake", {
       headers: {},
-      rawBody: JSON.stringify({ type: "bounced", providerMessageId, isHardBounce: true }),
+      rawBody: JSON.stringify({
+        type: "bounced",
+        providerMessageId,
+        isHardBounce: true,
+        recipient: "h@example.com",
+      }),
     });
     expect((await outpost.get(id)).state).toBe("bounced");
     expect(await outpost.isSuppressed("h@example.com")).toBe(true);
+    expect(repos.webhookEvents.events).toHaveLength(1);
+    expect(repos.webhookEvents.events[0]).not.toHaveProperty("recipient");
   });
 
   it("suppresses on a complaint", async () => {
@@ -999,6 +1006,7 @@ describe("retention", () => {
     const row = repos.outbox.messages.get(id)!;
     expect(row.bodySealed.alg).toBe("redacted");
     expect(row.recipientHmac).toBeTruthy(); // hash preserved for audit
+    expect(repos.webhookEvents.events).toHaveLength(0);
   });
 
   it("deletes an aged terminal row when redaction is off", async () => {
@@ -1025,6 +1033,76 @@ describe("retention", () => {
     expect(report.operationalProcessed).toBe(1);
     expect(report.redacted).toBe(false);
     expect(repos.outbox.messages.get(id)).toBeUndefined();
+    expect(repos.webhookEvents.events).toHaveLength(0);
+  });
+
+  it("keeps a webhook row at the cutoff and drops pending, applied, and rejected rows after it", async () => {
+    const clock = new FakeClock(new Date("2026-01-01T00:00:00.000Z"));
+    const repos = inMemoryRepositories(clock);
+    const outpost = createOutpost({
+      repositories: repos,
+      providers: [new FakeEmailProvider()],
+      recipientHmacKey: HMAC_KEY,
+      clock,
+      retention: { operationalTtlDays: 1, webhookWindowHours: 1, redactOnPurge: true, batchSize: 100, auditTtlDays: 365 },
+    });
+    const base = {
+      provider: "fake",
+      providerMessageId: "pm-age",
+      raw: { address: "kept-until-delete@example.com" },
+    };
+    await repos.webhookEvents.record({ ...base, type: "delivered", providerEventId: "p" }, { disposition: "pending" });
+    await repos.webhookEvents.record({ ...base, type: "bounced", providerEventId: "a" }, { disposition: "applied" });
+    await repos.webhookEvents.record({ ...base, type: "complained", providerEventId: "r" }, { disposition: "rejected" });
+
+    clock.advance(24 * 60 * 60 * 1000);
+    await outpost.tickRetention();
+    expect(repos.webhookEvents.events).toHaveLength(3);
+
+    await repos.webhookEvents.record({
+      ...base,
+      type: "opened",
+      providerEventId: "fresh",
+      recipient: "fresh@example.com",
+    });
+    clock.advance(1);
+    await outpost.tickRetention();
+    expect(repos.webhookEvents.events).toHaveLength(1);
+    expect(repos.webhookEvents.events[0]).not.toHaveProperty("recipient");
+    expect(repos.webhookEvents.events[0]?.raw).toEqual({ address: "kept-until-delete@example.com" });
+  });
+
+  it("still redacts the outbox when the webhook repository has no deleteOlderThan", async () => {
+    const clock = new FakeClock(new Date("2026-01-01T00:00:00.000Z"));
+    const repos = inMemoryRepositories(clock);
+    const provider = new FakeEmailProvider();
+    const webhookEvents = new Proxy(repos.webhookEvents, {
+      get(target, prop, receiver) {
+        if (prop === "deleteOlderThan") return undefined;
+        const value = Reflect.get(target, prop, receiver);
+        return typeof value === "function" ? value.bind(target) : value;
+      },
+    });
+    const outpost = createOutpost({
+      repositories: { ...repos, webhookEvents },
+      providers: [provider],
+      recipientHmacKey: HMAC_KEY,
+      clock,
+      retention: { operationalTtlDays: 1, webhookWindowHours: 1, redactOnPurge: true, batchSize: 100, auditTtlDays: 365 },
+    });
+    const { id } = await outpost.send({ idempotencyKey: "ret-no-webhook-delete", to: "k@example.com", subject: "S", text: "pii body" });
+    await outpost.tickSend();
+    const { providerMessageId } = await outpost.get(id);
+    await outpost.webhook("fake", {
+      headers: {},
+      rawBody: JSON.stringify({ type: "delivered", providerMessageId, recipient: "k@example.com" }),
+    });
+    clock.advance(3 * 24 * 60 * 60 * 1000);
+
+    const report = await outpost.tickRetention();
+    expect(report.operationalProcessed).toBe(1);
+    expect(repos.outbox.messages.get(id)?.bodySealed.alg).toBe("redacted");
+    expect(repos.webhookEvents.events).toHaveLength(1);
   });
 
   it("leaves a row replayed during claim unredacted", async () => {

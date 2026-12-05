@@ -465,7 +465,7 @@ export class DrizzleWebhookEventRepository implements WebhookEventRepository {
       provider: event.provider,
       type: event.type,
       providerMessageId: event.providerMessageId,
-      recipient: event.recipient ?? null,
+      recipient: null,
       isHardBounce: event.isHardBounce ?? null,
       occurredAt: event.occurredAt ?? null,
       providerEventId: event.providerEventId ?? null,
@@ -503,6 +503,14 @@ export class DrizzleWebhookEventRepository implements WebhookEventRepository {
 
   async setDisposition(id: string, disposition: WebhookDisposition): Promise<void> {
     await this.db.update(webhookEvents).set({ disposition }).where(eq(webhookEvents.id, id));
+  }
+
+  async deleteOlderThan(olderThan: Date): Promise<number> {
+    const rows = await this.db
+      .delete(webhookEvents)
+      .where(lt(webhookEvents.receivedAt, olderThan))
+      .returning({ id: webhookEvents.id });
+    return rows.length;
   }
 }
 

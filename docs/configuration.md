@@ -125,7 +125,7 @@ then full-jitter (random in `[0, that]`).
 | `operationalTtlDays` | `30` | Age after which a terminal outbox row's PII may be purged. |
 | `auditTtlDays` | `365` | Age after which audit events may be deleted. |
 | `redactOnPurge` | `true` | When true, purge **redacts** PII (keeps the row + metadata + HMAC); when false it deletes the row. |
-| `webhookWindowHours` | `72` | Grace window after a terminal state during which a row is NOT purged, so late delivery/bounce webhooks can still arrive. |
+| `webhookWindowHours` | `72` | Grace window after a terminal state during which an outbox row is NOT purged, so late delivery/bounce webhooks can still arrive. The same cutoff deletes webhook rows of every disposition. |
 | `batchSize` | `1000` | Rows redacted/deleted per batch, to avoid long table locks. |
 
 ### Sanitize limits

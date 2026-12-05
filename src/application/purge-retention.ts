@@ -62,7 +62,15 @@ export class PurgeRetention {
         if (batch.length < policy.batchSize) break;
       }
 
-      // 2. Audit data: independent, longer TTL.
+      // 2. Webhook rows of every disposition, using the same cutoff. A repository
+      // without deleteOlderThan keeps its webhook rows; outbox purge still runs.
+      const deleteWebhooks = deps.webhookEvents.deleteOlderThan;
+      const webhooksDeleted =
+        typeof deleteWebhooks === "function"
+          ? await deleteWebhooks.call(deps.webhookEvents, cutoff)
+          : 0;
+
+      // 3. Audit data: independent, longer TTL.
       const auditCutoff = new Date(now.getTime() - policy.auditTtlDays * 24 * 60 * 60 * 1000);
       const auditDeleted = await deps.audit.purgeOlderThan(auditCutoff, policy.batchSize);
 
@@ -71,6 +79,7 @@ export class PurgeRetention {
       deps.logger.log("info", "retention cycle complete", {
         operationalProcessed,
         auditDeleted,
+        webhooksDeleted,
         redacted: policy.redactOnPurge,
       });
 

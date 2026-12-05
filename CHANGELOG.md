@@ -11,6 +11,12 @@ Conventions for contributors and agents: [docs/contributing.md](./docs/contribut
 
 ### Fixed
 
+- Retention deletes webhook rows of every disposition whose `receivedAt` is
+  strictly before the outbox cutoff for that cycle. A custom webhook
+  repository without `deleteOlderThan` keeps those rows, and the outbox purge
+  still runs. New webhook records store a null recipient. An older recipient
+  value remains until that row is deleted. Suppression still uses the outbox
+  HMAC.
 - Admin config POST refuses a key marked secret and does not store it. Listing
   still masks a secret env value with the first and last two characters. An
   older secret row can be deleted and is not returned by `resolveValue`.

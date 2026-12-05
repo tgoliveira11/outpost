@@ -44,7 +44,7 @@ idempotent, observable step**.
 - ✅ **Retry + Dead Letter Queue** — exponential backoff with jitter; inspect & replay failures.
 - ✅ **Encryption at rest** — optional AES-256-GCM (symmetric) or RSA-hybrid (asymmetric, least-privilege split). Keys live in KMS, not the DB.
 - ✅ **Append-only audit trail + OpenTelemetry** — on by default.
-- ✅ **Configurable retention** — redact PII, keep audit; batched, terminal-rows-only.
+- ✅ **Configurable retention** — redact terminal outbox PII, keep audit; delete aged webhook rows.
 - ✅ **Authenticated API** — opaque keys with scopes, expiry, and immediate revocation.
 - ✅ **Clean Architecture + SOLID** — testable core, swappable everything.
 

@@ -69,7 +69,7 @@ Protected by host-provided `requireAdmin`. See [admin.md](./admin.md).
 | Worker | Role |
 |---|---|
 | `SendWorker` | Poll outbox, claim rows, dispatch via `EmailProvider` |
-| `RetentionWorker` | Redact PII on terminal rows past retention window |
+| `RetentionWorker` | Redact PII on terminal rows past retention window, and delete webhook rows older than that cutoff |
 
 Host runs long-lived loops (`send_worker.start()`) or cron ticks (`tickSend()`).
 See [workers.md](./workers.md).

@@ -330,14 +330,17 @@ export class InMemoryWebhookEventRepository implements WebhookEventRepository {
   readonly events: WebhookEvent[] = [];
   private readonly rows: StoredWebhookRow[] = [];
 
+  constructor(private readonly now?: () => Date) {}
+
   async record(event: WebhookEvent, meta?: WebhookRecordMeta): Promise<void> {
-    this.events.push(event);
+    const stored = withoutRecipient(event);
+    this.events.push(stored);
     this.rows.push({
       id: randomUUID(),
       disposition: meta?.disposition ?? "pending",
-      receivedAt: new Date(),
+      receivedAt: (this.now ?? (() => new Date()))(),
       messageId: null,
-      event,
+      event: stored,
     });
   }
 
@@ -360,6 +363,23 @@ export class InMemoryWebhookEventRepository implements WebhookEventRepository {
     const row = this.rows.find((candidate) => candidate.id === id);
     if (row) row.disposition = disposition;
   }
+
+  async deleteOlderThan(olderThan: Date): Promise<number> {
+    const keep = this.rows.filter((row) => row.receivedAt.getTime() >= olderThan.getTime());
+    const removed = this.rows.length - keep.length;
+    const kept = new Set(keep.map((row) => row.event));
+    this.rows.length = 0;
+    this.rows.push(...keep);
+    const nextEvents = this.events.filter((event) => kept.has(event));
+    this.events.length = 0;
+    this.events.push(...nextEvents);
+    return removed;
+  }
+}
+
+function withoutRecipient(event: WebhookEvent): WebhookEvent {
+  const { recipient: _recipient, ...stored } = event;
+  return stored;
 }
 
 function webhookIdentityMatches(row: StoredWebhookRow, query: WebhookIdentityQuery): boolean {
@@ -402,7 +422,7 @@ function toStoredWebhook(row: StoredWebhookRow): StoredWebhookEvent {
       provider: event.provider,
       type: event.type,
       providerMessageId: event.providerMessageId,
-      recipient: event.recipient,
+      ...(event.recipient !== undefined ? { recipient: event.recipient } : {}),
       isHardBounce: event.isHardBounce,
       occurredAt: event.occurredAt === undefined ? undefined : new Date(event.occurredAt.getTime()),
       providerEventId: event.providerEventId,
