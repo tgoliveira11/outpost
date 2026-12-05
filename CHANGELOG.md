@@ -22,6 +22,12 @@ Conventions for contributors and agents: [docs/contributing.md](./docs/contribut
 - `createOutpost({ staleSendingLeaseMs })` is passed to the send worker. The
   default remains 300000 ms. A custom outbox repository must implement
   `updateStateWhileSending` or dispatch throws before it calls the provider.
+- Retention redacts or deletes a row only when it still matches the select
+  predicate: terminal state, `updatedAt` strictly before the cycle cutoff, and
+  a body seal that is not already redacted. `PurgeRetention` calls
+  `redactBatchIfEligible` or `deleteBatchIfEligible` and throws if a custom
+  repository does not implement them. `redactBatch` and `deleteBatch` stay
+  id-only.
 
 - A permanent provider failure is dead-lettered on the first dispatch when the
   thrown value carries `errorClass: "permanent"` and `code: "provider_permanent"`,

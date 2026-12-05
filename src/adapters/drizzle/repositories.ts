@@ -16,7 +16,7 @@ import type {
   WebhookIdentityQuery,
   WebhookRecordMeta,
 } from "../../ports/repositories.js";
-import type { LifecycleState } from "../../domain/lifecycle.js";
+import { TERMINAL_STATES, type LifecycleState } from "../../domain/lifecycle.js";
 import type { Message, Sealed } from "../../domain/message.js";
 import type { SuppressionEntry, SuppressionReason } from "../../domain/suppression.js";
 import type { ApiKey } from "../../domain/api-key.js";
@@ -183,14 +183,7 @@ export class DrizzleOutboxRepository implements OutboxRepository {
     const rows = await this.db
       .select()
       .from(outbox)
-      .where(
-        and(
-          inArray(outbox.state, ["delivered", "bounced", "complained", "failed", "suppressed"]),
-          lt(outbox.updatedAt, olderThan),
-          // Skip rows already redacted (idempotent purge).
-          sql`${outbox.bodySealed}->>'alg' <> 'redacted'`,
-        ),
-      )
+      .where(this.terminalAgedWhere(olderThan))
       .orderBy(asc(outbox.updatedAt))
       .limit(limit);
     return rows.map(rowToMessage);
@@ -213,6 +206,37 @@ export class DrizzleOutboxRepository implements OutboxRepository {
       .where(inArray(outbox.id, [...ids]))
       .returning({ id: outbox.id });
     return rows.length;
+  }
+
+  async redactBatchIfEligible(ids: readonly string[], olderThan: Date): Promise<number> {
+    if (ids.length === 0) return 0;
+    const rows = await this.db
+      .update(outbox)
+      .set({ recipientSealed: REDACTED, bodySealed: REDACTED, updatedAt: new Date() })
+      .where(and(inArray(outbox.id, [...ids]), this.terminalAgedWhere(olderThan)))
+      .returning({ id: outbox.id });
+    return rows.length;
+  }
+
+  async deleteBatchIfEligible(ids: readonly string[], olderThan: Date): Promise<number> {
+    if (ids.length === 0) return 0;
+    const rows = await this.db
+      .delete(outbox)
+      .where(and(inArray(outbox.id, [...ids]), this.terminalAgedWhere(olderThan)))
+      .returning({ id: outbox.id });
+    return rows.length;
+  }
+
+  /**
+   * Select predicate for a retention cycle. `olderThan` is the cutoff the
+   * caller already computed; this does not read the clock.
+   */
+  private terminalAgedWhere(olderThan: Date) {
+    return and(
+      inArray(outbox.state, [...TERMINAL_STATES]),
+      lt(outbox.updatedAt, olderThan),
+      sql`${outbox.bodySealed}->>'alg' <> 'redacted'`,
+    );
   }
 }
 

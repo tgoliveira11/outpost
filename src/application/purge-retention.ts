@@ -13,9 +13,11 @@ export interface PurgeReport {
  * PurgeRetention — the executor of the data-minimization policy (TDR §3.9, §5.5).
  *
  * Safety properties baked in here:
- *   - Acts ONLY on terminal rows older than the operational TTL AND past the
- *     webhook window (`purgeCutoff`). Never touches `sent`/non-terminal rows,
- *     so it can run concurrently with the send worker.
+ *   - Selects terminal rows older than the operational TTL and past the
+ *     webhook window (`purgeCutoff`). The purge write repeats that predicate
+ *     against the cutoff computed for this cycle.
+ *   - Calls `redactBatchIfEligible` or `deleteBatchIfEligible`. A repository
+ *     that does not implement both throws here, before any id-only write.
  *   - Default action is REDACTION (wipe PII, keep audit metadata), not deletion.
  *   - Works in batches with pauses to avoid long-held table locks.
  *   - Logs counts per cycle so operators can detect "stopped cleaning" and
@@ -31,15 +33,23 @@ export class PurgeRetention {
       const policy = deps.config.retention;
       const cutoff = purgeCutoff(policy, now);
 
-      // 1. Operational data: redact or delete terminal+aged rows, batched.
+      const redactEligible = deps.outbox.redactBatchIfEligible;
+      const deleteEligible = deps.outbox.deleteBatchIfEligible;
+      if (typeof redactEligible !== "function" || typeof deleteEligible !== "function") {
+        throw new Error(
+          "OutboxRepository must implement redactBatchIfEligible and deleteBatchIfEligible. Retention throws before it writes and does not call redactBatch or deleteBatch.",
+        );
+      }
+
+      // 1. Operational data: redact or delete rows that still match the select.
       let operationalProcessed = 0;
       for (;;) {
         const batch = await deps.outbox.claimTerminalForPurge(cutoff, policy.batchSize);
         if (batch.length === 0) break;
         const ids = batch.map((m) => m.id);
         const count = policy.redactOnPurge
-          ? await deps.outbox.redactBatch(ids)
-          : await deps.outbox.deleteBatch(ids);
+          ? await redactEligible.call(deps.outbox, ids, cutoff)
+          : await deleteEligible.call(deps.outbox, ids, cutoff);
         operationalProcessed += count;
 
         await deps.audit.append({

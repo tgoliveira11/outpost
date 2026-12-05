@@ -23,6 +23,7 @@ import type { WebhookEvent } from "../domain/webhook.js";
 import { TERMINAL_STATES, type LifecycleState } from "../domain/lifecycle.js";
 
 const REDACTED: Sealed = { alg: "redacted", ciphertext: "" };
+const TERMINAL = new Set<LifecycleState>(TERMINAL_STATES);
 
 /**
  * In-memory repositories mirroring the Drizzle adapter's semantics, for tests,
@@ -154,11 +155,8 @@ export class InMemoryOutboxRepository implements OutboxRepository {
   }
 
   async claimTerminalForPurge(olderThan: Date, limit: number): Promise<Message[]> {
-    const terminal = new Set<string>(TERMINAL_STATES);
     return [...this.messages.values()]
-      .filter(
-        (m) => terminal.has(m.state) && m.updatedAt < olderThan && m.bodySealed.alg !== "redacted",
-      )
+      .filter((m) => this.isPurgeEligible(m, olderThan))
       .sort((a, b) => a.updatedAt.getTime() - b.updatedAt.getTime())
       .slice(0, limit)
       .map((m) => ({ ...m }));
@@ -182,6 +180,41 @@ export class InMemoryOutboxRepository implements OutboxRepository {
     let n = 0;
     for (const id of ids) if (this.messages.delete(id)) n++;
     return n;
+  }
+
+  async redactBatchIfEligible(ids: readonly string[], olderThan: Date): Promise<number> {
+    if (ids.length === 0) return 0;
+    const wanted = new Set(ids);
+    let n = 0;
+    for (const message of this.messages.values()) {
+      if (!wanted.has(message.id) || !this.isPurgeEligible(message, olderThan)) continue;
+      message.recipientSealed = REDACTED;
+      message.bodySealed = REDACTED;
+      message.updatedAt = this.clock();
+      n++;
+    }
+    return n;
+  }
+
+  async deleteBatchIfEligible(ids: readonly string[], olderThan: Date): Promise<number> {
+    if (ids.length === 0) return 0;
+    let n = 0;
+    for (const id of new Set(ids)) {
+      const message = this.messages.get(id);
+      if (!message || !this.isPurgeEligible(message, olderThan)) continue;
+      this.messages.delete(id);
+      n++;
+    }
+    return n;
+  }
+
+  /** Same strict predicate as `claimTerminalForPurge`. `olderThan` is the caller's cutoff. */
+  private isPurgeEligible(message: Message, olderThan: Date): boolean {
+    return (
+      TERMINAL.has(message.state) &&
+      message.updatedAt < olderThan &&
+      message.bodySealed.alg !== "redacted"
+    );
   }
 }
 
