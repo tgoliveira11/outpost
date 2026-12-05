@@ -1,10 +1,43 @@
 import { describe, it, expect, beforeEach } from "vitest";
-import { createOutpost, type Outpost } from "../src/index.js";
+import {
+  createOutpost,
+  ProviderError,
+  type DispatchableMessage,
+  type EmailProvider,
+  type Encryptor,
+  type Outpost,
+  type ProviderReceipt,
+  type RawWebhook,
+  type WebhookEvent,
+} from "../src/index.js";
 import {
   inMemoryRepositories,
   FakeEmailProvider,
   FakeClock,
 } from "../src/testing/index.js";
+
+/**
+ * Throws whatever the test supplies. Distinct from FakeEmailProvider so these
+ * cases can throw plain objects and Error-like values, not only ProviderError.
+ */
+class ScriptedEmailProvider implements EmailProvider {
+  readonly name = "scripted";
+  calls = 0;
+  readonly sent: DispatchableMessage[] = [];
+
+  constructor(private readonly failure?: () => unknown) {}
+
+  async send(msg: DispatchableMessage): Promise<ProviderReceipt> {
+    this.calls += 1;
+    if (this.failure) throw this.failure();
+    this.sent.push(msg);
+    return { providerMessageId: `scripted-${this.calls}` };
+  }
+
+  async verifyWebhook(_req: RawWebhook): Promise<WebhookEvent> {
+    throw new Error("scripted provider does not accept webhooks");
+  }
+}
 
 const HMAC_KEY = "test-key-at-least-16-bytes-long-aaaa";
 
@@ -22,6 +55,48 @@ function setup(opts?: { failNext?: "transient" | "permanent" }) {
     random: () => 0.5, // deterministic jitter
   });
   return { outpost, provider, clock, repos };
+}
+
+/**
+ * Local wiring that omits `retry`, so the default budget applies
+ * (maxAttempts 5, baseDelayMs 30000). The shared setup() above forces 3.
+ */
+function setupScripted(options?: {
+  failure?: () => unknown;
+  encryption?: { sealEncryptor: Encryptor; openEncryptor: Encryptor };
+}) {
+  const clock = new FakeClock(new Date("2026-01-01T00:00:00.000Z"));
+  const repos = inMemoryRepositories(clock);
+  const provider = new ScriptedEmailProvider(options?.failure);
+  const outpost = createOutpost({
+    repositories: repos,
+    providers: [provider],
+    recipientHmacKey: HMAC_KEY,
+    clock,
+    random: () => 0.5,
+    ...(options?.encryption ? { encryption: options.encryption } : {}),
+  });
+  return { outpost, provider, clock, repos };
+}
+
+async function auditEventTypes(repos: ReturnType<typeof inMemoryRepositories>, id: string) {
+  const events = await repos.audit.listForMessage(id);
+  return events.map((event) => event.eventType);
+}
+
+async function expectFirstTickRequeue(
+  outpost: Outpost,
+  repos: ReturnType<typeof inMemoryRepositories>,
+  id: string,
+) {
+  const msg = await outpost.get(id);
+  expect(msg.state).toBe("queued");
+  expect(msg.attempts).toBe(1);
+  expect(msg.state).not.toBe("failed");
+  const types = await auditEventTypes(repos, id);
+  expect(types).toContain("retry_scheduled");
+  expect(types).not.toContain("dead_lettered");
+  return msg;
 }
 
 describe("ingestion + idempotency", () => {
@@ -116,7 +191,116 @@ describe("dispatch pipeline", () => {
     await outpost.tickSend();
     const msg = await outpost.get(id);
     expect(msg.state).toBe("failed");
+    expect(msg.attempts).toBe(0);
     expect(msg.lastError).toMatch(/permanent/);
+  });
+
+  it("dead-letters a plain permanent pair on the first tick", async () => {
+    const reason = "recipient rejected";
+    const { outpost, repos } = setupScripted({
+      failure: () => ({ errorClass: "permanent", code: "provider_permanent", message: reason }),
+    });
+    const { id } = await outpost.send({ idempotencyKey: "perm-plain", to: "e@example.com", subject: "S", text: "t" });
+    await outpost.tickSend();
+    const msg = await outpost.get(id);
+    expect(msg.state).toBe("failed");
+    expect(msg.attempts).toBe(0);
+    expect(msg.lastError).toBe(reason);
+    expect(msg.lastError?.startsWith("Retries exhausted")).toBe(false);
+    const types = await auditEventTypes(repos, id);
+    expect(types).toContain("dead_lettered");
+    expect(types).not.toContain("retry_scheduled");
+  });
+
+  it("dead-letters an Error-like permanent pair that is not a ProviderError", async () => {
+    const reason = "recipient rejected";
+    const { outpost, repos } = setupScripted({
+      failure: () => Object.assign(new Error(reason), { errorClass: "permanent", code: "provider_permanent" }),
+    });
+    const { id } = await outpost.send({ idempotencyKey: "perm-error-like", to: "e@example.com", subject: "S", text: "t" });
+    await outpost.tickSend();
+    const msg = await outpost.get(id);
+    expect(msg.state).toBe("failed");
+    expect(msg.attempts).toBe(0);
+    expect(msg.lastError).toBe(reason);
+    expect(msg.lastError?.startsWith("Retries exhausted")).toBe(false);
+    const types = await auditEventTypes(repos, id);
+    expect(types).toContain("dead_lettered");
+    expect(types).not.toContain("retry_scheduled");
+  });
+
+  it("requeues a structural transient pair on the first tick", async () => {
+    const { outpost, repos } = setupScripted({
+      failure: () => ({ errorClass: "transient", code: "provider_transient" }),
+    });
+    const { id } = await outpost.send({ idempotencyKey: "trans-plain", to: "d@example.com", subject: "S", text: "t" });
+    await outpost.tickSend();
+    await expectFirstTickRequeue(outpost, repos, id);
+  });
+
+  it("requeues a plain Error on the first tick", async () => {
+    const { outpost, repos } = setupScripted({ failure: () => new Error("boom") });
+    const { id } = await outpost.send({ idempotencyKey: "plain-error", to: "d@example.com", subject: "S", text: "t" });
+    await outpost.tickSend();
+    const msg = await expectFirstTickRequeue(outpost, repos, id);
+    expect(msg.lastError).toBe("boom");
+  });
+
+  it("requeues when only errorClass is permanent", async () => {
+    const { outpost, repos } = setupScripted({ failure: () => ({ errorClass: "permanent" }) });
+    const { id } = await outpost.send({ idempotencyKey: "only-class", to: "d@example.com", subject: "S", text: "t" });
+    await outpost.tickSend();
+    await expectFirstTickRequeue(outpost, repos, id);
+  });
+
+  it("requeues when only code is provider_permanent", async () => {
+    const { outpost, repos } = setupScripted({ failure: () => ({ code: "provider_permanent" }) });
+    const { id } = await outpost.send({ idempotencyKey: "only-code", to: "d@example.com", subject: "S", text: "t" });
+    await outpost.tickSend();
+    await expectFirstTickRequeue(outpost, repos, id);
+  });
+
+  it("requeues when open() throws before the provider sends", async () => {
+    const encryptor: Encryptor = {
+      alg: "test",
+      async seal() {
+        return { alg: "test", ciphertext: "sealed" };
+      },
+      async open() {
+        throw new Error("decrypt");
+      },
+    };
+    const { outpost, repos, provider } = setupScripted({
+      encryption: { sealEncryptor: encryptor, openEncryptor: encryptor },
+    });
+    const { id } = await outpost.send({ idempotencyKey: "decrypt-fail", to: "d@example.com", subject: "S", text: "t" });
+    await outpost.tickSend();
+    const msg = await expectFirstTickRequeue(outpost, repos, id);
+    expect(msg.lastError).toBe("decrypt");
+    expect(provider.calls).toBe(0);
+  });
+
+  it("dead-letters a transient ProviderError after the default five attempts", async () => {
+    const { outpost, clock } = setupScripted({
+      failure: () => ProviderError.transient("upstream busy"),
+    });
+    const { id } = await outpost.send({ idempotencyKey: "exhaust", to: "d@example.com", subject: "S", text: "t" });
+    // baseDelayMs 30000 with jitter 0.5: first delay is 15000, then doubles.
+    const delays = [15_000, 30_000, 60_000, 120_000];
+    for (let attempt = 1; attempt <= 4; attempt++) {
+      await outpost.tickSend();
+      const msg = await outpost.get(id);
+      expect(msg.state).toBe("queued");
+      expect(msg.attempts).toBe(attempt);
+      const delay = delays[attempt - 1]!;
+      expect(new Date(msg.nextAttemptAt).getTime() - clock.now().getTime()).toBe(delay);
+      clock.advance(delay);
+    }
+    await outpost.tickSend();
+    const failed = await outpost.get(id);
+    expect(failed.state).toBe("failed");
+    expect(failed.attempts).toBe(5);
+    expect(failed.lastError?.startsWith("Retries exhausted (5)")).toBe(true);
   });
 
   it("reclaims a row abandoned in `sending` after the lease (crash recovery)", async () => {

@@ -13,7 +13,7 @@ before relying on that SHA.
 | Topic | Current | Not yet decided |
 |---|---|---|
 | Delivery | Enqueue is deduped on Postgres. Dispatch can run again after a lost state write, a lease overlap, or an unrecognized provider error. SMTP sends no idempotency key. Resend is given the message id as `Idempotency-Key`. Official Resend docs describe a 24 hour window. That window was not called live. | Whether a second send after a lost write is acceptable. |
-| `ProviderError` across entries | `tsup` sets `splitting: false` on separate entries. A permanent error thrown from the adapters bundle is not `instanceof` the core class. Source tests still dead-letter permanent errors. The built and installed package retry them. | How to make every published entry classify the same failure the same way. Sharing one class object is one option, not the requirement. |
+| `ProviderError` across entries | Entries are still separate bundles (`splitting: false`), so `instanceof` across entries can be false. Classification uses the public pair `errorClass` + `code`. A matching permanent pair is dead-lettered on the first dispatch. See F016. | Decided. Evidence and limits are in F016. |
 | Lease | `updateState` writes by primary key. A lease expiry while the first send is still running can send twice. `SendWorker` can overlap ticks. `RetentionWorker` serializes start/stop. | Lease owner and which transition wins. |
 | Transactions | `send()` takes no transaction. The outbox insert and the `enqueued` audit are separate awaits. A caller who builds repositories on one Drizzle transaction can roll a business row and the enqueue back together. | Public API shape. The requirement is atomicity, not a chosen parameter. |
 | Encryption | Default mode is `none`. Admin config can store a key. `createOutpost` does not read that override. | Whether the default stays off, and whether overrides load or stop accepting secrets. |
@@ -26,6 +26,89 @@ before relying on that SHA.
 | Package types | Published declarations use `Buffer`. A consumer typecheck needs `@types/node`. | Whether the public types should avoid `Buffer`. |
 
 Phase 2 items in `docs/tdr.md` that are still absent: provider fallback, SES, SendGrid, Postmark, template editor, SPF/DKIM/DMARC tooling, a second transport, cold storage. SMTP and `scheduled_for` already exist. The design record is stale on those two.
+
+## F016 — classificação de erro de provider entre entries
+
+Status: **Implementado**. O mantenedor aprovou a decisão, incluindo objetos com o par correspondente. A evidência abaixo dá, para cada critério aprovado, o cenário, o comando e o resultado observado, e fecha com os limites.
+
+HEAD da análise: `91df4843d865a370876a07bc310ec4856dd2e1bb`, na branch `feature/f016-provider-error-classification`, igual a `origin/main` nessa leitura. O baseline de descoberta acima não substitui esse SHA. Antes da implementação, essa leitura não reinstalou o tarball, e o retry do pacote instalado era o comportamento então descrito na linha "`ProviderError` across entries". O comportamento desta branch está na tabela do topo e na evidência abaixo.
+
+### Requisito
+
+No pacote publicado, em ESM e em CJS, uma falha permanente do provider não volta à fila. Uma falha transitória volta a `queued` com backoff até esgotar o orçamento. Um erro fora dessa classificação mantém a política atual de retry. O resultado é o mesmo quando o erro nasce em `@tgoliveira/outpost/adapters` ou `@tgoliveira/outpost/testing` e quem classifica é o `tickSend` da raiz ou o `SendWorker` de `@tgoliveira/outpost/workers`.
+
+Partilhar uma classe é uma opção de implementação. O requisito é o efeito no outbox. `instanceof` entre entries não é o requisito.
+
+### Causa
+
+Antes desta correção, `handleError` só fazia dead-letter quando `err instanceof ProviderError && err.errorClass === "permanent"`, e `isTransient` repetia esse `instanceof`. `tsup.config.ts` publica entries separados com `splitting: false`, então cada bundle tinha a sua cópia da classe e o `instanceof` falhava entre entries. O Vitest carrega um único grafo, por isso o teste de fonte ficava verde sem ver o pacote instalado. O default de retry é `maxAttempts: 5`. O código agora classifica pelo par de campos, não pela identidade da classe.
+
+Resend, SMTP e Fake constroem `ProviderError` dentro dos bundles `adapters` e, no caso do Fake reexportado, `testing`. Um 409 do Resend já cai no ramo permanente da fonte. Esse mapa de status fica fora desta correção.
+
+### Decisão proposta
+
+Classificar pelo par público que o construtor já grava: `errorClass` com `code` `provider_permanent` ou `provider_transient`, nos dois sítios (`handleError` e `isTransient`). `tsup`, o mapa de `exports` e `EmailProvider.send()` ficam como estão. `send()` continua a lançar `ProviderError`.
+
+Tradeoff aceite: um valor que traga os dois campos é classificado, mesmo sem ser a classe do bundle. `instanceof` entre entries pode continuar falso. Dentro do mesmo entry, `instanceof` mantém-se.
+
+### Alternativas deixadas de lado
+
+- Classe única em runtime ou `splitting` ligado: muda o grafo de `dist/`. ESM e CJS continuam dois objetos de classe, salvo um módulo partilhado em cada formato.
+- Subpath público novo: muda a superfície exportada.
+- `send()` a devolver um resultado em vez de lançar: contradiz `docs/providers.md`.
+- `Symbol` criado dentro de cada bundle: não atravessa entries.
+- Documentar apenas o `instanceof` cruzado: o `tickSend` publicado continua a reencaminhar o permanente sem o consumidor escrever `instanceof`.
+
+### Critérios de aceite
+
+Vitest verde não aceita a F016. A barra é um tarball instalado fora do repositório, nos exports `import` e `require`:
+
+- Permanente no primeiro ciclo, Fake de `adapters` e de `testing`, classificado pela raiz e por `workers`: `failed`, `attempts` 0, auditoria `dead_lettered`, sem `retry_scheduled` e sem `Retries exhausted`.
+- Transitório no primeiro ciclo, nas mesmas células: `queued`, `attempts` 1, não `failed`. A fila sozinha não prova o predicado transitório, porque um `Error` simples já faz retry.
+- Transitório até às 5 tentativas por omissão, raiz e `workers`, ESM e CJS: `failed` com `Retries exhausted`.
+- `Error` simples, falha de `open` com `Error`, e sósia com um só campo: retry, não dead-letter imediato.
+- Sósia com o par permanente completo: dead-letter imediato. O mantenedor aprovou este alargamento.
+- `isTransient`, importada da raiz, sobre erros de `adapters` e de `testing`: transitório verdadeiro, permanente falso, `Error` falso, par transitório completo verdadeiro, um campo falso. O outbox não observa este helper.
+- Contrato preservado: mapa de `exports`, ficheiros do pack (`dist`, `styles.css`, `README.md`, `AGENTS.md`, `LICENSE`), `ProviderError` exportado pela raiz, fábricas `transient` e `permanent`, `send()` a lançar, `instanceof` verdadeiro dentro do mesmo entry.
+
+Resend e SMTP não entram nesta medição. Usam o construtor do entry `adapters`, e o mapa de status não muda.
+
+### Riscos
+
+Sem correção, o consumidor publicado reenvia rejeições permanentes até ao orçamento. No SMTP não há chave de idempotência do provider. Com a correção, quem tenha passado a depender desse retry passa a ver `failed` imediato, que é o efeito descrito no TDR §3.4 e em `docs/providers.md`. Um predicado mais largo do que o par de campos pode fazer dead-letter de uma falha de decrypt ou de escrita de estado.
+
+### Fora de escopo
+
+Lease, transação de enqueue, auditoria, webhooks, retenção, mapeamento HTTP de outros erros, e reescrever os mapas de status.
+
+### Leitura
+
+Architect, platform-engineer, quality-engineer e technical-reviewer leram o HEAD `91df484` sem editar. O parecer ficou consistente e o mantenedor aprovou a decisão, incluindo o sósia com o par correspondente.
+
+### Implementação e evidência
+
+O predicado está em `src/domain/provider-failure.ts` (`classifyProviderFailure`) e é usado por `isTransient` e por `DispatchMessage.handleError`. O helper não entra no barrel público. `failureReason` grava `message` quando é string, para o sósia não ficar com `lastError` `[object Object]`.
+
+Regressão de fonte: `test/units.test.ts` e `test/outpost.test.ts`. `fnm exec --using=20 -- npm run validate` em Node `v20.20.2` saiu 0: typecheck, lint, 139 testes, cobertura acima dos limiares (`provider-failure.ts` a 100%), build concluído.
+
+Pacote instalado fora do repositório, Node `v20.20.2`. Tarball de 195 arquivos, shasum `daa6c5052cb67a434b15a4edcf53dd4eff561c27`. Comando da suíte: `fnm exec --using=20 -- npm run validate` (139 testes, exit 0). Comando do pacote: `fnm exec --using=20 -- npm pack --ignore-scripts`, instalação desse tarball fora do repositório, depois `fnm exec --using=20 -- node` em um script ESM e em um script CJS que importam a instalação, não `src/` nem `dist/` do repo. As linhas da tabela usam esses dois comandos.
+
+| Critério (cenário) | Resultado observado |
+|---|---|
+| Pack | Só `package.json`, `dist/`, `styles.css`, `README.md`, `AGENTS.md`, `LICENSE`. Sem `docs/`, `.cursor/`, `.agents/`, `src/`, `test/`. |
+| Exports | Os dez subpaths atuais. Sem subpath novo. `classifyProviderFailure` ausente de `dist/index.d.ts`. `ProviderError` na raiz; ausente dos `.d.ts` de adapters, workers e testing. `send` continua `Promise<ProviderReceipt>`. |
+| `instanceof` na mesma entrada | `true`. Entre o Fake de adapters ou testing e o `ProviderError` da raiz: `false` em ESM e CJS. |
+| P permanente | Raiz e workers, adapters e testing, ESM e CJS: `failed`, `attempts` 0, `lastError` `fake permanent failure`, auditoria `dead_lettered` sem `retry_scheduled`. |
+| T1 transitório | Mesmas células: `queued`, `attempts` 1, `retry`, auditoria `retry_scheduled`, atraso 15000 ms. |
+| T5 esgotamento | Raiz e workers, Fake de adapters, ESM e CJS: `failed`, `attempts` 5, `lastError` `Retries exhausted (5): fake transient failure`. |
+| U `Error` e D `open` | Raiz e workers, ESM e CJS: `queued`, `attempts` 1, `retry_scheduled`. `lastError` `boom` e `decrypt`. |
+| L par completo | Raiz e workers, ESM e CJS: `failed`, `attempts` 0, `lastError` `recipient rejected`, `dead_lettered`. |
+| H1 e H2 pares parciais | Raiz e workers, ESM e CJS: `queued`, `attempts` 1, não `failed`. |
+| `isTransient` na raiz | ESM e CJS, erros do Fake de adapters e de testing: transitório `true`, permanente `false`, `Error` `false`, par transitório completo `true`, um campo `false`, pares trocados `false`. |
+
+Limite já existente, não introduzido por este predicado: no bundle, esbuild emite `class _ProviderError`, e `new.target.name` grava esse nome. `errorClass`, `code` e `instanceof` na mesma entrada mantêm-se. O nome público da classe no bundle não fazia parte do critério aprovado e o construtor não foi alterado.
+
+A revisão independente não encontrou achado bloqueante. O parágrafo da causa acima descreve o comportamento anterior; a tabela do topo descreve o código desta branch.
 
 ## Agent rule
 

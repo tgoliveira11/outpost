@@ -57,6 +57,19 @@ describe("domain: errors", () => {
     expect(isTransient(new Error("x"))).toBe(false);
     expect(ProviderError.permanent("x", { providerCode: "550" }).providerCode).toBe("550");
   });
+
+  it("classifies by the errorClass and code pair, including lookalikes", () => {
+    expect(isTransient(null)).toBe(false);
+    expect(isTransient("provider_transient")).toBe(false);
+    expect(isTransient({ errorClass: "transient", code: "provider_transient" })).toBe(true);
+    expect(isTransient({ errorClass: "permanent", code: "provider_permanent" })).toBe(false);
+    expect(isTransient({ errorClass: "transient" })).toBe(false);
+    expect(isTransient({ code: "provider_transient" })).toBe(false);
+    expect(isTransient({ errorClass: "permanent" })).toBe(false);
+    expect(isTransient({ code: "provider_permanent" })).toBe(false);
+    expect(isTransient({ errorClass: "transient", code: "provider_permanent" })).toBe(false);
+    expect(isTransient({ errorClass: "permanent", code: "provider_transient" })).toBe(false);
+  });
 });
 
 describe("Authenticate helpers", () => {

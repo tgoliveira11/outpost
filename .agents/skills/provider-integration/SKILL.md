@@ -7,7 +7,7 @@ description: Email provider and webhook work in Outpost. Use when editing Resend
 
 Implement `EmailProvider` in `src/ports/email-provider.ts` and pass it in `providers`. Do not branch the core on a vendor name except where the port already returns a provider id.
 
-Resend: HTTP via `fetch`, no SDK. `Idempotency-Key` is the message id. Webhooks use the Svix signature and `webhookSecret`. A 409 from Resend is classified permanent in the adapter source. The built package may still retry it because of the separate `ProviderError` class. Do not "fix" that unless the task is that defect.
+Resend: HTTP via `fetch`, no SDK. `Idempotency-Key` is the message id. Webhooks use the Svix signature and `webhookSecret`. A 409 from Resend throws `ProviderError.permanent`. Dispatch dead-letters that pair on the first attempt. Classification matches `errorClass` with `code`. Class identity across entries is not required.
 
 SMTP and Mailpit: no webhook and no idempotency key. Lifecycle stops at `sent`.
 

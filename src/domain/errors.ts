@@ -6,6 +6,8 @@
  * their native errors onto these classes; the core never sees raw SDK errors.
  */
 
+import { classifyProviderFailure } from "./provider-failure.js";
+
 export type ErrorClass = "transient" | "permanent";
 
 /** Base class for all errors Outpost raises. Carries a stable machine `code`. */
@@ -63,9 +65,10 @@ export class WebhookVerificationError extends OutpostError {
 }
 
 /**
- * Raised by `EmailProvider` implementations. The `errorClass` drives retry:
- * `transient` errors go back to the queue with backoff; `permanent` errors go
- * straight to `failed` and the Dead Letter Queue.
+ * Raised by `EmailProvider` implementations. Classification uses the stored
+ * pair, not one field alone: `errorClass === "transient"` with
+ * `code === "provider_transient"`, or `errorClass === "permanent"` with
+ * `code === "provider_permanent"`.
  */
 export class ProviderError extends OutpostError {
   readonly errorClass: ErrorClass;
@@ -89,7 +92,7 @@ export class ProviderError extends OutpostError {
   }
 }
 
-/** Returns true when an unknown thrown value should be treated as retryable. */
+/** True only when `errorClass === "transient"` and `code === "provider_transient"`. */
 export function isTransient(err: unknown): boolean {
-  return err instanceof ProviderError && err.errorClass === "transient";
+  return classifyProviderFailure(err) === "transient";
 }
