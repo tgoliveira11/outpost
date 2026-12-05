@@ -11,6 +11,14 @@ Conventions for contributors and agents: [docs/contributing.md](./docs/contribut
 
 ### Fixed
 
+- Shipped Drizzle and in-memory repositories commit the outbox row and the
+  `enqueued` or `suppressed` audit together. If that audit write throws, no
+  row remains. A custom repository without the optional
+  `insertWithEnqueueAudit` method keeps the two steps, and a failed audit
+  append can leave the row. A Postgres insert that loses
+  `outpost_outbox_idempotency_key_uq` returns the existing row with
+  `deduplicated: true` (HTTP 200). The in-memory repository does not emulate
+  that index.
 - A recipient added to the suppression list after enqueue is moved
   `sending` → `suppressed` before decrypt and before the provider is called.
   A stale claim does not overwrite a newer row.

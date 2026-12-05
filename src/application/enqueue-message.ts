@@ -45,8 +45,12 @@ export interface EnqueueResult {
  *   2. Idempotency guard — return the existing message if the key is known.
  *   3. Suppression check — suppressed recipients are recorded, never dispatched.
  *   4. Seal PII (recipient + body) with the WRITE-side encryptor.
- *   5. Insert as `queued`. The row exists before anything tries to send it.
- *   6. Append an `enqueued` audit event.
+ *   5. Insert as `queued` or `suppressed`. The row exists before anything tries
+ *      to send it.
+ *   6. Append an `enqueued` or `suppressed` audit event. When the outbox
+ *      implements `insertWithEnqueueAudit`, steps 5 and 6 are one write.
+ *      When it does not, they stay two steps, and a failed audit append can
+ *      leave the row.
  *
  * The send worker (a separate process) picks it up later by polling — the
  * ingestion path NEVER publishes to a queue, avoiding the dual-write hazard
@@ -95,9 +99,7 @@ export class EnqueueMessage {
       ]);
 
       const now = deps.clock.now();
-
-      // 5. Insert -----------------------------------------------------------
-      const message = await deps.outbox.insert({
+      const draft = {
         idempotencyKey: input.idempotencyKey,
         recipientHmac,
         recipientSealed,
@@ -107,17 +109,43 @@ export class EnqueueMessage {
         templateVersion: input.template?.version ?? null,
         provider,
         metadata: input.metadata ?? {},
-        state: suppressed ? "suppressed" : "queued",
+        state: suppressed ? ("suppressed" as const) : ("queued" as const),
         scheduledFor: input.scheduledFor ?? null,
         nextAttemptAt: input.scheduledFor ?? now,
-      });
-
-      // 6. Audit ------------------------------------------------------------
-      await deps.audit.append({
-        messageId: message.id,
-        eventType: suppressed ? "suppressed" : "enqueued",
+      };
+      const audit = {
+        eventType: suppressed ? ("suppressed" as const) : ("enqueued" as const),
         actor,
         detail: suppressed ? { reason: "recipient_on_suppression_list" } : { provider },
+      };
+
+      // 5–6. One write when the repository supports it; otherwise insert, then audit.
+      if (deps.outbox.insertWithEnqueueAudit) {
+        const written = await deps.outbox.insertWithEnqueueAudit(draft, audit);
+        if (written.deduplicated) {
+          deps.telemetry.counter("outpost.enqueue.deduplicated", 1);
+          return {
+            id: written.message.id,
+            state: written.message.state,
+            idempotencyKey: written.message.idempotencyKey,
+            deduplicated: true,
+          };
+        }
+        deps.telemetry.counter(suppressed ? "outpost.enqueue.suppressed" : "outpost.enqueue.queued", 1);
+        return {
+          id: written.message.id,
+          state: written.message.state,
+          idempotencyKey: written.message.idempotencyKey,
+          deduplicated: false,
+        };
+      }
+
+      const message = await deps.outbox.insert(draft);
+      await deps.audit.append({
+        messageId: message.id,
+        eventType: audit.eventType,
+        actor: audit.actor,
+        detail: audit.detail,
       });
       deps.telemetry.counter(suppressed ? "outpost.enqueue.suppressed" : "outpost.enqueue.queued", 1);
 

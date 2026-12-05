@@ -1,6 +1,11 @@
 import { describe, it, expect, beforeEach, afterEach } from "vitest";
+import { sql } from "drizzle-orm";
 import { createTestDb } from "./helpers/pglite-db.js";
 import type { OutpostDb } from "../src/adapters/drizzle/db.js";
+import { auditEvents, outbox as outboxTable } from "../src/adapters/drizzle/schema.js";
+import { createOutpost } from "../src/index.js";
+import { OutpostRouter } from "../src/http/handlers.js";
+import { FakeEmailProvider } from "../src/testing/index.js";
 import {
   DrizzleOutboxRepository,
   DrizzleSuppressionRepository,
@@ -56,6 +61,151 @@ describe("DrizzleOutboxRepository", () => {
     await outbox.updateState(m.id, { state: "sent", providerMessageId: "pm-1" });
     expect((await outbox.findByProviderMessageId("pm-1"))?.id).toBe(m.id);
     expect(await outbox.findByProviderMessageId("nope")).toBeNull();
+  });
+
+  it("returns the existing row when a second insert loses the idempotency unique index", async () => {
+    const audit = {
+      eventType: "enqueued" as const,
+      actor: "test",
+      detail: { provider: "fake" },
+    };
+    const first = await outbox.insertWithEnqueueAudit(newMessage({ idempotencyKey: "race-1" }), audit);
+    const second = await outbox.insertWithEnqueueAudit(newMessage({ idempotencyKey: "race-1" }), audit);
+
+    expect(first.deduplicated).toBe(false);
+    expect(second.deduplicated).toBe(true);
+    expect(second.message.id).toBe(first.message.id);
+    expect(Object.keys(second).sort()).toEqual(["deduplicated", "message"]);
+    expect(await db.select().from(outboxTable)).toHaveLength(1);
+    expect(await db.select().from(auditEvents)).toHaveLength(1);
+  });
+
+  it("returns the existing row when the driver reports constraint_name", async () => {
+    const audit = {
+      eventType: "enqueued" as const,
+      actor: "test",
+      detail: { provider: "fake" },
+    };
+    const first = await outbox.insertWithEnqueueAudit(newMessage({ idempotencyKey: "race-constraint-name" }), audit);
+    const driver = (outbox as unknown as { db: { transaction: (...args: unknown[]) => Promise<unknown> } }).db;
+    const transaction = driver.transaction.bind(driver);
+    driver.transaction = async () => {
+      throw Object.assign(new Error("wrapped"), {
+        cause: { code: "23505", constraint_name: "outpost_outbox_idempotency_key_uq" },
+      });
+    };
+    try {
+      const second = await outbox.insertWithEnqueueAudit(
+        newMessage({ idempotencyKey: "race-constraint-name" }),
+        audit,
+      );
+      expect(second.deduplicated).toBe(true);
+      expect(second.message.id).toBe(first.message.id);
+      expect(JSON.stringify(second)).not.toContain("duplicate key");
+    } finally {
+      driver.transaction = transaction;
+    }
+  });
+
+  it("rolls back both tables when the enqueue audit insert raises", async () => {
+    await db.execute(sql.raw(`
+      CREATE OR REPLACE FUNCTION outpost_test_audit_block()
+      RETURNS trigger
+      LANGUAGE plpgsql
+      AS $$
+      BEGIN
+        RAISE EXCEPTION 'audit insert blocked';
+      END;
+      $$
+    `));
+    await db.execute(sql.raw(`
+      CREATE TRIGGER outpost_test_audit_block
+      BEFORE INSERT ON outpost_audit_events
+      FOR EACH ROW
+      EXECUTE FUNCTION outpost_test_audit_block()
+    `));
+    try {
+      await expect(
+        outbox.insertWithEnqueueAudit(newMessage({ idempotencyKey: "audit-block" }), {
+          eventType: "enqueued",
+          actor: "test",
+          detail: { provider: "fake" },
+        }),
+      ).rejects.toThrow();
+      expect(await db.select().from(outboxTable)).toEqual([]);
+      expect(await db.select().from(auditEvents)).toEqual([]);
+      await expect(outbox.findByIdempotencyKey("audit-block")).resolves.toBeNull();
+    } finally {
+      await db.execute(sql.raw("DROP TRIGGER IF EXISTS outpost_test_audit_block ON outpost_audit_events"));
+      await db.execute(sql.raw("DROP FUNCTION IF EXISTS outpost_test_audit_block()"));
+    }
+  });
+
+  it("returns the winner from HTTP when find misses once and the unique index loses", async () => {
+    const key = "race-http";
+    const winner = await outbox.insertWithEnqueueAudit(newMessage({ idempotencyKey: key }), {
+      eventType: "enqueued",
+      actor: "winner",
+      detail: { provider: "fake" },
+    });
+
+    let missed = false;
+    let atomicWrites = 0;
+    const racing = new DrizzleOutboxRepository(db);
+    const findByIdempotencyKey = racing.findByIdempotencyKey.bind(racing);
+    const insertWithEnqueueAudit = racing.insertWithEnqueueAudit.bind(racing);
+    racing.findByIdempotencyKey = async (idempotencyKey) => {
+      if (!missed) {
+        missed = true;
+        return null;
+      }
+      return findByIdempotencyKey(idempotencyKey);
+    };
+    racing.insertWithEnqueueAudit = async (msg, audit) => {
+      atomicWrites += 1;
+      return insertWithEnqueueAudit(msg, audit);
+    };
+
+    const app = createOutpost({
+      repositories: {
+        outbox: racing,
+        suppressions: new DrizzleSuppressionRepository(db),
+        audit: new DrizzleAuditRepository(db),
+        apiKeys: new DrizzleApiKeyRepository(db),
+        webhookEvents: new DrizzleWebhookEventRepository(db),
+      },
+      providers: [new FakeEmailProvider()],
+      recipientHmacKey: "test-key-at-least-16-bytes-long-aaaa",
+    });
+    const secret = (await app.keys.create({ label: "send", scopes: ["messages:send"] })).secret;
+    const response = await new OutpostRouter(app).enqueue(
+      new Request("https://x/api/outpost/messages", {
+        method: "POST",
+        headers: { authorization: `Bearer ${secret}`, "content-type": "application/json" },
+        body: JSON.stringify({
+          idempotencyKey: key,
+          to: "race@example.com",
+          subject: "Race",
+          text: "body",
+        }),
+      }),
+    );
+    const text = await response.text();
+    expect(response.status).toBe(200);
+    expect(text).not.toContain("duplicate key");
+    expect(text).not.toContain("outpost_outbox_idempotency_key_uq");
+    expect(JSON.parse(text)).toEqual({
+      id: winner.message.id,
+      state: winner.message.state,
+      idempotencyKey: key,
+      deduplicated: true,
+    });
+    expect(atomicWrites).toBe(1);
+    expect(await db.select().from(outboxTable)).toHaveLength(1);
+    const audits = await db.select().from(auditEvents);
+    const forWinner = audits.filter((row) => row.messageId === winner.message.id);
+    expect(forWinner).toHaveLength(1);
+    expect(forWinner[0]!.eventType).toBe("enqueued");
   });
 
   it("lists with filters", async () => {

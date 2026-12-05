@@ -55,8 +55,29 @@ export interface SendingClaim {
   readonly updatedAt: Date;
 }
 
+/** Audit written with a new outbox row. The repository assigns `messageId`. */
+export interface EnqueueAuditWrite {
+  readonly eventType: "enqueued" | "suppressed";
+  readonly actor: string;
+  readonly detail?: Record<string, unknown> | null;
+}
+
+export interface EnqueueWriteResult {
+  readonly message: Message;
+  readonly deduplicated: boolean;
+}
+
 export interface OutboxRepository {
   insert(msg: NewMessage): Promise<Message>;
+
+  /**
+   * Insert the outbox row and its enqueue audit as one write.
+   * When this is omitted, enqueue inserts and then appends the audit as two
+   * steps. `deduplicated` is true when the idempotency unique index already
+   * holds the key and the existing row is returned.
+   */
+  insertWithEnqueueAudit?(msg: NewMessage, audit: EnqueueAuditWrite): Promise<EnqueueWriteResult>;
+
   findById(id: string): Promise<Message | null>;
   findByIdempotencyKey(key: string): Promise<Message | null>;
   /** Correlate an inbound webhook back to its outbox row. */
