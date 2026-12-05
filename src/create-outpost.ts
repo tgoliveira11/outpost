@@ -108,6 +108,7 @@ export function createOutpost(options: OutpostOptions): Outpost {
     domainValidation: options.domainValidation,
     rateLimits: options.rateLimits,
     sendBatchSize: options.sendBatchSize,
+    staleSendingLeaseMs: options.staleSendingLeaseMs,
   });
 
   if (options.providers.length === 0) {

@@ -7,6 +7,7 @@ import type {
   WebhookEventRepository,
   NewMessage,
   MessageStatePatch,
+  SendingClaim,
   ListMessagesQuery,
   NewApiKey,
 } from "../../ports/repositories.js";
@@ -141,17 +142,36 @@ export class DrizzleOutboxRepository implements OutboxRepository {
         .update(outbox)
         .set({ state: "sending", updatedAt: now })
         .where(inArray(outbox.id, ids));
-      return rows.map((r) => rowToMessage({ ...r, state: "sending" }));
+      return rows.map((r) => rowToMessage({ ...r, state: "sending", updatedAt: now }));
     });
   }
 
   async updateState(id: string, patch: MessageStatePatch): Promise<void> {
+    await this.db.update(outbox).set(this.statePatch(patch)).where(eq(outbox.id, id));
+  }
+
+  async updateStateWhileSending(
+    id: string,
+    patch: MessageStatePatch,
+    claim: SendingClaim,
+  ): Promise<boolean> {
+    const rows = await this.db
+      .update(outbox)
+      .set(this.statePatch(patch))
+      .where(
+        and(eq(outbox.id, id), eq(outbox.state, "sending"), eq(outbox.updatedAt, claim.updatedAt)),
+      )
+      .returning({ id: outbox.id });
+    return rows.length > 0;
+  }
+
+  private statePatch(patch: MessageStatePatch): Partial<typeof outbox.$inferInsert> {
     const set: Partial<typeof outbox.$inferInsert> = { state: patch.state, updatedAt: new Date() };
     if (patch.attempts !== undefined) set.attempts = patch.attempts;
     if (patch.nextAttemptAt !== undefined) set.nextAttemptAt = patch.nextAttemptAt;
     if (patch.providerMessageId !== undefined) set.providerMessageId = patch.providerMessageId;
     if (patch.lastError !== undefined) set.lastError = patch.lastError;
-    await this.db.update(outbox).set(set).where(eq(outbox.id, id));
+    return set;
   }
 
   async claimTerminalForPurge(olderThan: Date, limit: number): Promise<Message[]> {

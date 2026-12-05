@@ -84,6 +84,46 @@ describe("DrizzleOutboxRepository", () => {
     expect((await outbox.claimBatchForSending(10, now, new Date("2026-01-01T00:00:00Z"))).length).toBe(0);
   });
 
+  it("fences a stale claim and still allows an unfenced state write", async () => {
+    const t1 = new Date("2026-03-01T00:00:00.000Z");
+    const inserted = await outbox.insert(newMessage({ idempotencyKey: "lease-gen" }));
+    const first = await outbox.claimBatchForSending(10, t1, new Date("2026-01-01T00:00:00.000Z"));
+    expect(first).toHaveLength(1);
+    expect(first[0]!.id).toBe(inserted.id);
+    expect(first[0]!.updatedAt.toISOString()).toBe(t1.toISOString());
+
+    const stillHeld = await outbox.claimBatchForSending(10, t1, t1);
+    expect(stillHeld).toHaveLength(0);
+
+    const t2 = new Date("2026-03-01T00:10:00.000Z");
+    const second = await outbox.claimBatchForSending(10, t2, new Date(t1.getTime() + 1));
+    expect(second.map((row) => row.id)).toEqual([inserted.id]);
+    expect(second[0]!.updatedAt.toISOString()).toBe(t2.toISOString());
+
+    const stale = await outbox.updateStateWhileSending(
+      inserted.id,
+      { state: "sent", providerMessageId: "old" },
+      { updatedAt: t1 },
+    );
+    expect(stale).toBe(false);
+    const afterStale = (await outbox.findById(inserted.id))!;
+    expect(afterStale.state).toBe("sending");
+    expect(afterStale.updatedAt.toISOString()).toBe(t2.toISOString());
+
+    const current = await outbox.updateStateWhileSending(
+      inserted.id,
+      { state: "sent", providerMessageId: "new" },
+      { updatedAt: t2 },
+    );
+    expect(current).toBe(true);
+    const sent = (await outbox.findById(inserted.id))!;
+    expect(sent.state).toBe("sent");
+    expect(sent.providerMessageId).toBe("new");
+
+    await outbox.updateState(inserted.id, { state: "delivered" });
+    expect((await outbox.findById(inserted.id))!.state).toBe("delivered");
+  });
+
   it("reclaims a stale `sending` row past the lease", async () => {
     const now = new Date("2026-02-01T00:00:00Z");
     const m = await outbox.insert(newMessage());
