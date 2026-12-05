@@ -79,6 +79,14 @@ openssl rsa -in outpost_private.pem -pubout -out outpost_public.pem
    HMAC of the normalized address is stored as a separate searchable column
    (ADR [0006](./adr/0006-recipient-encrypted-plus-hmac.md)).
 
+A new AES-GCM or hybrid envelope is authenticated to `messageId + ":" + column`
+(`recipient` or `body`) and stamped `bound: true` in the existing JSON value.
+`open` with that context checks `keyId` when the envelope has one, then
+requires the same id and column. An envelope without `bound` still opens, so
+rows sealed before this binding stay readable, including if they are copied.
+`alg: "plain"` ignores the context. A bring-your-own encryptor that ignores
+`SealContext` still produces ciphertext that can be copied between rows.
+
 ### `recipientHmacKey` (required)
 
 A keyed HMAC-SHA256 of the recipient address. It is **mandatory** even with

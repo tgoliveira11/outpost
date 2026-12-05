@@ -39,7 +39,7 @@ export class InMemoryOutboxRepository implements OutboxRepository {
   async insert(msg: NewMessage): Promise<Message> {
     const now = this.clock();
     const message: Message = {
-      id: randomUUID(),
+      id: msg.id ?? randomUUID(),
       idempotencyKey: msg.idempotencyKey,
       state: msg.state,
       recipientHmac: msg.recipientHmac,

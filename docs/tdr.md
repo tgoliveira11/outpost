@@ -323,7 +323,7 @@ interface OutboxRepository {
   redactBatchIfEligible?(ids, olderThan): Promise<number>;
   deleteBatchIfEligible?(ids, olderThan): Promise<number>;
 }
-interface Encryptor { seal(plaintext): Promise<Sealed>; open(sealed): Promise<string>; }
+interface Encryptor { seal(plaintext, context?): Promise<Sealed>; open(sealed, context?): Promise<string>; }
 interface RateLimiter { acquire(scope): Promise<boolean>; }
 ```
 

@@ -177,7 +177,7 @@ function resolveEncryption(enc: EncryptionOptions): {
       const seal = new HybridSealEncryptor(enc.publicKey, enc.keyId);
       // No private key (web tier) → an opener that refuses, preserving the
       // "web tier cannot read" invariant.
-      const open = enc.privateKey ? new HybridOpenEncryptor(enc.privateKey) : seal;
+      const open = enc.privateKey ? new HybridOpenEncryptor(enc.privateKey, enc.keyId) : seal;
       return { sealEncryptor: seal, openEncryptor: open };
     }
   }

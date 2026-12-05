@@ -66,6 +66,12 @@ export interface Sealed {
   readonly wrappedKey?: string;
   /** Identifier of the key/key-version used, for rotation. */
   readonly keyId?: string;
+  /**
+   * True when the ciphertext is authenticated to a message id and a column.
+   * Absent on envelopes sealed before that binding. Stored in the existing
+   * JSON column; it is not a new table column.
+   */
+  readonly bound?: boolean;
 }
 
 /** The decrypted body handed to the provider at dispatch time. */

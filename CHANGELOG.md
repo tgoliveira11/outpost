@@ -11,6 +11,11 @@ Conventions for contributors and agents: [docs/contributing.md](./docs/contribut
 
 ### Fixed
 
+- New AES-GCM and hybrid envelopes are authenticated to the message id and the
+  column (`recipient` or `body`). Opening a bound envelope with another id or
+  the other column fails. `keyId` is checked when the envelope has one and the
+  caller passes that context. Envelopes without `bound`, including `alg: "plain"`,
+  still open. The default encryption mode stays `none`.
 - Retention deletes webhook rows of every disposition whose `receivedAt` is
   strictly before the outbox cutoff for that cycle. A custom webhook
   repository without `deleteOlderThan` keeps those rows, and the outbox purge

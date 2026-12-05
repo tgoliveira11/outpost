@@ -84,8 +84,14 @@ export class DispatchMessage {
         let receipt: { providerMessageId: string };
         try {
           // 3. Decrypt (read-side) -----------------------------------------
-          const to = await deps.openEncryptor.open(fresh.recipientSealed);
-          const bodyJson = await deps.openEncryptor.open(fresh.bodySealed);
+          const to = await deps.openEncryptor.open(fresh.recipientSealed, {
+            messageId: fresh.id,
+            column: "recipient",
+          });
+          const bodyJson = await deps.openEncryptor.open(fresh.bodySealed, {
+            messageId: fresh.id,
+            column: "body",
+          });
           const body = JSON.parse(bodyJson) as MessageBody;
 
           // 4. Re-sanitize decrypted values --------------------------------

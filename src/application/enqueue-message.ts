@@ -93,13 +93,15 @@ export class EnqueueMessage {
       const suppressed = await deps.suppressions.isSuppressed(recipientHmac);
 
       // 4. Seal PII (write-side encryptor) ----------------------------------
+      const id = deps.ids.generate();
       const [recipientSealed, bodySealed] = await Promise.all([
-        deps.sealEncryptor.seal(to),
-        deps.sealEncryptor.seal(JSON.stringify(cleanBody)),
+        deps.sealEncryptor.seal(to, { messageId: id, column: "recipient" }),
+        deps.sealEncryptor.seal(JSON.stringify(cleanBody), { messageId: id, column: "body" }),
       ]);
 
       const now = deps.clock.now();
       const draft = {
+        id,
         idempotencyKey: input.idempotencyKey,
         recipientHmac,
         recipientSealed,
