@@ -12,7 +12,11 @@ export interface SmtpProviderOptions {
   readonly auth?: { user: string; pass: string };
   /** Default From address (e.g. "Acme <no-reply@acme.com>"). */
   readonly from: string;
-  /** Extra options passed straight to nodemailer.createTransport. */
+  /**
+   * Extra nodemailer options. Spread first, so `host`, `port`, `secure`, and
+   * `auth` from this object win. A truthy `url` or `service`, and
+   * `tls.rejectUnauthorized: false`, are refused.
+   */
   readonly transportOptions?: Record<string, unknown>;
 }
 
@@ -31,6 +35,26 @@ export class SmtpEmailProvider implements EmailProvider {
 
   constructor(private readonly opts: SmtpProviderOptions) {
     this.name = opts.name ?? "smtp";
+    if (opts.auth != null && opts.secure !== true) {
+      throw new Error("SmtpEmailProvider requires secure: true when SMTP auth is set");
+    }
+    const extra = opts.transportOptions;
+    if (extra && extra.url) {
+      throw new Error("SmtpEmailProvider refuses transportOptions.url");
+    }
+    if (extra && extra.service) {
+      throw new Error("SmtpEmailProvider refuses transportOptions.service");
+    }
+    const tls = extra?.tls;
+    if (
+      tls !== null &&
+      tls !== undefined &&
+      typeof tls === "object" &&
+      !Array.isArray(tls) &&
+      (tls as { rejectUnauthorized?: unknown }).rejectUnauthorized === false
+    ) {
+      throw new Error("SmtpEmailProvider refuses transportOptions.tls.rejectUnauthorized = false");
+    }
   }
 
   private async getTransporter(): Promise<any> {
@@ -44,11 +68,11 @@ export class SmtpEmailProvider implements EmailProvider {
       );
     }
     this.transporter = (nodemailer.default ?? nodemailer).createTransport({
+      ...this.opts.transportOptions,
       host: this.opts.host,
       port: this.opts.port,
       secure: this.opts.secure ?? false,
       auth: this.opts.auth,
-      ...this.opts.transportOptions,
     });
     return this.transporter;
   }

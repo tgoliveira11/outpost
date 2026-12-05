@@ -66,10 +66,10 @@ at Mailpit for local dev.
 | `host` | `string` | SMTP host. |
 | `port` | `number` | SMTP port (Mailpit defaults to `1025`). |
 | `from` | `string` | Default From. |
-| `secure?` | `boolean` | TLS. Default `false`. |
-| `auth?` | `{ user: string; pass: string }` | SMTP auth (omit for Mailpit). |
+| `secure?` | `boolean` | Implicit TLS. Default `false` only when `auth` is omitted. `auth` requires `secure: true`. |
+| `auth?` | `{ user: string; pass: string }` | SMTP auth. Omit it for Mailpit. With `auth`, `secure: true` is required. |
 | `name?` | `string` | Provider key. Default `"smtp"` — use `"mailpit"` for the dev box. |
-| `transportOptions?` | `Record<string, unknown>` | Extra options passed straight to `nodemailer.createTransport`. |
+| `transportOptions?` | `Record<string, unknown>` | Extra nodemailer options, spread first. `host`, `port`, `secure`, and `auth` from this config win. A truthy `url` or `service` is refused, as is `tls.rejectUnauthorized: false`. |
 
 ```ts
 import { SmtpEmailProvider } from "@tgoliveira/outpost/adapters";
