@@ -8,9 +8,10 @@ paths, or exploit steps.
 
 1. **Source tests and the published package can disagree.** `npm test` loads
    one TypeScript graph. `tsup` with `splitting: false` emits a separate
-   bundle per entry, so a class identity check in `src/application` does not
-   see the class thrown from `src/adapters`. Validate behavior on `dist/` and
-   on a local pack when the change crosses an entry point.
+   bundle per entry, so `instanceof` across entries can be false. Dispatch
+   classifies a provider failure by the public pair `errorClass` + `code`,
+   not by class identity. Validate behavior on `dist/` and on a local pack
+   when the change crosses an entry point.
 2. **`send()` persists, then returns.** A worker must run. The enqueue and its
    audit are not one statement unless the caller shares a database transaction
    by constructing the repositories inside it.

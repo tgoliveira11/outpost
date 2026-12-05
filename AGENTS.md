@@ -312,6 +312,14 @@ Skills in `.agents/skills/` are procedures, not permissions. `implement-task`
 is the default workflow for a product change. Load a skill by name when its
 description matches. Do not auto-load every skill for a one-file edit.
 
+Documentation stays with the change. The orchestrator makes sure it happens
+and assigns the files. The agent that implements the change updates the docs
+that change made false. The `technical-reviewer` audits those claims and their
+links and reports gaps before the task is done. Consult the `architect` when
+the change touches a contract or an ADR. A pull request maps each approved
+acceptance criterion to the scenario, the command, and the observed result,
+and states the limits of that evidence.
+
 ### Human approval
 
 Ask the human before architectural changes, new security or privacy behavior,

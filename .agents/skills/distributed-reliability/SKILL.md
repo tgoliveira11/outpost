@@ -9,7 +9,7 @@ Claim uses `FOR UPDATE SKIP LOCKED`, then the transaction commits before `provid
 
 A row left in `sending` past `staleSendingLeaseMs` (default five minutes) can be claimed again. If the first send is still running, both can call the provider. `SendWorker` does not serialize overlapping ticks. `RetentionWorker` does.
 
-`DispatchMessage` treats an error that is not a recognized permanent `ProviderError` as a retry, including a throw from the state write after the provider has already accepted. A process kill before that catch is a different case. Do not collapse them.
+`DispatchMessage` treats an error that is not a recognized permanent provider failure as a retry, including a throw from the state write after the provider has already accepted. Recognition is the public pair `errorClass: "permanent"` and `code: "provider_permanent"`, not class identity across bundles. A process kill before that catch is a different case. Do not collapse them.
 
 Resend receives the message id as `Idempotency-Key`. That is a provider guarantee, not a database guarantee. SMTP has no such key. Do not claim at-most-once for SMTP.
 

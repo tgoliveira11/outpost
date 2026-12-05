@@ -11,6 +11,13 @@ Conventions for contributors and agents: [docs/contributing.md](./docs/contribut
 
 ### Fixed
 
+- A permanent provider failure is dead-lettered on the first dispatch when the
+  thrown value carries `errorClass: "permanent"` and `code: "provider_permanent"`,
+  including errors constructed in `@tgoliveira/outpost/adapters` or
+  `@tgoliveira/outpost/testing` and classified by the root client or by
+  `@tgoliveira/outpost/workers`. A transient pair (`provider_transient`) still
+  retries until the attempt budget. Class identity across package entries is
+  not required.
 - RetentionWorker no longer starts a second loop when `stop()` then `start()`
   happen while a tick is still in flight. `stop()` does not cancel in-flight
   work. Follow-up scheduling always uses `setTimeout` (including `intervalMs`

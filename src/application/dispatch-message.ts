@@ -1,9 +1,18 @@
 import type { CoreDeps } from "./context.js";
 import type { Message, MessageBody, DispatchableMessage } from "../domain/message.js";
-import { ProviderError } from "../domain/errors.js";
+import { classifyProviderFailure } from "../domain/provider-failure.js";
 import { isExhausted, backoffMs } from "./pipeline/retry-policy.js";
 import { validateRecipient, MxCache, extractDomain } from "./pipeline/domain-validation.js";
 import { sanitizeRecipient, sanitizeSubject, assertBodyWithinLimits } from "./pipeline/sanitize.js";
+
+/** Provider text when the thrown value carries a string `message`; otherwise `String(err)`. */
+function failureReason(err: unknown): string {
+  if (typeof err === "object" && err !== null) {
+    const message = (err as { message?: unknown }).message;
+    if (typeof message === "string") return message;
+  }
+  return String(err);
+}
 
 export type DispatchOutcome =
   | { kind: "sent"; providerMessageId: string }
@@ -109,8 +118,8 @@ export class DispatchMessage {
 
   /** Classify the error and either retry-with-backoff or dead-letter. */
   private async handleError(message: Message, err: unknown): Promise<DispatchOutcome> {
-    const permanent = err instanceof ProviderError && err.errorClass === "permanent";
-    const reason = err instanceof Error ? err.message : String(err);
+    const permanent = classifyProviderFailure(err) === "permanent";
+    const reason = failureReason(err);
 
     if (permanent) {
       return this.fail(message, reason);
