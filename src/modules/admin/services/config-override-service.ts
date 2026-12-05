@@ -52,6 +52,9 @@ export function createConfigOverrideService({
     if (!OVERRIDABLE_KEYS.has(key)) {
       throw new Error(`Key "${key}" is not overridable via admin panel`);
     }
+    if (getConfigKeyMeta(key)?.secret === true) {
+      throw new Error(`Key "${key}" is secret and is not overridable via admin panel`);
+    }
     await configOverrideRepository.set(key, value, actor);
     invalidateCache();
   }
@@ -93,12 +96,17 @@ export function createConfigOverrideService({
     });
   }
 
-  /** Resolved value for runtime: admin → env → default. */
+  /**
+   * Non-secret keys resolve admin → env → default.
+   * A secret key skips any stored override and resolves env → default.
+   */
   async function resolveValue(key: string): Promise<unknown> {
     const meta = getConfigKeyMeta(key);
     if (!meta) return undefined;
-    const overrides = await getOverrides();
-    if (overrides.has(key)) return overrides.get(key);
+    if (meta.secret !== true) {
+      const overrides = await getOverrides();
+      if (overrides.has(key)) return overrides.get(key);
+    }
     const envValue = getNestedValue(envConfig, key);
     if (envValue !== undefined) return envValue;
     return meta.defaultValue;

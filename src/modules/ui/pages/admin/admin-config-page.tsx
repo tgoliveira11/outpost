@@ -163,7 +163,7 @@ export function AdminConfigPage({ apiBase = "/api/outpost" }: AdminConfigPagePro
 
       <PageHeader
         title="Configuration"
-        description="Priority: admin override → env.local → package default. Secrets are masked in the UI."
+        description="Non-secret overrides are listed ahead of env.local. Secret keys are masked. A new secret value is refused. An older stored secret stays listed until it is deleted."
         action={
           <Button variant="secondary" onClick={load} disabled={loadState.status === "pending"}>
             {loadState.status === "pending" ? "Loading…" : "Refresh"}
@@ -183,7 +183,7 @@ export function AdminConfigPage({ apiBase = "/api/outpost" }: AdminConfigPagePro
             <CardHeader>
               <CardTitle>Vault & environment settings</CardTitle>
               <CardDescription>
-                Keys mirror `.env.example` and `createOutpost` options. Admin overrides persist in the database.
+                Keys mirror `.env.example` and `createOutpost` options. Non-secret overrides persist in the database. A secret key is refused.
               </CardDescription>
             </CardHeader>
             <div className="overflow-x-auto">
