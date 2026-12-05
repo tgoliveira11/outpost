@@ -34,6 +34,11 @@ Conventions for contributors and agents: [docs/contributing.md](./docs/contribut
   happen while a tick is still in flight. `stop()` does not cancel in-flight
   work. Follow-up scheduling always uses `setTimeout` (including `intervalMs`
   0). See [workers.md](./docs/workers.md).
+- Replay and requeue clear the provider message id. `queued` no longer moves
+  to `failed`. Verified webhooks outside five minutes are rejected and not
+  stored. A repeated provider event does not change state or audit twice. An
+  event that arrives before the provider message id is applied once when that
+  id is stored. Suppression runs only with the bounce or complaint transition.
 
 ## [1.2.2] - 2026-07-27
 

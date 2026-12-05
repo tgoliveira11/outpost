@@ -11,7 +11,7 @@ Resend: HTTP via `fetch`, no SDK. `Idempotency-Key` is the message id. Webhooks 
 
 SMTP and Mailpit: no webhook and no idempotency key. Lifecycle stops at `sent`.
 
-Ingest verifies, records the raw event, then looks up `providerMessageId`. If the id is not stored yet, the event is not applied later. Duplicate deliveries append again. There is no timestamp freshness window in the verifier.
+Ingest verifies the signature, then rejects a timestamp more than five minutes from the clock before anything is stored. A repeated provider event does not apply again. If the provider message id is not stored yet, the event is applied once when dispatch stores that id. Suppression runs only with the bounce or complaint transition.
 
 Tests must not send real mail. Stub `fetch` or use `FakeEmailProvider`.
 

@@ -10,6 +10,10 @@ import type {
   SendingClaim,
   ListMessagesQuery,
   NewApiKey,
+  StoredWebhookEvent,
+  WebhookDisposition,
+  WebhookIdentityQuery,
+  WebhookRecordMeta,
 } from "../ports/repositories.js";
 import type { Message, Sealed } from "../domain/message.js";
 import type { SuppressionEntry, SuppressionReason } from "../domain/suppression.js";
@@ -281,9 +285,96 @@ export class InMemoryApiKeyRepository implements ApiKeyRepository {
   }
 }
 
+interface StoredWebhookRow {
+  readonly id: string;
+  disposition: WebhookDisposition | null;
+  readonly receivedAt: Date;
+  readonly messageId: null;
+  readonly event: WebhookEvent;
+}
+
 export class InMemoryWebhookEventRepository implements WebhookEventRepository {
   readonly events: WebhookEvent[] = [];
-  async record(event: WebhookEvent): Promise<void> {
+  private readonly rows: StoredWebhookRow[] = [];
+
+  async record(event: WebhookEvent, meta?: WebhookRecordMeta): Promise<void> {
     this.events.push(event);
+    this.rows.push({
+      id: randomUUID(),
+      disposition: meta?.disposition ?? "pending",
+      receivedAt: new Date(),
+      messageId: null,
+      event,
+    });
   }
+
+  async findByIdentity(query: WebhookIdentityQuery): Promise<StoredWebhookEvent | null> {
+    const row = this.rows.find((candidate) => webhookIdentityMatches(candidate, query));
+    return row ? toStoredWebhook(row) : null;
+  }
+
+  async listPendingByProviderMessageId(
+    providerMessageId: string,
+  ): Promise<readonly StoredWebhookEvent[]> {
+    return this.rows
+      .filter(
+        (row) => row.event.providerMessageId === providerMessageId && row.disposition === "pending",
+      )
+      .map(toStoredWebhook);
+  }
+
+  async setDisposition(id: string, disposition: WebhookDisposition): Promise<void> {
+    const row = this.rows.find((candidate) => candidate.id === id);
+    if (row) row.disposition = disposition;
+  }
+}
+
+function webhookIdentityMatches(row: StoredWebhookRow, query: WebhookIdentityQuery): boolean {
+  const event = row.event;
+  switch (query.match) {
+    case "providerEvent":
+      return event.provider === query.provider && event.providerEventId === query.providerEventId;
+    case "providerMessage":
+      return (
+        event.provider === query.provider &&
+        event.providerMessageId === query.providerMessageId &&
+        event.type === query.type &&
+        sameInstant(event.occurredAt, query.occurredAt)
+      );
+    case "settledWithoutEventId":
+      return (
+        (event.providerEventId === undefined || event.providerEventId === null) &&
+        event.provider === query.provider &&
+        event.providerMessageId === query.providerMessageId &&
+        event.type === query.type
+      );
+  }
+}
+
+/** A null query instant matches only a missing stored timestamp. */
+function sameInstant(stored: Date | undefined, query: Date | null): boolean {
+  if (query === null) return stored === undefined;
+  if (stored === undefined) return false;
+  return stored.getTime() === query.getTime();
+}
+
+function toStoredWebhook(row: StoredWebhookRow): StoredWebhookEvent {
+  const event = row.event;
+  return {
+    id: row.id,
+    disposition: row.disposition as WebhookDisposition,
+    receivedAt: new Date(row.receivedAt.getTime()),
+    messageId: null,
+    event: {
+      provider: event.provider,
+      type: event.type,
+      providerMessageId: event.providerMessageId,
+      recipient: event.recipient,
+      isHardBounce: event.isHardBounce,
+      occurredAt: event.occurredAt === undefined ? undefined : new Date(event.occurredAt.getTime()),
+      providerEventId: event.providerEventId,
+      verifiedAt: event.verifiedAt === undefined ? undefined : new Date(event.verifiedAt.getTime()),
+      raw: event.raw,
+    },
+  };
 }

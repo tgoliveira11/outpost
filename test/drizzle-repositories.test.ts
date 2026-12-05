@@ -252,6 +252,92 @@ describe("DrizzleWebhookEventRepository", () => {
     expect(rows.length).toBe(1);
     expect(rows[0].raw).toEqual({ foo: "bar" });
   });
+
+  it("finds each identity, lists pending rows, and sets disposition", async () => {
+    const repo = new DrizzleWebhookEventRepository(db);
+    const occurredAt = new Date("2026-02-02T00:00:00.000Z");
+    const verifiedAt = new Date("2026-02-02T00:00:05.000Z");
+    await repo.record(
+      {
+        provider: "resend",
+        type: "delivered",
+        providerMessageId: "pm-id",
+        recipient: "a@b.com",
+        isHardBounce: false,
+        occurredAt,
+        providerEventId: "evt-1",
+        verifiedAt,
+        raw: { a: 1 },
+      },
+      { disposition: "pending" },
+    );
+    await repo.record({
+      provider: "resend",
+      type: "bounced",
+      providerMessageId: "pm-legacy",
+      raw: {},
+    });
+
+    const byEvent = await repo.findByIdentity({
+      match: "providerEvent",
+      provider: "resend",
+      providerEventId: "evt-1",
+    });
+    expect(byEvent?.disposition).toBe("pending");
+    expect(byEvent?.event.providerEventId).toBe("evt-1");
+    expect(byEvent?.event.verifiedAt?.toISOString()).toBe(verifiedAt.toISOString());
+    expect(byEvent?.event.recipient).toBe("a@b.com");
+    expect(byEvent?.event.isHardBounce).toBe(false);
+    expect(byEvent?.messageId).toBeNull();
+
+    const byMessage = await repo.findByIdentity({
+      match: "providerMessage",
+      provider: "resend",
+      providerMessageId: "pm-id",
+      type: "delivered",
+      occurredAt,
+    });
+    expect(byMessage?.id).toBe(byEvent?.id);
+    expect(
+      await repo.findByIdentity({
+        match: "providerMessage",
+        provider: "resend",
+        providerMessageId: "pm-id",
+        type: "delivered",
+        occurredAt: null,
+      }),
+    ).toBeNull();
+    expect(
+      await repo.findByIdentity({
+        match: "providerEvent",
+        provider: "resend",
+        providerEventId: "missing",
+      }),
+    ).toBeNull();
+
+    const legacy = await repo.findByIdentity({
+      match: "settledWithoutEventId",
+      provider: "resend",
+      providerMessageId: "pm-legacy",
+      type: "bounced",
+    });
+    expect(legacy?.event.providerEventId).toBeUndefined();
+    expect(legacy?.event.occurredAt).toBeUndefined();
+
+    const pending = await repo.listPendingByProviderMessageId("pm-id");
+    expect(pending).toHaveLength(1);
+    await repo.setDisposition(pending[0]!.id, "applied");
+    expect(await repo.listPendingByProviderMessageId("pm-id")).toEqual([]);
+    expect(
+      (
+        await repo.findByIdentity({
+          match: "providerEvent",
+          provider: "resend",
+          providerEventId: "evt-1",
+        })
+      )?.disposition,
+    ).toBe("applied");
+  });
 });
 
 describe("DrizzleConfigOverrideRepository", () => {

@@ -66,7 +66,8 @@ export class ListMessages {
 
 /**
  * ReplayMessage — re-enqueue a dead-lettered (`failed`) message from the DLQ
- * (TDR §3.4, §3.12). Resets the retry budget and schedules an immediate retry.
+ * (TDR §3.4, §3.12). Resets the retry budget, clears the provider message id,
+ * and schedules an immediate retry.
  */
 export class ReplayMessage {
   constructor(private readonly deps: CoreDeps) {}
@@ -81,6 +82,7 @@ export class ReplayMessage {
       attempts: 0,
       nextAttemptAt: this.deps.clock.now(),
       lastError: null,
+      providerMessageId: null,
     });
     await this.deps.audit.append({
       messageId: id,

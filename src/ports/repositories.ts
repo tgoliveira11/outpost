@@ -138,7 +138,82 @@ export interface ApiKeyRepository {
   touchLastUsed(id: string, at: Date): Promise<void>;
 }
 
-/** Raw verified webhook events, retained for traceability/replay (TDR §7). */
+/** How a stored webhook row was settled. */
+export type WebhookDisposition = "pending" | "applied" | "rejected";
+
+/**
+ * Optional insert metadata. See `WebhookEventRepository.record`.
+ * Adapters that persist disposition default to `pending` when this is
+ * omitted or `disposition` is absent.
+ */
+export interface WebhookRecordMeta {
+  readonly disposition?: WebhookDisposition;
+}
+
+/** One stored webhook row. `messageId` is the correlated outbox id when known. */
+export interface StoredWebhookEvent {
+  readonly id: string;
+  readonly disposition: WebhookDisposition;
+  readonly receivedAt: Date;
+  readonly messageId: string | null;
+  readonly event: WebhookEvent;
+}
+
+/**
+ * Identity lookup. Any disposition is a hit. Return one matching row, or null.
+ *
+ * - `providerEvent`: (provider, providerEventId).
+ * - `providerMessage`: (provider, providerMessageId, type, occurredAt).
+ *   Compare instants. A null `occurredAt` matches only a stored null timestamp.
+ * - `settledWithoutEventId`: a stored row whose providerEventId is null and
+ *   whose (provider, providerMessageId, type) matches, ignoring occurredAt.
+ *   The use case calls this only when the incoming event has no provider
+ *   event id, so a new id is stored even if an older row of that type exists.
+ */
+export type WebhookIdentityQuery =
+  | {
+      readonly match: "providerEvent";
+      readonly provider: string;
+      readonly providerEventId: string;
+    }
+  | {
+      readonly match: "providerMessage";
+      readonly provider: string;
+      readonly providerMessageId: string;
+      readonly type: WebhookEvent["type"];
+      readonly occurredAt: Date | null;
+    }
+  | {
+      readonly match: "settledWithoutEventId";
+      readonly provider: string;
+      readonly providerMessageId: string;
+      readonly type: WebhookEvent["type"];
+    };
+
+/**
+ * Raw verified webhook events, retained for traceability and later apply.
+ * The shipped Drizzle and in-memory adapters implement the optional methods.
+ * A custom repository may omit them; the use case then skips dedupe and
+ * pending apply, and still gates transition, suppression, and audit.
+ */
 export interface WebhookEventRepository {
-  record(event: WebhookEvent): Promise<void>;
+  /**
+   * Persist a verified event. `meta.disposition` defaults to `pending` when
+   * the adapter stores disposition and the argument is omitted.
+   */
+  record(event: WebhookEvent, meta?: WebhookRecordMeta): Promise<void>;
+
+  /** Dedupe lookup. Absent means the use case skips identity dedupe. */
+  findByIdentity?(query: WebhookIdentityQuery): Promise<StoredWebhookEvent | null>;
+
+  /**
+   * Pending rows for this provider message id. The use case sorts by
+   * `receivedAt` ascending. Absent means pending apply is skipped.
+   */
+  listPendingByProviderMessageId?(
+    providerMessageId: string,
+  ): Promise<readonly StoredWebhookEvent[]>;
+
+  /** Set disposition on an existing row after its effect is decided. */
+  setDisposition?(id: string, disposition: WebhookDisposition): Promise<void>;
 }

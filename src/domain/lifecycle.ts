@@ -64,7 +64,8 @@ export function isTerminal(state: LifecycleState): boolean {
  * violation and must be rejected by the use case (never silently applied).
  */
 const ALLOWED_TRANSITIONS: Record<LifecycleState, readonly LifecycleState[]> = {
-  queued: ["sending", "suppressed", "failed"],
+  // Dead-letter is `sending` → `failed`, or a `failed` webhook from `sent`.
+  queued: ["sending", "suppressed"],
   // `sending` can fall back to `queued` on a transient error (retry).
   sending: ["sent", "queued", "failed", "suppressed"],
   sent: ["delivered", "bounced", "complained", "failed"],

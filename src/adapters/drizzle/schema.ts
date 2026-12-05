@@ -113,9 +113,22 @@ export const webhookEvents = pgTable(
     occurredAt: timestamp("occurred_at", { withTimezone: true }),
     raw: jsonb("raw").notNull(),
     receivedAt: timestamp("received_at", { withTimezone: true }).notNull().defaultNow(),
+    /** Provider event id. Null on rows written before the column existed. */
+    providerEventId: text("provider_event_id"),
+    /** Signature time from the adapter, when it supplied one. */
+    verifiedAt: timestamp("verified_at", { withTimezone: true }),
+    /**
+     * `pending`, `applied`, `rejected`, or other text. Null on legacy rows,
+     * and a null is not `pending`.
+     */
+    disposition: text("disposition"),
   },
   (t) => ({
     providerMessageIdIdx: index("outpost_webhook_provider_message_id_idx").on(t.providerMessageId),
+    providerEventIdIdx: index("outpost_webhook_provider_event_id_idx").on(
+      t.provider,
+      t.providerEventId,
+    ),
   }),
 );
 

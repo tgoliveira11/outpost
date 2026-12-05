@@ -73,11 +73,16 @@ and inserts are idempotent (`ON CONFLICT DO NOTHING`).
 Raw verified events, retained for traceability/replay. Columns: `id` (uuid PK),
 `provider` (text), `type` (text), `provider_message_id` (text), `recipient`
 (text, nullable), `is_hard_bounce` (boolean, nullable), `occurred_at`
-(timestamptz, nullable), `raw` (jsonb), `received_at` (timestamptz).
+(timestamptz, nullable), `raw` (jsonb), `received_at` (timestamptz),
+`provider_event_id` (text, nullable), `verified_at` (timestamptz, nullable),
+`disposition` (text, nullable). `disposition` holds `pending`, `applied`,
+`rejected`, or other text. Rows from before that column existed stay null,
+and a null disposition is not `pending`.
 
 | Index | Columns | Why |
 |---|---|---|
 | `outpost_webhook_provider_message_id_idx` | `provider_message_id` | Correlate stored webhooks to messages. |
+| `outpost_webhook_provider_event_id_idx` (non-unique) | `(provider, provider_event_id)` | Look up a provider's event id. Duplicate deliveries can share an id; the index does not enforce uniqueness. |
 
 ### `outpost_api_keys`
 

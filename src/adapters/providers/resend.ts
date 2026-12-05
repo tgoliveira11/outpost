@@ -79,7 +79,8 @@ export class ResendEmailProvider implements EmailProvider {
     if (!this.opts.webhookSecret) {
       throw new WebhookVerificationError("Resend webhookSecret is not configured");
     }
-    verifySvixSignature(req, this.opts.webhookSecret);
+    const signed = verifySvixSignature(req, this.opts.webhookSecret);
+    const verifiedAt = unixSecondsToDate(signed.timestamp);
 
     const payload = JSON.parse(req.rawBody) as {
       type: string;
@@ -101,6 +102,8 @@ export class ResendEmailProvider implements EmailProvider {
       recipient: payload.data?.to?.[0],
       isHardBounce: type === "bounced" ? payload.data?.bounce?.type !== "Transient" : undefined,
       occurredAt: payload.created_at ? new Date(payload.created_at) : undefined,
+      providerEventId: signed.id,
+      verifiedAt,
       raw: payload,
     };
   }
@@ -124,11 +127,30 @@ function mapResendEvent(type: string): WebhookEventType | null {
 }
 
 /**
+ * Unix seconds from `svix-timestamp`. A non-numeric value is rejected after
+ * the signature check and is not returned as an event.
+ */
+function unixSecondsToDate(timestamp: string): Date {
+  if (!/^[0-9]+$/.test(timestamp)) {
+    throw new WebhookVerificationError("Svix timestamp is not a unix time");
+  }
+  const seconds = Number(timestamp);
+  if (!Number.isSafeInteger(seconds)) {
+    throw new WebhookVerificationError("Svix timestamp is not a unix time");
+  }
+  const verifiedAt = new Date(seconds * 1000);
+  if (Number.isNaN(verifiedAt.getTime())) {
+    throw new WebhookVerificationError("Svix timestamp is not a unix time");
+  }
+  return verifiedAt;
+}
+
+/**
  * Verify a Svix-style signature (Resend's webhook scheme). Signed content is
  * `${id}.${timestamp}.${body}`, HMAC-SHA256 with the base64 secret (after the
  * `whsec_` prefix), compared constant-time against the v1 signatures.
  */
-function verifySvixSignature(req: RawWebhook, secret: string): void {
+function verifySvixSignature(req: RawWebhook, secret: string): { id: string; timestamp: string } {
   const id = header(req, "svix-id");
   const timestamp = header(req, "svix-timestamp");
   const signatures = header(req, "svix-signature");
@@ -147,6 +169,7 @@ function verifySvixSignature(req: RawWebhook, secret: string): void {
     return a.length === b.length && timingSafeEqual(a, b);
   });
   if (!ok) throw new WebhookVerificationError("Svix signature mismatch");
+  return { id, timestamp };
 }
 
 function header(req: RawWebhook, name: string): string | null {

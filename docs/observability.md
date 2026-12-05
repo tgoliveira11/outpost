@@ -57,7 +57,7 @@ Each is a wrapped async operation; errors are recorded and the span status set:
 | `outpost.dispatch.rate_limited` | a rate-limit budget re-queued the message | `{ provider }` |
 | `outpost.dispatch.failed` | dead-lettered (permanent / retries exhausted) | `{ provider }` |
 | `outpost.suppression.added` | an address is suppressed | `{ reason }` |
-| `outpost.webhook.received` | a verified webhook is recorded | `{ provider, type }` |
+| `outpost.webhook.received` | a new verified webhook row is stored. Duplicates and freshness rejects do not increment it | `{ provider, type }` |
 
 ### Gauges
 
@@ -97,18 +97,23 @@ Audit event types (`AuditEventType`):
 | `unsuppressed` | suppression removed |
 | `dispatch_started` | dispatch begins |
 | `dispatch_accepted` | provider accepted the send |
-| `dispatch_failed` | a dispatch failed (also the audit type for a `failed` webhook) |
+| `dispatch_failed` | the applied `failed` webhook, and only when that effect is committed |
 | `retry_scheduled` | transient failure re-queued with backoff |
-| `dead_lettered` | message moved to `failed` (DLQ) |
+| `dead_lettered` | dispatch dead-letter: the message moved to `failed` (DLQ) |
 | `replayed` | a dead-lettered message re-enqueued |
-| `webhook_delivered` | `delivered` webhook applied |
-| `webhook_bounced` | `bounced` webhook applied |
-| `webhook_complained` | `complained` webhook applied |
-| `webhook_opened` | `opened` webhook recorded |
+| `webhook_delivered` | `delivered` webhook, only when that effect is committed |
+| `webhook_bounced` | `bounced` webhook, only when that effect is committed |
+| `webhook_complained` | `complained` webhook, only when that effect is committed |
+| `webhook_opened` | first `opened` webhook. Does not change state. A duplicate does not write it again |
 | `redacted` | retention redacted a batch of PII |
 | `purged` | retention deleted a batch (when `redactOnPurge: false`) |
 | `key_created` | an API key was created |
 | `key_revoked` | an API key was revoked |
+
+`webhook_delivered`, `webhook_bounced`, `webhook_complained`, `webhook_opened`,
+and `dispatch_failed` are written only when the effect is committed.
+`webhook_opened` is written once and does not change state. `dispatch_failed`
+is the applied failed webhook. A dispatch dead-letter remains `dead_lettered`.
 
 Read a message's timeline programmatically:
 

@@ -129,9 +129,13 @@ unsuppress(address: string, opts?: { actor?: string }): Promise<boolean>
 
 ### `webhook(provider, raw)`
 
-Ingest a verified provider webhook (used by the HTTP webhook sink). Verifies the
-signature via the named provider, records the raw event, correlates to the
-outbox row, transitions lifecycle, and feeds suppression on hard bounce/complaint.
+Ingest a provider webhook (used by the HTTP webhook sink). Verifies the
+signature first. A timestamp more than five minutes from the clock is rejected
+and not stored. A repeated provider event does not change state or audit again.
+A matching transition is applied once; a rejected transition does not change
+state, suppress, or audit. Hard bounce and complaint feed suppression only when
+that transition is written. An event that arrives before the provider message
+id exists is applied once when that id is stored.
 
 ```ts
 webhook(provider: string, raw: { headers: Record<string, string | string[] | undefined>; rawBody: string }): Promise<IngestWebhookResult>
