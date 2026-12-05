@@ -21,7 +21,9 @@ paths, or exploit steps.
    `deduplicated: true` (HTTP 200). In-memory does not emulate that index. A
    caller can still pass Drizzle repositories built on a transaction handle.
 3. **Admin overrides are stored, not applied.** A successful admin config POST
-   does not change the worker built by `createOutpost`.
+   of a non-secret key does not change the worker built by `createOutpost`.
+   A key marked secret is refused and is not stored. An older secret row is
+   not returned by `resolveValue`.
 4. **Defaults are off unless configured.** Omitted encryption is `none`.
    Omitted telemetry is a no-op. Rate limits are unlimited until `rateLimits`
    is set, and then they are in-process.

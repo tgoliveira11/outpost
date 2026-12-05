@@ -24,7 +24,7 @@ export type CreateOutpostAdminServicesOptions = {
   outpost: Outpost;
   requireAdmin: RequireAdminFn;
   configOverrideRepository: ConfigOverrideRepository;
-  /** Values sourced from env.local / secret manager — second in priority after admin overrides. */
+  /** Values from env.local or a secret manager. resolveValue does not take a secret from an override. Listing can still show an older secret row. */
   envConfig?: Record<string, unknown>;
   admin?: OutpostAdminConfig;
 };

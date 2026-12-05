@@ -11,6 +11,10 @@ Conventions for contributors and agents: [docs/contributing.md](./docs/contribut
 
 ### Fixed
 
+- Admin config POST refuses a key marked secret and does not store it. Listing
+  still masks a secret env value with the first and last two characters. An
+  older secret row can be deleted and is not returned by `resolveValue`.
+  Non-secret overrides still persist and still do not change the worker.
 - Shipped Drizzle and in-memory repositories commit the outbox row and the
   `enqueued` or `suppressed` audit together. If that audit write throws, no
   row remains. A custom repository without the optional

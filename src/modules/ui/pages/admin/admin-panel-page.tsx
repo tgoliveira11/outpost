@@ -20,7 +20,7 @@ const SECTIONS = [
   {
     key: "adminConfig",
     label: "Configuration",
-    description: "View and override vault/env settings. Admin overrides win over env.local.",
+    description: "View vault and env settings. Non-secret overrides are stored. A secret key cannot be saved here.",
     suffix: "/config",
   },
   {

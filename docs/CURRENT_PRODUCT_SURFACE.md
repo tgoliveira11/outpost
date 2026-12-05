@@ -47,8 +47,8 @@ Details: [api.md](./api.md), [nextjs.md](./nextjs.md).
 |---|---|---|
 | `GET` | `/admin/queue` | Queue listing / filters |
 | `POST` | `/admin/worker/send` | Manual send-worker tick |
-| `GET` | `/admin/config` | Effective config (admin → env → default) |
-| `POST` | `/admin/config` | Set config override |
+| `GET` | `/admin/config` | Listed config. Non-secret keys resolve admin → env → default. Secret values are masked. POST of a secret key is refused. An older secret row, if one remains, is listed as admin until deleted; `resolveValue` does not return it. |
+| `POST` | `/admin/config` | Set a non-secret override. A secret key is refused. |
 | `DELETE` | `/admin/config` | Clear override |
 | `GET` | `/admin/observability` | Queue depth, last worker run, OTel catalog |
 | `GET` | `/admin/audit?messageId=` | Append-only audit timeline for one message |

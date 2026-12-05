@@ -68,7 +68,55 @@ describe("Outpost admin", () => {
     const keys = await service.listAllKeys();
     const hmac = keys.find((k) => k.key === "recipientHmacKey");
     expect(hmac?.source).toBe("env");
-    expect(String(hmac?.value)).toContain("••••");
+    expect(hmac?.value).toBe("su••••ue");
+  });
+
+  it("refuses to store a secret key and ignores an existing secret row", async () => {
+    const repo = new InMemoryConfigOverrideRepository();
+    await repo.set("recipientHmacKey", "stored-secret-value", "admin:old");
+    const service = createConfigOverrideService({
+      envConfig: { recipientHmacKey: "super-secret-hmac-key-value" },
+      configOverrideRepository: repo,
+    });
+
+    await expect(service.setOverride("recipientHmacKey", "new-secret", "admin:test")).rejects.toThrow(
+      /is secret and is not overridable/,
+    );
+    const stored = await repo.get("recipientHmacKey");
+    expect(stored?.value).toBe("stored-secret-value");
+
+    const listed = (await service.listAllKeys()).find((k) => k.key === "recipientHmacKey");
+    expect(listed).toMatchObject({ source: "admin", value: "st••••ue" });
+    await expect(service.resolveValue("recipientHmacKey")).resolves.toBe("super-secret-hmac-key-value");
+    await expect(service.resolveValue("providers.resend.apiKey")).resolves.toBeUndefined();
+
+    await service.setOverride("sendBatchSize", 7, "admin:test");
+    await expect(service.resolveValue("sendBatchSize")).resolves.toBe(7);
+  });
+
+  it("a stored sendBatchSize does not change a worker built without that option", async () => {
+    const repo = new InMemoryConfigOverrideRepository();
+    await repo.set("sendBatchSize", 1, "admin:test");
+    const local = createOutpost({
+      repositories: inMemoryRepositories(),
+      providers: [new FakeEmailProvider()],
+      recipientHmacKey: "test-key-at-least-16-bytes-long",
+    });
+    await local.send({
+      idempotencyKey: "batch-unaffected-a",
+      to: "a@example.com",
+      subject: "A",
+      html: "<p>a</p>",
+    });
+    await local.send({
+      idempotencyKey: "batch-unaffected-b",
+      to: "b@example.com",
+      subject: "B",
+      html: "<p>b</p>",
+    });
+    const result = await local.tickSend();
+    expect(result.claimed).toBe(2);
+    expect(await repo.get("sendBatchSize")).toMatchObject({ value: 1 });
   });
 
   it("admin queue GET returns queued messages", async () => {
@@ -170,6 +218,36 @@ describe("Outpost admin", () => {
       }),
     );
     expect(delRes.status).toBe(200);
+  });
+
+  it("admin config POST refuses a secret key and still deletes an old row", async () => {
+    const repo = new InMemoryConfigOverrideRepository();
+    await repo.set("encryption.symmetricKey", "already-stored-key-value", "admin:old");
+    const gated = makeAdmin(repo);
+
+    const postRes = await gated.routes.adminConfig.POST(
+      new Request("http://localhost/admin/config", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ key: "encryption.symmetricKey", value: "replacement" }),
+      }),
+    );
+    expect(postRes.status).toBe(422);
+    const postBody = await postRes.json();
+    expect(postBody.error).toBe(
+      'Key "encryption.symmetricKey" is secret and is not overridable via admin panel',
+    );
+    expect((await repo.get("encryption.symmetricKey"))?.value).toBe("already-stored-key-value");
+
+    const delRes = await gated.routes.adminConfig.DELETE(
+      new Request("http://localhost/admin/config", {
+        method: "DELETE",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ key: "encryption.symmetricKey" }),
+      }),
+    );
+    expect(delRes.status).toBe(200);
+    expect(await repo.get("encryption.symmetricKey")).toBeNull();
   });
 
   it("admin config POST rejects unknown keys", async () => {

@@ -14,7 +14,7 @@ export type CreateOutpostAdminOptions = {
   /** Gate admin HTTP routes — e.g. secure-auth session check. */
   requireAdmin: RequireAdminFn;
   configOverrideRepository: ConfigOverrideRepository;
-  /** Flat env map from process.env / .env.local (second priority after admin overrides). */
+  /** Flat env map from process.env / .env.local. resolveValue reads secrets from here and ignores a stored secret row. Listing can still show that row until it is deleted. */
   env?: Record<string, string | undefined>;
   /** Pre-parsed env config tree (overrides `env` when set). */
   envConfig?: Record<string, unknown>;

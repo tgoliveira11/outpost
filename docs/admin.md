@@ -32,7 +32,7 @@ classes are scanned.
 |---|---|---|
 | `AdminPanelPage` | `/admin` | Overview cards |
 | `AdminQueuePage` | `/admin/queue` | Queued/sending/failed messages, **pipeline config** summary, **last error**, **audit trail**, + **Run send worker** |
-| `AdminConfigPage` | `/admin/config` | Vault/env settings — priority **admin → env.local → default** |
+| `AdminConfigPage` | `/admin/config` | Vault/env settings. Non-secret overrides are stored for display (**admin → env.local → default**). Secret keys are masked and a POST is refused. |
 | `AdminObservabilityPage` | `/admin/observability` | Queue depth, last worker run, OTel metric catalog |
 
 Optional `OutpostUIProvider` sets `paths.adminPanel` (default `/admin`).
@@ -54,7 +54,7 @@ export const outpostAdmin = createOutpostAdmin({
     // Your session/role check — e.g. secure-auth admin user
     return { actor: "admin:jane" };
   },
-  env: process.env, // second priority after DB overrides
+  env: process.env, // resolveValue reads secrets from here and ignores a stored secret; an older secret row is still listed until deleted. Non-secret overrides are listed first and are not applied to the worker.
 });
 ```
 
