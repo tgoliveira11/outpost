@@ -27,13 +27,16 @@ export type DispatchOutcome =
  * the send worker. Implements the outbound pipeline (TDR §3.2):
  *
  *   1. Idempotency / state guard  (no double-send under concurrency)
- *   2. Decrypt PII                (READ-side encryptor, only here)
- *   3. Re-sanitize decrypted data (defense in depth)
- *   4. Domain validation          (syntax + cached MX)
- *   5. Rate limiting              (global / provider / domain)
- *   6. Dispatch                   (provider.send)
- *   7. State transition + audit
+ *   2. Suppression check          (stored HMAC, before decrypt)
+ *   3. Decrypt PII                (READ-side encryptor, only here)
+ *   4. Re-sanitize decrypted data (defense in depth)
+ *   5. Domain validation          (syntax + cached MX)
+ *   6. Rate limiting              (global / provider / domain)
+ *   7. Dispatch                   (provider.send)
+ *   8. State transition + audit
  *
+ * Suppression is checked on the stored HMAC before decrypt. A listed
+ * recipient moves `sending` → `suppressed` and is never opened or sent.
  * Decryption happens as late as possible — immediately before dispatch — so
  * plaintext never lives in the queue (TDR §5.4).
  */
@@ -61,6 +64,15 @@ export class DispatchMessage {
           return { kind: "skipped", reason: "no longer in sending state" };
         }
 
+        // 2. Suppression on the stored HMAC, before decrypt or the provider.
+        let listed: boolean;
+        try {
+          listed = await deps.suppressions.isSuppressed(fresh.recipientHmac);
+        } catch (err) {
+          return this.handleError(fresh, claim, err);
+        }
+        if (listed) return this.suppressListed(fresh, claim);
+
         const provider = deps.providers.get(fresh.provider);
         if (!provider) {
           return this.fail(fresh, claim, `No provider registered for "${fresh.provider}"`);
@@ -68,30 +80,30 @@ export class DispatchMessage {
 
         let receipt: { providerMessageId: string };
         try {
-          // 2. Decrypt (read-side) -----------------------------------------
+          // 3. Decrypt (read-side) -----------------------------------------
           const to = await deps.openEncryptor.open(fresh.recipientSealed);
           const bodyJson = await deps.openEncryptor.open(fresh.bodySealed);
           const body = JSON.parse(bodyJson) as MessageBody;
 
-          // 3. Re-sanitize decrypted values --------------------------------
+          // 4. Re-sanitize decrypted values --------------------------------
           const cleanTo = sanitizeRecipient(to, deps.config.sanitize);
           const cleanSubject = sanitizeSubject(fresh.subject, deps.config.sanitize);
           assertBodyWithinLimits(body, deps.config.sanitize);
 
-          // 4. Domain validation -------------------------------------------
+          // 5. Domain validation -------------------------------------------
           await validateRecipient(cleanTo, deps.config.domainValidation, {
             mxResolver: deps.mxResolver,
             mxCache: this.mxCache,
             nowMs: deps.clock.now().getTime(),
           });
 
-          // 5. Rate limiting ------------------------------------------------
+          // 6. Rate limiting ------------------------------------------------
           const limited = await this.checkRateLimits(fresh.provider, cleanTo);
           if (limited) {
             return this.requeueRateLimited(fresh, claim);
           }
 
-          // 6. Dispatch -----------------------------------------------------
+          // 7. Dispatch -----------------------------------------------------
           const dispatchable: DispatchableMessage = {
             id: fresh.id,
             to: cleanTo,
@@ -105,7 +117,7 @@ export class DispatchMessage {
           return this.handleError(fresh, claim, err);
         }
 
-        // 7. Transition to `sent`. A lost claim or a later audit failure
+        // 8. Transition to `sent`. A lost claim or a later audit failure
         // must not classify the provider accept as a retry.
         const wrote = await this.commitWhileSending(
           fresh.id,
@@ -133,6 +145,28 @@ export class DispatchMessage {
         return { kind: "sent", providerMessageId: receipt.providerMessageId };
       },
     );
+  }
+
+  /**
+   * Recipient was listed after enqueue. `sending` → `suppressed` on the
+   * stored HMAC. Do not decrypt, call the provider, or add a suppression row.
+   * A lost claim does not audit. An audit failure leaves the row suppressed.
+   */
+  private async suppressListed(message: Message, claim: SendingClaim): Promise<DispatchOutcome> {
+    const wrote = await this.commitWhileSending(message.id, { state: "suppressed" }, claim);
+    if (!wrote) return { kind: "skipped", reason: "claim lost" };
+
+    try {
+      await this.deps.audit.append({
+        messageId: message.id,
+        eventType: "suppressed",
+        actor: "system:dispatch",
+        detail: { reason: "recipient_on_suppression_list" },
+      });
+    } catch (err) {
+      this.logWrite("dispatch audit failed after suppressed; message stays suppressed", message.id, err);
+    }
+    return { kind: "skipped", reason: "recipient suppressed" };
   }
 
   /** Classify a provider or pipeline error and either retry or dead-letter. */

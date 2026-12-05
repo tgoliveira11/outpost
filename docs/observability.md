@@ -93,7 +93,7 @@ Audit event types (`AuditEventType`):
 | Event | Written when |
 |---|---|
 | `enqueued` | message persisted as `queued` |
-| `suppressed` | recipient suppressed (at enqueue, via webhook, or manually) |
+| `suppressed` | enqueue, this dispatch transition (actor `system:dispatch`), and manual ManageSuppression (`messageId` null) |
 | `unsuppressed` | suppression removed |
 | `dispatch_started` | dispatch begins |
 | `dispatch_accepted` | provider accepted the send |

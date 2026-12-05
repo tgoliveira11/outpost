@@ -53,6 +53,7 @@ export async function GET() {
 `tickSend()` returns a `SendTickReport`: `{ claimed: number, outcomes: DispatchOutcome[] }`.
 Each outcome is one of `{ kind: "sent" }`, `{ kind: "retry" }`,
 `{ kind: "rate_limited" }`, `{ kind: "failed" }`, `{ kind: "skipped" }`.
+A recipient listed after enqueue finishes as `{ kind: "skipped", reason: "recipient suppressed" }` with state `suppressed`, and the provider is not called.
 `tickRetention()` returns a `PurgeReport`:
 `{ operationalProcessed, auditDeleted, redacted }`.
 
