@@ -9,16 +9,29 @@ import type { Sealed } from "../domain/message.js";
  * the open-capable one (private key). Compromising the web API therefore can
  * never read plaintext bodies back.
  */
+/** Column a sealed value is bound to. The address and the body are not part of this. */
+export type SealColumn = "recipient" | "body";
+
+/**
+ * Binds a new ciphertext to one outbox row and one column.
+ * Omit it and seal/open keep the previous behavior, so an older envelope still opens.
+ */
+export interface SealContext {
+  readonly messageId: string;
+  readonly column: SealColumn;
+}
+
 export interface Encryptor {
   /** Algorithm tag stamped onto produced `Sealed` values. */
   readonly alg: string;
   /** Encrypt plaintext for storage at rest. */
-  seal(plaintext: string): Promise<Sealed>;
+  seal(plaintext: string, context?: SealContext): Promise<Sealed>;
   /**
    * Decrypt a sealed value. Seal-only encryptors (public-key ingestion side)
    * reject this with an error — by construction they cannot read.
+   * When `context` is set, a bound envelope must match that message id and column.
    */
-  open(sealed: Sealed): Promise<string>;
+  open(sealed: Sealed, context?: SealContext): Promise<string>;
 }
 
 /**

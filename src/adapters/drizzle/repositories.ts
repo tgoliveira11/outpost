@@ -56,6 +56,7 @@ export class DrizzleOutboxRepository implements OutboxRepository {
     const [row] = await this.db
       .insert(outbox)
       .values({
+        ...(msg.id ? { id: msg.id } : {}),
         idempotencyKey: msg.idempotencyKey,
         state: msg.state,
         recipientHmac: msg.recipientHmac,
@@ -79,6 +80,7 @@ export class DrizzleOutboxRepository implements OutboxRepository {
         const [row] = await tx
           .insert(outbox)
           .values({
+            ...(msg.id ? { id: msg.id } : {}),
             idempotencyKey: msg.idempotencyKey,
             state: msg.state,
             recipientHmac: msg.recipientHmac,

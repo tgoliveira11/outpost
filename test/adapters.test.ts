@@ -194,6 +194,51 @@ describe("encryptors", () => {
     expect(await e.open(sealed)).toBe("hello");
   });
 
+  it("binds AES-GCM and hybrid ciphertext to the message and column", async () => {
+    const key = Buffer.alloc(32, 3);
+    const aes = new AesGcmEncryptor(key, "k1");
+    const context = { messageId: "msg-1", column: "recipient" as const };
+    const secret = "row-secret";
+    const bound = await aes.seal(secret, context);
+    expect(bound.bound).toBe(true);
+    expect(bound.keyId).toBe("k1");
+    expect(await aes.open(bound, context)).toBe(secret);
+    await expect(aes.open(bound, { messageId: "msg-1", column: "body" })).rejects.toThrow();
+    await expect(aes.open(bound, { messageId: "msg-2", column: "recipient" })).rejects.toThrow();
+    await expect(aes.open(bound)).rejects.toThrow(/bound to a message/);
+    await expect(aes.open({ ...bound, keyId: "other" }, context)).rejects.toThrow(/keyId/);
+    expect(await aes.open({ ...bound, keyId: undefined }, context)).toBe(secret);
+
+    const legacy = await aes.seal(secret);
+    expect(legacy.bound).toBeUndefined();
+    expect(await aes.open(legacy)).toBe(secret);
+    expect(await aes.open(legacy, { messageId: "anywhere", column: "body" })).toBe(secret);
+
+    const plain = await new NoopEncryptor().seal(secret);
+    expect(await aes.open(plain, context)).toBe(secret);
+    expect(await new NoopEncryptor().open(plain, { messageId: "x", column: "body" })).toBe(secret);
+
+    const { generateKeyPairSync } = await import("node:crypto");
+    const { publicKey, privateKey } = generateKeyPairSync("rsa", {
+      modulusLength: 2048,
+      publicKeyEncoding: { type: "spki", format: "pem" },
+      privateKeyEncoding: { type: "pkcs8", format: "pem" },
+    });
+    const seal = new HybridSealEncryptor(publicKey, "k1");
+    const open = new HybridOpenEncryptor(privateKey, "k1");
+    const hybrid = await seal.seal(secret, { messageId: "msg-1", column: "body" });
+    expect(await open.open(hybrid, { messageId: "msg-1", column: "body" })).toBe(secret);
+    await expect(open.open(hybrid, { messageId: "msg-1", column: "recipient" })).rejects.toThrow();
+    const legacyHybrid = await seal.seal(secret);
+    expect(await open.open(legacyHybrid, { messageId: "other", column: "recipient" })).toBe(secret);
+
+    try {
+      await aes.open(bound, { messageId: "msg-2", column: "recipient" });
+    } catch (error) {
+      expect(String(error)).not.toContain(secret);
+    }
+  });
+
   it("AesGcmEncryptor round-trips and rejects a bad key length", async () => {
     const e = new AesGcmEncryptor(Buffer.alloc(32, 1));
     const sealed = await e.seal("secret");

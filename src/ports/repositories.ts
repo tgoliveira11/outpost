@@ -12,8 +12,13 @@ import type { WebhookEvent } from "../domain/webhook.js";
  * send-only consumer never has to depend on suppression-management methods.
  */
 
-/** Fields required to create a new outbox row. id/timestamps assigned by impl. */
+/**
+ * Fields required to create a new outbox row. Timestamps are assigned by the
+ * implementation. `id` is stored when the caller supplies it; otherwise the
+ * implementation generates one.
+ */
 export interface NewMessage {
+  readonly id?: string;
   readonly idempotencyKey: string;
   readonly recipientHmac: string;
   readonly recipientSealed: Sealed;

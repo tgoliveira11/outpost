@@ -946,10 +946,44 @@ describe("encryption at rest", () => {
       text: "top secret",
     });
     const row = repos.outbox.messages.get(id)!;
+    expect(row.id).toBe(id);
     expect(row.bodySealed.alg).toBe("aes-256-gcm");
+    expect(row.bodySealed.bound).toBe(true);
     expect(JSON.stringify(row.bodySealed)).not.toContain("top secret");
     await outpost.tickSend();
     expect(provider.sent[0]!.message.body.text).toBe("top secret");
+    expect(provider.sent[0]!.message.to).toBe("secret@example.com");
+  });
+
+  it("does not deliver a body envelope copied onto another row", async () => {
+    const repos = inMemoryRepositories();
+    const provider = new FakeEmailProvider();
+    const key = Buffer.alloc(32, 7).toString("base64");
+    const outpost = createOutpost({
+      repositories: repos,
+      providers: [provider],
+      recipientHmacKey: HMAC_KEY,
+      encryption: { mode: "symmetric", key },
+    });
+    const first = await outpost.send({
+      idempotencyKey: "enc-copy-a",
+      to: "a@example.com",
+      subject: "S",
+      text: "first body",
+    });
+    const second = await outpost.send({
+      idempotencyKey: "enc-copy-b",
+      to: "b@example.com",
+      subject: "S",
+      text: "second body",
+    });
+    const rowA = repos.outbox.messages.get(first.id)!;
+    const rowB = repos.outbox.messages.get(second.id)!;
+    rowB.bodySealed = rowA.bodySealed;
+    await outpost.tickSend();
+    expect(provider.sent.map((sent) => sent.message.to)).toEqual(["a@example.com"]);
+    expect(provider.sent[0]!.message.body.text).toBe("first body");
+    expect((await outpost.get(second.id)).state).not.toBe("sent");
   });
 
   it("asymmetric: web tier seals, worker opens", async () => {

@@ -6,7 +6,7 @@ import {
   privateDecrypt,
   constants as cryptoConstants,
 } from "node:crypto";
-import type { Encryptor } from "../../ports/crypto.js";
+import type { Encryptor, SealContext } from "../../ports/crypto.js";
 import type { Sealed } from "../../domain/message.js";
 
 /**
@@ -29,13 +29,23 @@ import type { Sealed } from "../../domain/message.js";
 
 const PLAIN_ALG = "plain";
 
+function aadBytes(context: SealContext): Buffer {
+  return Buffer.from(`${context.messageId}:${context.column}`, "utf8");
+}
+
+function assertKeyId(sealed: Sealed, keyId: string): void {
+  if (sealed.keyId !== undefined && sealed.keyId !== keyId) {
+    throw new Error("Sealed value keyId does not match this encryptor");
+  }
+}
+
 /** No-op: stores base64(plaintext). Used when encryption is disabled. */
 export class NoopEncryptor implements Encryptor {
   readonly alg = PLAIN_ALG;
-  async seal(plaintext: string): Promise<Sealed> {
+  async seal(plaintext: string, _context?: SealContext): Promise<Sealed> {
     return { alg: PLAIN_ALG, ciphertext: Buffer.from(plaintext, "utf8").toString("base64") };
   }
-  async open(sealed: Sealed): Promise<string> {
+  async open(sealed: Sealed, _context?: SealContext): Promise<string> {
     return Buffer.from(sealed.ciphertext, "base64").toString("utf8");
   }
 }
@@ -52,9 +62,10 @@ export class AesGcmEncryptor implements Encryptor {
     this.key = key;
   }
 
-  async seal(plaintext: string): Promise<Sealed> {
+  async seal(plaintext: string, context?: SealContext): Promise<Sealed> {
     const iv = randomBytes(12);
     const cipher = createCipheriv(AES_ALG, this.key, iv);
+    if (context) cipher.setAAD(aadBytes(context));
     const ct = Buffer.concat([cipher.update(plaintext, "utf8"), cipher.final()]);
     const tag = cipher.getAuthTag();
     return {
@@ -63,19 +74,17 @@ export class AesGcmEncryptor implements Encryptor {
       iv: iv.toString("base64"),
       tag: tag.toString("base64"),
       keyId: this.keyId,
+      ...(context ? { bound: true } : {}),
     };
   }
 
-  async open(sealed: Sealed): Promise<string> {
+  async open(sealed: Sealed, context?: SealContext): Promise<string> {
     if (sealed.alg === PLAIN_ALG) return new NoopEncryptor().open(sealed);
-    if (!sealed.iv || !sealed.tag) throw new Error("Sealed value missing iv/tag");
-    const decipher = createDecipheriv(AES_ALG, this.key, Buffer.from(sealed.iv, "base64"));
-    decipher.setAuthTag(Buffer.from(sealed.tag, "base64"));
-    const pt = Buffer.concat([
-      decipher.update(Buffer.from(sealed.ciphertext, "base64")),
-      decipher.final(),
-    ]);
-    return pt.toString("utf8");
+    if (context) assertKeyId(sealed, this.keyId);
+    if (sealed.bound && !context) {
+      throw new Error("Sealed value is bound to a message and column");
+    }
+    return decryptAes(this.key, sealed, sealed.bound ? context : undefined);
   }
 }
 
@@ -95,10 +104,11 @@ export class HybridSealEncryptor implements Encryptor {
   readonly alg = HYBRID_ALG;
   constructor(private readonly publicKeyPem: string, private readonly keyId = "default") {}
 
-  async seal(plaintext: string): Promise<Sealed> {
+  async seal(plaintext: string, context?: SealContext): Promise<Sealed> {
     const dataKey = randomBytes(32);
     const iv = randomBytes(12);
     const cipher = createCipheriv(AES_ALG, dataKey, iv);
+    if (context) cipher.setAAD(aadBytes(context));
     const ct = Buffer.concat([cipher.update(plaintext, "utf8"), cipher.final()]);
     const tag = cipher.getAuthTag();
     const wrappedKey = publicEncrypt(rsaOaep(this.publicKeyPem), dataKey);
@@ -109,6 +119,7 @@ export class HybridSealEncryptor implements Encryptor {
       tag: tag.toString("base64"),
       wrappedKey: wrappedKey.toString("base64"),
       keyId: this.keyId,
+      ...(context ? { bound: true } : {}),
     };
   }
 
@@ -125,14 +136,21 @@ export class HybridSealEncryptor implements Encryptor {
  */
 export class HybridOpenEncryptor implements Encryptor {
   readonly alg = HYBRID_ALG;
-  constructor(private readonly privateKeyPem: string) {}
+  constructor(
+    private readonly privateKeyPem: string,
+    private readonly keyId = "default",
+  ) {}
 
   async seal(): Promise<Sealed> {
     throw new Error("HybridOpenEncryptor is read-only; use HybridSealEncryptor to seal");
   }
 
-  async open(sealed: Sealed): Promise<string> {
+  async open(sealed: Sealed, context?: SealContext): Promise<string> {
     if (sealed.alg === PLAIN_ALG) return new NoopEncryptor().open(sealed);
+    if (context) assertKeyId(sealed, this.keyId);
+    if (sealed.bound && !context) {
+      throw new Error("Sealed value is bound to a message and column");
+    }
     if (!sealed.wrappedKey || !sealed.iv || !sealed.tag) {
       throw new Error("Sealed value missing wrappedKey/iv/tag for hybrid open");
     }
@@ -140,12 +158,18 @@ export class HybridOpenEncryptor implements Encryptor {
       rsaOaep(this.privateKeyPem),
       Buffer.from(sealed.wrappedKey, "base64"),
     );
-    const decipher = createDecipheriv(AES_ALG, dataKey, Buffer.from(sealed.iv, "base64"));
-    decipher.setAuthTag(Buffer.from(sealed.tag, "base64"));
-    const pt = Buffer.concat([
-      decipher.update(Buffer.from(sealed.ciphertext, "base64")),
-      decipher.final(),
-    ]);
-    return pt.toString("utf8");
+    return decryptAes(dataKey, sealed, sealed.bound ? context : undefined);
   }
+}
+
+function decryptAes(key: Buffer, sealed: Sealed, context?: SealContext): string {
+  if (!sealed.iv || !sealed.tag) throw new Error("Sealed value missing iv/tag");
+  const decipher = createDecipheriv(AES_ALG, key, Buffer.from(sealed.iv, "base64"));
+  if (context) decipher.setAAD(aadBytes(context));
+  decipher.setAuthTag(Buffer.from(sealed.tag, "base64"));
+  const pt = Buffer.concat([
+    decipher.update(Buffer.from(sealed.ciphertext, "base64")),
+    decipher.final(),
+  ]);
+  return pt.toString("utf8");
 }
