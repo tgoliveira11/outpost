@@ -35,7 +35,8 @@ send(input: EnqueueInput, opts?: { actor?: string }): Promise<EnqueueResult>
 | `scheduledFor?` | `Date` | Phase 2 scheduling; the worker won't claim it until then. |
 
 `EnqueueResult`: `{ id, state, idempotencyKey, deduplicated }`. `deduplicated` is
-`true` when an existing message with the same key was returned.
+`true` when an existing message with the same key was returned, including when
+a Postgres insert loses `outpost_outbox_idempotency_key_uq`.
 
 ```ts
 const r = await outpost.send({

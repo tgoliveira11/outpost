@@ -12,9 +12,14 @@ paths, or exploit steps.
    classifies a provider failure by the public pair `errorClass` + `code`,
    not by class identity. Validate behavior on `dist/` and on a local pack
    when the change crosses an entry point.
-2. **`send()` persists, then returns.** A worker must run. The enqueue and its
-   audit are not one statement unless the caller shares a database transaction
-   by constructing the repositories inside it.
+2. **`send()` takes no transaction argument.** Shipped Drizzle and in-memory
+   repositories commit the outbox row and the `enqueued` or `suppressed` audit
+   together. If that audit write throws, no row remains. A custom repository
+   without `insertWithEnqueueAudit` keeps two steps, and a failed append can
+   leave the row. A Postgres insert that loses
+   `outpost_outbox_idempotency_key_uq` returns the existing row with
+   `deduplicated: true` (HTTP 200). In-memory does not emulate that index. A
+   caller can still pass Drizzle repositories built on a transaction handle.
 3. **Admin overrides are stored, not applied.** A successful admin config POST
    does not change the worker built by `createOutpost`.
 4. **Defaults are off unless configured.** Omitted encryption is `none`.

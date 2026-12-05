@@ -5,6 +5,7 @@ import {
   type DispatchableMessage,
   type EmailProvider,
   type Encryptor,
+  type OutboxRepository,
   type Outpost,
   type ProviderReceipt,
   type RawWebhook,
@@ -79,6 +80,22 @@ function setupScripted(options?: {
     ...(options?.encryption ? { encryption: options.encryption } : {}),
   });
   return { outpost, provider, clock, repos };
+}
+
+function outboxWithoutEnqueueAudit(inner: InMemoryOutboxRepository): OutboxRepository {
+  return {
+    insert: (msg) => inner.insert(msg),
+    findById: (id) => inner.findById(id),
+    findByIdempotencyKey: (key) => inner.findByIdempotencyKey(key),
+    findByProviderMessageId: (id) => inner.findByProviderMessageId(id),
+    list: (query) => inner.list(query),
+    countByState: () => inner.countByState(),
+    claimBatchForSending: (limit, now, reclaimBefore) => inner.claimBatchForSending(limit, now, reclaimBefore),
+    updateState: (id, patch) => inner.updateState(id, patch),
+    claimTerminalForPurge: (olderThan, limit) => inner.claimTerminalForPurge(olderThan, limit),
+    redactBatch: (ids) => inner.redactBatch(ids),
+    deleteBatch: (ids) => inner.deleteBatch(ids),
+  };
 }
 
 async function auditEventTypes(repos: ReturnType<typeof inMemoryRepositories>, id: string) {
@@ -336,6 +353,85 @@ describe("ingestion + idempotency", () => {
     await expect(
       outpost.send({ idempotencyKey: "x", to: "a@example.com", subject: "Hi\r\nBcc: evil@x.com", text: "t" }),
     ).rejects.toThrow(/header injection/i);
+  });
+
+  it("leaves no row and no audit when the enqueue audit throws", async () => {
+    const { outpost, repos } = setup();
+    repos.audit.append = async () => {
+      throw new Error("audit down");
+    };
+    await expect(
+      outpost.send({
+        idempotencyKey: "audit-fail",
+        to: "alice@example.com",
+        subject: "Hi",
+        text: "hello",
+      }),
+    ).rejects.toThrow(/audit down/);
+    expect(await repos.outbox.findByIdempotencyKey("audit-fail")).toBeNull();
+    expect(repos.audit.events).toEqual([]);
+    expect(repos.outbox.messages.size).toBe(0);
+  });
+
+  it("leaves no row when the enqueue audit throws for a suppressed recipient", async () => {
+    const { outpost, repos } = setup();
+    await outpost.suppress("blocked@example.com", "manual");
+    const auditsBefore = repos.audit.events.length;
+    repos.audit.append = async () => {
+      throw new Error("audit down");
+    };
+    await expect(
+      outpost.send({
+        idempotencyKey: "audit-fail-suppressed",
+        to: "blocked@example.com",
+        subject: "Hi",
+        text: "hello",
+      }),
+    ).rejects.toThrow(/audit down/);
+    expect(await repos.outbox.findByIdempotencyKey("audit-fail-suppressed")).toBeNull();
+    expect(repos.outbox.messages.size).toBe(0);
+    expect(repos.audit.events).toHaveLength(auditsBefore);
+    expect(repos.audit.events.every((event) => event.messageId === null)).toBe(true);
+  });
+
+  it("records one outbox row and one enqueued audit", async () => {
+    const { outpost, repos } = setup();
+    const sent = await outpost.send({
+      idempotencyKey: "audit-ok",
+      to: "alice@example.com",
+      subject: "Hi",
+      text: "hello",
+    });
+    expect(sent.deduplicated).toBe(false);
+    expect(repos.outbox.messages.size).toBe(1);
+    const events = await repos.audit.listForMessage(sent.id);
+    expect(events.map((event) => event.eventType)).toEqual(["enqueued"]);
+  });
+
+  it("keeps the row when a repository without insertWithEnqueueAudit fails the audit append", async () => {
+    const clock = new FakeClock(new Date("2026-01-01T00:00:00.000Z"));
+    const repos = inMemoryRepositories(clock);
+    repos.audit.append = async () => {
+      throw new Error("audit down");
+    };
+    const outpost = createOutpost({
+      repositories: {
+        ...repos,
+        outbox: outboxWithoutEnqueueAudit(repos.outbox),
+      },
+      providers: [new FakeEmailProvider()],
+      recipientHmacKey: HMAC_KEY,
+      clock,
+    });
+    await expect(
+      outpost.send({
+        idempotencyKey: "audit-left",
+        to: "alice@example.com",
+        subject: "Hi",
+        text: "hello",
+      }),
+    ).rejects.toThrow(/audit down/);
+    expect(await repos.outbox.findByIdempotencyKey("audit-left")).not.toBeNull();
   });
 
   it("records suppressed recipients without queuing", async () => {

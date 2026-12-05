@@ -43,7 +43,7 @@ nullable), `provider_message_id` (text, nullable), `last_error` (text, nullable)
 
 | Index | Columns | Why it exists |
 |---|---|---|
-| `outpost_outbox_idempotency_key_uq` (unique) | `idempotency_key` | Enforces at-most-once: a repeated key is deduped at enqueue. |
+| `outpost_outbox_idempotency_key_uq` (unique) | `idempotency_key` | Enforces one row per key. `send()` returns the existing row with `deduplicated: true` when a second insert hits this index. A direct `insert()` still throws the driver error. |
 | `outpost_outbox_poll_idx` | `(state, next_attempt_at)` | **Drives the send worker's claim query** — find `queued` rows whose backoff has elapsed, cheaply. |
 | `outpost_outbox_recipient_hmac_idx` | `recipient_hmac` | Recipient lookups / `list({ recipientHmac })` without exposing plaintext. |
 | `outpost_outbox_provider_message_id_idx` | `provider_message_id` | **Webhook correlation** — map an inbound webhook back to its outbox row by the provider's message id. |
@@ -140,8 +140,9 @@ import { outpostSchema, DrizzleOutboxRepository /* … */ } from "@tgoliveira/ou
 const db = drizzle(new Pool({ connectionString: process.env.DATABASE_URL }), { schema: outpostSchema });
 ```
 
-The `OutpostDb` type is driver-agnostic (`drizzle-orm/node-postgres`,
-`postgres-js`, Neon, etc.) — the repositories use only the dialect-level query
-builder. See [getting-started.md](./getting-started.md) for the full wiring and
+The `OutpostDb` type accepts `drizzle-orm/node-postgres`, `postgres-js`, Neon,
+and the other pg drivers. Queries use the dialect builder. The enqueue unique-index
+path also reads SQLSTATE `23505` and either `constraint` or `constraint_name`,
+so both node-postgres and postgres-js return the existing row. See [getting-started.md](./getting-started.md) for the full wiring and
 [configuration.md](./configuration.md#retention) for how retention prunes these
 tables.

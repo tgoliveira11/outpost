@@ -6,6 +6,12 @@
  * email for unit/integration tests and CI (TDR §3.8).
  */
 import type { Clock } from "../ports/services.js";
+import type {
+  AuditRepository,
+  EnqueueAuditWrite,
+  EnqueueWriteResult,
+  NewMessage,
+} from "../ports/repositories.js";
 import {
   InMemoryOutboxRepository,
   InMemorySuppressionRepository,
@@ -42,14 +48,42 @@ export class FakeClock implements Clock {
  *     providers: [new FakeEmailProvider()],
  *     recipientHmacKey: "test-key-at-least-16-bytes-long",
  *   });
+ *
+ * The bundled outbox writes the row and the enqueue audit together. If that
+ * append throws, the new row is removed. A bare `InMemoryOutboxRepository`
+ * does not grow `insertWithEnqueueAudit` and does not reject duplicate keys.
  */
 export function inMemoryRepositories(clock?: Clock) {
   const now = clock ? () => clock.now() : undefined;
+  const audit = new InMemoryAuditRepository(now);
   return {
-    outbox: new InMemoryOutboxRepository(now),
+    outbox: wireInMemoryEnqueueAudit(new InMemoryOutboxRepository(now), audit),
     suppressions: new InMemorySuppressionRepository(),
-    audit: new InMemoryAuditRepository(now),
+    audit,
     apiKeys: new InMemoryApiKeyRepository(),
     webhookEvents: new InMemoryWebhookEventRepository(),
   };
+}
+
+function wireInMemoryEnqueueAudit(outbox: InMemoryOutboxRepository, audit: AuditRepository) {
+  return Object.assign(outbox, {
+    insertWithEnqueueAudit: async (
+      msg: NewMessage,
+      write: EnqueueAuditWrite,
+    ): Promise<EnqueueWriteResult> => {
+      const message = await outbox.insert(msg);
+      try {
+        await audit.append({
+          messageId: message.id,
+          eventType: write.eventType,
+          actor: write.actor,
+          detail: write.detail ?? null,
+        });
+      } catch (error) {
+        outbox.messages.delete(message.id);
+        throw error;
+      }
+      return { message, deduplicated: false };
+    },
+  });
 }

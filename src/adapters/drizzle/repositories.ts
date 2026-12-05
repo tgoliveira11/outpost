@@ -7,6 +7,8 @@ import type {
   ApiKeyRepository,
   WebhookEventRepository,
   NewMessage,
+  EnqueueAuditWrite,
+  EnqueueWriteResult,
   MessageStatePatch,
   SendingClaim,
   ListMessagesQuery,
@@ -28,6 +30,24 @@ import { rowToMessage, rowToSuppression, rowToApiKey, rowToAuditEvent } from "./
 
 /** Tombstone written into PII columns on redaction (TDR §3.9). */
 const REDACTED: Sealed = { alg: "redacted", ciphertext: "" };
+
+const IDEMPOTENCY_CONSTRAINT = "outpost_outbox_idempotency_key_uq";
+
+function isOutboxIdempotencyConflict(error: unknown): boolean {
+  return matchesIdempotencyConstraint(error) || matchesIdempotencyConstraint(causeOf(error));
+}
+
+function causeOf(error: unknown): unknown {
+  if (typeof error !== "object" || error === null || !("cause" in error)) return undefined;
+  return (error as { cause: unknown }).cause;
+}
+
+function matchesIdempotencyConstraint(error: unknown): boolean {
+  if (typeof error !== "object" || error === null) return false;
+  const candidate = error as { code?: unknown; constraint?: unknown; constraint_name?: unknown };
+  const constraint = candidate.constraint ?? candidate.constraint_name;
+  return candidate.code === "23505" && constraint === IDEMPOTENCY_CONSTRAINT;
+}
 
 export class DrizzleOutboxRepository implements OutboxRepository {
   constructor(private readonly db: OutpostDb) {}
@@ -51,6 +71,45 @@ export class DrizzleOutboxRepository implements OutboxRepository {
       })
       .returning();
     return rowToMessage(row!);
+  }
+
+  async insertWithEnqueueAudit(msg: NewMessage, audit: EnqueueAuditWrite): Promise<EnqueueWriteResult> {
+    try {
+      const message = await this.db.transaction(async (tx) => {
+        const [row] = await tx
+          .insert(outbox)
+          .values({
+            idempotencyKey: msg.idempotencyKey,
+            state: msg.state,
+            recipientHmac: msg.recipientHmac,
+            recipientSealed: msg.recipientSealed,
+            bodySealed: msg.bodySealed,
+            subject: msg.subject,
+            templateId: msg.templateId,
+            templateVersion: msg.templateVersion,
+            provider: msg.provider,
+            metadata: msg.metadata,
+            scheduledFor: msg.scheduledFor,
+            nextAttemptAt: msg.nextAttemptAt,
+          })
+          .returning();
+        const inserted = rowToMessage(row!);
+        await tx.insert(auditEvents).values({
+          messageId: inserted.id,
+          eventType: audit.eventType,
+          actor: audit.actor,
+          detail: audit.detail ?? null,
+        });
+        return inserted;
+      });
+      return { message, deduplicated: false };
+    } catch (error) {
+      if (isOutboxIdempotencyConflict(error)) {
+        const existing = await this.findByIdempotencyKey(msg.idempotencyKey);
+        if (existing) return { message: existing, deduplicated: true };
+      }
+      throw error;
+    }
   }
 
   async findById(id: string): Promise<Message | null> {
