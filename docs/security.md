@@ -155,6 +155,9 @@ permanent plaintext PII store. The retention worker (ADR
 - **Redacts by default** (wipes `*_sealed` PII, keeps the audit row + HMAC),
   rather than deleting. Set `retention.redactOnPurge: false` to hard-delete.
 - Operational TTL and audit TTL are independent (audit is kept longer).
+- Webhook rows older than the outbox cutoff are deleted, including a stored
+  recipient and the raw payload. New webhook records do not store the
+  recipient. Bounce and complaint suppression uses the outbox HMAC.
 - Runs in batches to avoid long table locks; logs counts per cycle so you can
   detect both "stopped cleaning" and "cleaning too much".
 

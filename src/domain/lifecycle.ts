@@ -41,9 +41,9 @@ export const LIFECYCLE_STATES = [
 export type LifecycleState = (typeof LIFECYCLE_STATES)[number];
 
 /**
- * Terminal states never transition again. The retention worker only ever acts
- * on rows in a terminal state (and only after the webhook window has closed),
- * which is what makes it safe to run concurrently with the send worker.
+ * Terminal states never transition again. Outbox retention acts on a row only
+ * while it is terminal and past the webhook window. Aged webhook rows are
+ * deleted as well. A non-terminal outbox row stays for the send worker.
  */
 export const TERMINAL_STATES = [
   "delivered",

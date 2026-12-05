@@ -118,7 +118,10 @@ webhook sink in the HTTP layer):
    terminal, aged, not-yet-redacted predicate when the write runs. The purge
    write repeats the select predicate, using the cutoff computed for that
    cycle. A custom outbox repository must implement `redactBatchIfEligible`
-   and `deleteBatchIfEligible` or retention throws before it writes.
+   and `deleteBatchIfEligible` or retention throws before it writes. The same
+   cutoff deletes webhook rows of every disposition when the repository
+   implements `deleteOlderThan`. Without that method the webhook rows stay and
+   the outbox purge still runs.
 3. **Webhook ingestion** — not a long-running worker but the `IngestWebhook` use
    case, driven by the HTTP webhook sink (`OutpostRouter.webhook`). It lives in
    the HTTP layer because the provider, not a loop, triggers it.

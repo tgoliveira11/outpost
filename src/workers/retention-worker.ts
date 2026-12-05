@@ -9,8 +9,9 @@ export interface RetentionWorkerOptions {
 /**
  * RetentionWorker — periodically enforces the retention/purge policy
  * (TDR §3.9). Like the send worker it offers both a long-running `start()`
- * loop and a single `tick()` for cron/route-handler deployments. It only ever
- * touches terminal, aged rows, so it is safe to run alongside the send worker.
+ * loop and a single `tick()` for cron/route-handler deployments. It redacts or
+ * deletes terminal, aged outbox rows, and deletes webhook rows older than the
+ * same cutoff, so it is safe to run alongside the send worker.
  *
  * Loop lifecycle (`start` / `stop`) is serialized on this class only. A tick
  * already in flight is not cancelled by `stop()`, and a later `start()` does

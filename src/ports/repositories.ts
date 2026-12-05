@@ -246,10 +246,11 @@ export type WebhookIdentityQuery =
     };
 
 /**
- * Raw verified webhook events, retained for traceability and later apply.
+ * Raw verified webhook events, kept for traceability until the retention cutoff.
  * The shipped Drizzle and in-memory adapters implement the optional methods.
  * A custom repository may omit them; the use case then skips dedupe and
- * pending apply, and still gates transition, suppression, and audit.
+ * pending apply, and retention skips webhook deletion. Transition, suppression,
+ * and audit still run. Suppression uses the outbox HMAC, not a stored address.
  */
 export interface WebhookEventRepository {
   /**
@@ -271,4 +272,11 @@ export interface WebhookEventRepository {
 
   /** Set disposition on an existing row after its effect is decided. */
   setDisposition?(id: string, disposition: WebhookDisposition): Promise<void>;
+
+  /**
+   * Delete every row whose `receivedAt` is strictly before `olderThan`.
+   * Disposition is not a filter. Absent means retention skips this delete
+   * and still redacts or deletes eligible outbox rows.
+   */
+  deleteOlderThan?(olderThan: Date): Promise<number>;
 }

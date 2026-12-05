@@ -226,9 +226,11 @@ See `docs/security.md`. Quick reference:
   secret manager, never in the DB.
 - **Encryption at rest is NOT end-to-end.** The provider receives readable
   content. Outpost protects the DB/backups, not the wire to the provider.
-- **The retention worker redacts by default**, it does not delete: PII columns
-  are wiped, the audit row survives. It only touches terminal rows past the
-  webhook window.
+- **The retention worker redacts outbox PII by default**, it does not delete
+  those rows: PII columns are wiped, the audit row survives. Outbox redaction
+  is limited to terminal rows past the webhook window. Webhook rows of every
+  disposition older than that same cutoff are deleted. A new webhook row does
+  not store the recipient address.
 - **Delivery semantics.** Enqueue is deduped on `idempotencyKey`. The
   suppression check on the stored HMAC sits before decrypt. A dispatch
   write leaves `sending` only while the row's `updatedAt` is still the one

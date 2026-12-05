@@ -2,7 +2,7 @@ import { describe, it, expect, beforeEach, afterEach } from "vitest";
 import { sql } from "drizzle-orm";
 import { createTestDb } from "./helpers/pglite-db.js";
 import type { OutpostDb } from "../src/adapters/drizzle/db.js";
-import { auditEvents, outbox as outboxTable } from "../src/adapters/drizzle/schema.js";
+import { auditEvents, outbox as outboxTable, webhookEvents } from "../src/adapters/drizzle/schema.js";
 import { createOutpost } from "../src/index.js";
 import { OutpostRouter } from "../src/http/handlers.js";
 import { FakeEmailProvider } from "../src/testing/index.js";
@@ -498,6 +498,7 @@ describe("DrizzleWebhookEventRepository", () => {
     const rows = await (db as any).select().from((await import("../src/adapters/drizzle/schema.js")).webhookEvents);
     expect(rows.length).toBe(1);
     expect(rows[0].raw).toEqual({ foo: "bar" });
+    expect(rows[0].recipient).toBeNull();
   });
 
   it("finds each identity, lists pending rows, and sets disposition", async () => {
@@ -533,7 +534,7 @@ describe("DrizzleWebhookEventRepository", () => {
     expect(byEvent?.disposition).toBe("pending");
     expect(byEvent?.event.providerEventId).toBe("evt-1");
     expect(byEvent?.event.verifiedAt?.toISOString()).toBe(verifiedAt.toISOString());
-    expect(byEvent?.event.recipient).toBe("a@b.com");
+    expect(byEvent?.event.recipient).toBeUndefined();
     expect(byEvent?.event.isHardBounce).toBe(false);
     expect(byEvent?.messageId).toBeNull();
 
@@ -584,6 +585,59 @@ describe("DrizzleWebhookEventRepository", () => {
         })
       )?.disposition,
     ).toBe("applied");
+  });
+
+  it("returns a legacy recipient until deleteOlderThan removes that row", async () => {
+    const repo = new DrizzleWebhookEventRepository(db);
+    const cutoff = new Date("2026-06-01T00:00:00.000Z");
+    await db.insert(webhookEvents).values({
+      provider: "resend",
+      type: "delivered",
+      providerMessageId: "pm-legacy-recipient",
+      recipient: "old@example.com",
+      raw: { address: "old@example.com" },
+      receivedAt: new Date("2026-05-01T00:00:00.000Z"),
+      disposition: "applied",
+    });
+    await db.insert(webhookEvents).values({
+      provider: "resend",
+      type: "opened",
+      providerMessageId: "pm-at-cutoff",
+      recipient: "edge@example.com",
+      raw: { keep: true },
+      receivedAt: cutoff,
+      disposition: "pending",
+    });
+
+    const legacy = await repo.findByIdentity({
+      match: "providerMessage",
+      provider: "resend",
+      providerMessageId: "pm-legacy-recipient",
+      type: "delivered",
+      occurredAt: null,
+    });
+    expect(legacy?.event.recipient).toBe("old@example.com");
+
+    const removed = await repo.deleteOlderThan(cutoff);
+    expect(removed).toBe(1);
+    expect(
+      await repo.findByIdentity({
+        match: "providerMessage",
+        provider: "resend",
+        providerMessageId: "pm-legacy-recipient",
+        type: "delivered",
+        occurredAt: null,
+      }),
+    ).toBeNull();
+    const kept = await repo.findByIdentity({
+      match: "providerMessage",
+      provider: "resend",
+      providerMessageId: "pm-at-cutoff",
+      type: "opened",
+      occurredAt: null,
+    });
+    expect(kept?.event.recipient).toBe("edge@example.com");
+    expect(kept?.event.raw).toEqual({ keep: true });
   });
 });
 
