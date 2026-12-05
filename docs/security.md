@@ -145,8 +145,13 @@ Bodies and recipients are PII; logs and the audit trail must not become a
 permanent plaintext PII store. The retention worker (ADR
 [0007](./adr/0007-retention-redact-keep-audit.md)):
 
-- Acts **only** on terminal rows older than the operational TTL **and** past the
-  webhook window — never on `sent` alone (that would break bounce handling).
+- Acts on rows that are still terminal, with `updatedAt` strictly before the
+  cycle cutoff (operational TTL and webhook window), and whose body is not
+  already redacted. The purge write repeats that select predicate. `sent` is
+  outside the predicate, so a late bounce can still be recorded.
+- A custom repository must implement `redactBatchIfEligible` and
+  `deleteBatchIfEligible` or retention throws before it writes. `redactBatch`
+  and `deleteBatch` remain id-only.
 - **Redacts by default** (wipes `*_sealed` PII, keeps the audit row + HMAC),
   rather than deleting. Set `retention.redactOnPurge: false` to hard-delete.
 - Operational TTL and audit TTL are independent (audit is kept longer).

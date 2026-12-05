@@ -140,6 +140,7 @@ A worker polls the outbox for messages in a non-terminal, ready state and proces
 ### 3.9 Retention / purge worker
 
 - A worker enforces the retention policy: it acts on messages in a **terminal state, older than a configurable age, after the webhook window has closed** — never on `sent` alone (which would break bounce/complaint handling and idempotency).
+- The purge write repeats that select predicate against the cutoff for the cycle. A custom repository must implement `redactBatchIfEligible` and `deleteBatchIfEligible` or retention throws before an id-only write. `redactBatch` and `deleteBatch` stay id-only for existing callers.
 - Default behavior is **redaction, not blind deletion**: the PII payload (encrypted body, encrypted recipient) is purged while the audit row (metadata + HMAC hash) is preserved. This satisfies data-minimization while keeping the audit trail.
 - Operational data (short TTL) and audit data (longer TTL) have independent retention configuration.
 - Deletes run in **batches** (e.g. 1,000 rows with pauses) to avoid table locks that would starve the send worker. The worker never touches non-terminal rows.
@@ -319,12 +320,14 @@ interface OutboxRepository {
   claimBatchForSending(limit): Promise<Message[]>;        // polling, lock-safe
   updateState(id, state, audit): Promise<void>;
   claimTerminalForPurge(olderThan, limit): Promise<Message[]>;
+  redactBatchIfEligible?(ids, olderThan): Promise<number>;
+  deleteBatchIfEligible?(ids, olderThan): Promise<number>;
 }
 interface Encryptor { seal(plaintext): Promise<Sealed>; open(sealed): Promise<string>; }
 interface RateLimiter { acquire(scope): Promise<boolean>; }
 ```
 
-The three workers (send, webhook, retention) are independent processes/loops, each driven by use cases, each safe to run concurrently (the retention worker never touches non-terminal rows; the send worker claims rows lock-safely).
+The three workers (send, webhook, retention) are independent processes/loops, each driven by use cases, each safe to run concurrently (the retention purge write repeats the terminal, aged, not-yet-redacted select predicate, and retention throws before writing when a repository lacks `redactBatchIfEligible` and `deleteBatchIfEligible`; the send worker claims rows lock-safely).
 
 ---
 

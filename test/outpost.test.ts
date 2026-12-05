@@ -12,9 +12,11 @@ import {
 } from "../src/index.js";
 import {
   inMemoryRepositories,
+  InMemoryOutboxRepository,
   FakeEmailProvider,
   FakeClock,
 } from "../src/testing/index.js";
+import type { NewMessage } from "../src/index.js";
 
 /**
  * Throws whatever the test supplies. Distinct from FakeEmailProvider so these
@@ -901,6 +903,249 @@ describe("retention", () => {
     const row = repos.outbox.messages.get(id)!;
     expect(row.bodySealed.alg).toBe("redacted");
     expect(row.recipientHmac).toBeTruthy(); // hash preserved for audit
+  });
+
+  it("deletes an aged terminal row when redaction is off", async () => {
+    const clock = new FakeClock(new Date("2026-01-01T00:00:00.000Z"));
+    const repos = inMemoryRepositories(clock);
+    const provider = new FakeEmailProvider();
+    const outpost = createOutpost({
+      repositories: repos,
+      providers: [provider],
+      recipientHmacKey: HMAC_KEY,
+      clock,
+      retention: { operationalTtlDays: 1, webhookWindowHours: 1, redactOnPurge: false, batchSize: 100, auditTtlDays: 365 },
+    });
+    const { id } = await outpost.send({ idempotencyKey: "ret-delete", to: "k@example.com", subject: "S", text: "pii body" });
+    await outpost.tickSend();
+    const { providerMessageId } = await outpost.get(id);
+    await outpost.webhook("fake", {
+      headers: {},
+      rawBody: JSON.stringify({ type: "delivered", providerMessageId }),
+    });
+
+    clock.advance(3 * 24 * 60 * 60 * 1000);
+    const report = await outpost.tickRetention();
+    expect(report.operationalProcessed).toBe(1);
+    expect(report.redacted).toBe(false);
+    expect(repos.outbox.messages.get(id)).toBeUndefined();
+  });
+
+  it("leaves a row replayed during claim unredacted", async () => {
+    const clock = new FakeClock(new Date("2026-01-01T00:00:00.000Z"));
+    const repos = inMemoryRepositories(clock);
+    const provider = new FakeEmailProvider();
+    provider.failNext("permanent");
+    let outpost!: Outpost;
+    const outbox = new Proxy(repos.outbox, {
+      get(target, prop, receiver) {
+        if (prop === "claimTerminalForPurge") {
+          return async (olderThan: Date, limit: number) => {
+            const batch = await target.claimTerminalForPurge(olderThan, limit);
+            for (const message of batch) await outpost.replay(message.id);
+            return batch;
+          };
+        }
+        const value = Reflect.get(target, prop, receiver);
+        return typeof value === "function" ? value.bind(target) : value;
+      },
+    });
+    outpost = createOutpost({
+      repositories: { ...repos, outbox },
+      providers: [provider],
+      recipientHmacKey: HMAC_KEY,
+      clock,
+      retention: { operationalTtlDays: 1, webhookWindowHours: 1, redactOnPurge: true, batchSize: 100, auditTtlDays: 365 },
+    });
+    const { id } = await outpost.send({ idempotencyKey: "ret-replay", to: "k@example.com", subject: "S", text: "pii body" });
+    await outpost.tickSend();
+    expect((await outpost.get(id)).state).toBe("failed");
+    const stored = repos.outbox.messages.get(id)!;
+    const body = { ...stored.bodySealed };
+    const recipient = { ...stored.recipientSealed };
+
+    clock.advance(3 * 24 * 60 * 60 * 1000);
+    const report = await outpost.tickRetention();
+    expect(report.operationalProcessed).toBe(0);
+    const after = repos.outbox.messages.get(id)!;
+    expect(after.state).toBe("queued");
+    expect(after.bodySealed).toEqual(body);
+    expect(after.recipientSealed).toEqual(recipient);
+  });
+
+  it("throws before an id-only purge write when the eligible methods are missing", async () => {
+    const clock = new FakeClock(new Date("2026-01-01T00:00:00.000Z"));
+    const repos = inMemoryRepositories(clock);
+    const provider = new FakeEmailProvider();
+    provider.failNext("permanent");
+    const calls = { redact: 0, delete: 0 };
+    const outbox = new Proxy(repos.outbox, {
+      get(target, prop, receiver) {
+        if (prop === "redactBatchIfEligible" || prop === "deleteBatchIfEligible") return undefined;
+        if (prop === "redactBatch") {
+          return async (ids: readonly string[]) => {
+            calls.redact += 1;
+            return target.redactBatch(ids);
+          };
+        }
+        if (prop === "deleteBatch") {
+          return async (ids: readonly string[]) => {
+            calls.delete += 1;
+            return target.deleteBatch(ids);
+          };
+        }
+        const value = Reflect.get(target, prop, receiver);
+        return typeof value === "function" ? value.bind(target) : value;
+      },
+    });
+    const outpost = createOutpost({
+      repositories: { ...repos, outbox },
+      providers: [provider],
+      recipientHmacKey: HMAC_KEY,
+      clock,
+      retention: { operationalTtlDays: 1, webhookWindowHours: 1, redactOnPurge: true, batchSize: 100, auditTtlDays: 365 },
+    });
+    const { id } = await outpost.send({ idempotencyKey: "ret-missing", to: "k@example.com", subject: "S", text: "pii body" });
+    await outpost.tickSend();
+    const before = repos.outbox.messages.get(id)!;
+    const body = { ...before.bodySealed };
+    const recipient = { ...before.recipientSealed };
+    clock.advance(3 * 24 * 60 * 60 * 1000);
+
+    await expect(outpost.tickRetention()).rejects.toThrow(
+      /redactBatchIfEligible and deleteBatchIfEligible/,
+    );
+    expect(calls.redact).toBe(0);
+    expect(calls.delete).toBe(0);
+    const after = repos.outbox.messages.get(id)!;
+    expect(after.state).toBe("failed");
+    expect(after.bodySealed).toEqual(body);
+    expect(after.recipientSealed).toEqual(recipient);
+  });
+});
+
+describe("retention eligibility predicate", () => {
+  const tombstone = { alg: "redacted", ciphertext: "" };
+  const future = new Date("2027-01-01T00:00:00.000Z");
+
+  function steppingClock(): () => Date {
+    let tick = 0;
+    const origin = new Date("2026-01-01T00:00:00.000Z").getTime();
+    return () => new Date(origin + tick++ * 1000);
+  }
+
+  function draft(overrides: Partial<NewMessage> = {}): NewMessage {
+    return {
+      idempotencyKey: `k-${Math.random().toString(36).slice(2)}`,
+      recipientHmac: "hmac-1",
+      recipientSealed: { alg: "plain", ciphertext: "person@example.com" },
+      bodySealed: { alg: "plain", ciphertext: "body" },
+      subject: "Subject",
+      templateId: null,
+      templateVersion: null,
+      provider: "fake",
+      metadata: { orderId: "1" },
+      state: "failed",
+      scheduledFor: null,
+      nextAttemptAt: new Date("2026-01-01T00:00:00.000Z"),
+      ...overrides,
+    };
+  }
+
+  it("skips a failed row moved to queued before the eligible write", async () => {
+    const repo = new InMemoryOutboxRepository(steppingClock());
+    const redactMe = await repo.insert(draft());
+    const deleteMe = await repo.insert(draft());
+    const redactBody = { ...redactMe.bodySealed };
+    const redactRecipient = { ...redactMe.recipientSealed };
+    const deleteBody = { ...deleteMe.bodySealed };
+    const deleteRecipient = { ...deleteMe.recipientSealed };
+    await repo.updateState(redactMe.id, { state: "queued" });
+    await repo.updateState(deleteMe.id, { state: "queued" });
+
+    expect(await repo.redactBatchIfEligible([redactMe.id], future)).toBe(0);
+    expect(await repo.deleteBatchIfEligible([deleteMe.id], future)).toBe(0);
+
+    const redacted = repo.messages.get(redactMe.id)!;
+    const deleted = repo.messages.get(deleteMe.id)!;
+    expect(redacted.state).toBe("queued");
+    expect(deleted.state).toBe("queued");
+    expect(redacted.bodySealed).toEqual(redactBody);
+    expect(redacted.recipientSealed).toEqual(redactRecipient);
+    expect(deleted.bodySealed).toEqual(deleteBody);
+    expect(deleted.recipientSealed).toEqual(deleteRecipient);
+  });
+
+  it("redacts or deletes a terminal row older than the cutoff", async () => {
+    const repo = new InMemoryOutboxRepository(steppingClock());
+    const redactMe = await repo.insert(draft({ subject: "Keep", metadata: { orderId: "9" } }));
+    const deleteMe = await repo.insert(draft());
+    await repo.updateState(redactMe.id, { state: "failed", lastError: "boom" });
+
+    expect(await repo.redactBatchIfEligible([redactMe.id], future)).toBe(1);
+    const stored = repo.messages.get(redactMe.id)!;
+    expect(stored.state).toBe("failed");
+    expect(stored.bodySealed).toEqual(tombstone);
+    expect(stored.recipientSealed).toEqual(tombstone);
+    expect(stored.recipientHmac).toBe("hmac-1");
+    expect(stored.subject).toBe("Keep");
+    expect(stored.metadata).toEqual({ orderId: "9" });
+    expect(stored.lastError).toBe("boom");
+
+    expect(await repo.deleteBatchIfEligible([deleteMe.id], future)).toBe(1);
+    expect(repo.messages.get(deleteMe.id)).toBeUndefined();
+  });
+
+  it("skips a terminal row whose updatedAt is not before the cutoff", async () => {
+    const repo = new InMemoryOutboxRepository(steppingClock());
+    const message = await repo.insert(draft({ state: "delivered" }));
+    const body = { ...message.bodySealed };
+
+    expect(await repo.redactBatchIfEligible([message.id], message.updatedAt)).toBe(0);
+    expect(await repo.deleteBatchIfEligible([message.id], message.updatedAt)).toBe(0);
+    expect(repo.messages.get(message.id)!.bodySealed).toEqual(body);
+  });
+
+  it("skips sent rows even when updatedAt is old", async () => {
+    const repo = new InMemoryOutboxRepository(steppingClock());
+    const message = await repo.insert(draft({ state: "sent" }));
+    const body = { ...message.bodySealed };
+
+    expect(await repo.redactBatchIfEligible([message.id], future)).toBe(0);
+    expect(await repo.deleteBatchIfEligible([message.id], future)).toBe(0);
+    const stored = repo.messages.get(message.id)!;
+    expect(stored.state).toBe("sent");
+    expect(stored.bodySealed).toEqual(body);
+  });
+
+  it("does not rewrite a row that is already redacted", async () => {
+    const repo = new InMemoryOutboxRepository(steppingClock());
+    const message = await repo.insert(
+      draft({ state: "complained", bodySealed: tombstone, recipientSealed: tombstone }),
+    );
+    const updatedAt = repo.messages.get(message.id)!.updatedAt.getTime();
+
+    expect(await repo.redactBatchIfEligible([message.id], future)).toBe(0);
+    const stored = repo.messages.get(message.id)!;
+    expect(stored.updatedAt.getTime()).toBe(updatedAt);
+    expect(stored.bodySealed).toEqual(tombstone);
+    expect(stored.recipientSealed).toEqual(tombstone);
+  });
+
+  it("returns 0 for an empty id list", async () => {
+    const repo = new InMemoryOutboxRepository(steppingClock());
+    expect(await repo.redactBatchIfEligible([], future)).toBe(0);
+    expect(await repo.deleteBatchIfEligible([], future)).toBe(0);
+  });
+
+  it("id-only batch methods still write without the eligibility predicate", async () => {
+    const repo = new InMemoryOutboxRepository(steppingClock());
+    const queued = await repo.insert(draft({ state: "queued" }));
+    expect(await repo.redactBatch([queued.id])).toBe(1);
+    expect(repo.messages.get(queued.id)!.bodySealed).toEqual(tombstone);
+    const sent = await repo.insert(draft({ state: "sent" }));
+    expect(await repo.deleteBatch([sent.id])).toBe(1);
+    expect(repo.messages.get(sent.id)).toBeUndefined();
   });
 });
 

@@ -94,12 +94,46 @@ export interface OutboxRepository {
     claim: SendingClaim,
   ): Promise<boolean>;
 
-  /** Terminal rows older than `olderThan` and past their webhook window. */
+  /**
+   * Rows eligible for a retention select: state is one of `TERMINAL_STATES`,
+   * `updatedAt` is strictly before `olderThan`, and the body seal is not
+   * already `redacted`. The caller passes the cutoff it computed for the
+   * cycle. The purge write repeats this predicate.
+   */
   claimTerminalForPurge(olderThan: Date, limit: number): Promise<Message[]>;
-  /** Wipe PII columns (keep the row + metadata + HMAC). Returns rows redacted. */
+
+  /**
+   * Wipe PII columns by id only (keep the row, metadata, and HMAC). Returns
+   * the number of rows written. This does not re-check state, age, or an
+   * existing tombstone. Retention does not call it.
+   */
   redactBatch(ids: readonly string[]): Promise<number>;
-  /** Hard-delete rows entirely. Returns rows deleted. */
+
+  /**
+   * Hard-delete rows by id only. Returns the number of rows removed. This
+   * does not re-check eligibility. Retention does not call it.
+   */
   deleteBatch(ids: readonly string[]): Promise<number>;
+
+  /**
+   * Redact PII only for ids that still match the `claimTerminalForPurge`
+   * predicate against `olderThan`: terminal state, `updatedAt` strictly
+   * before that cutoff, and a body seal whose `alg` is not `redacted`.
+   * `olderThan` is the cutoff the caller already computed; do not read the
+   * clock again. Writes only the recipient and body seals to
+   * `{ alg: "redacted", ciphertext: "" }` and refreshes `updatedAt`. Returns
+   * the matched count (0 for an empty id list). Optional so existing
+   * repositories keep typechecking. Retention calls this and throws before
+   * it writes when the method is missing.
+   */
+  redactBatchIfEligible?(ids: readonly string[], olderThan: Date): Promise<number>;
+
+  /**
+   * Delete only ids that match the same predicate as `redactBatchIfEligible`.
+   * Returns the matched count (0 for an empty id list). Retention calls this
+   * and throws before it writes when the method is missing.
+   */
+  deleteBatchIfEligible?(ids: readonly string[], olderThan: Date): Promise<number>;
 }
 
 export interface SuppressionRepository {

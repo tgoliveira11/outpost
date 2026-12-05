@@ -115,12 +115,16 @@ The worker runs `PurgeRetention`, governed by the `retention` config (see
 [configuration.md](./configuration.md#retention)). It is deliberately
 conservative:
 
-- It only ever touches rows in a **terminal** state (`delivered`, `bounced`,
-  `complained`, `failed`, `suppressed`) that are **aged** past
-  `operationalTtlDays` **and** past the `webhookWindowHours` grace window — so it
-  never races the send worker and never purges a row before late
-  delivery/bounce webhooks can arrive (the purge cutoff is the more conservative
-  of the two).
+- It selects rows in a **terminal** state (`delivered`, `bounced`,
+  `complained`, `failed`, `suppressed`) whose `updatedAt` is strictly before
+  the cutoff for that cycle (the more conservative of `operationalTtlDays` and
+  the `webhookWindowHours` grace window) and whose body seal is not already
+  `{ alg: "redacted" }`. The purge write repeats that predicate. A row replayed
+  to `queued` after the select keeps its state and its sealed body and recipient.
+- `PurgeRetention` calls `redactBatchIfEligible` or `deleteBatchIfEligible`
+  with the cutoff it already computed. A custom repository must implement both
+  methods or retention throws before it writes. `redactBatch` and `deleteBatch`
+  remain id-only for existing callers.
 - By **default it redacts, not deletes** (`redactOnPurge: true`): PII columns are
   overwritten with a `{ alg: "redacted" }` tombstone while the row, its metadata,
   and the recipient HMAC survive — satisfying data minimization without

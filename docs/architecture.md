@@ -114,8 +114,11 @@ webhook sink in the HTTP layer):
    claims a batch with `FOR UPDATE SKIP LOCKED`, and runs each row through
    `DispatchMessage`. Safe to run as multiple instances.
 2. **RetentionWorker** (`src/workers/retention-worker.ts`) — periodically runs
-   `PurgeRetention`, which redacts (or deletes) terminal, aged rows past the
-   webhook window.
+   `PurgeRetention`, which redacts (or deletes) rows that still match the
+   terminal, aged, not-yet-redacted predicate when the write runs. The purge
+   write repeats the select predicate, using the cutoff computed for that
+   cycle. A custom outbox repository must implement `redactBatchIfEligible`
+   and `deleteBatchIfEligible` or retention throws before it writes.
 3. **Webhook ingestion** — not a long-running worker but the `IngestWebhook` use
    case, driven by the HTTP webhook sink (`OutpostRouter.webhook`). It lives in
    the HTTP layer because the provider, not a loop, triggers it.
@@ -163,7 +166,10 @@ Allowed transitions (`ALLOWED_TRANSITIONS`):
 | `failed` | `queued` (DLQ replay) |
 
 **Terminal states** are `delivered`, `bounced`, `complained`, `failed`,
-`suppressed`. The retention worker only ever acts on terminal rows (and only past
-the webhook window), which is what makes it safe to run alongside the send worker.
+`suppressed`. The retention purge write repeats that predicate: the row is
+still in a terminal state, `updatedAt` is strictly before the cycle cutoff,
+and the body seal is not already redacted. `redactBatch` and `deleteBatch`
+remain id-only. That repeated predicate is what makes retention safe to run
+alongside the send worker and a DLQ replay.
 Reaching `bounced` (hard) or `complained` feeds the suppression list
 (`shouldSuppressOn`).

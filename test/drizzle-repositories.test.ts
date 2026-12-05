@@ -171,6 +171,103 @@ describe("DrizzleOutboxRepository", () => {
     expect(await outbox.deleteBatch([])).toBe(0);
   });
 
+  it("skips a failed row moved to queued before the eligible write", async () => {
+    const redactMe = await outbox.insert(newMessage({ state: "failed" }));
+    const deleteMe = await outbox.insert(newMessage({ state: "failed" }));
+    await outbox.updateState(redactMe.id, { state: "queued" });
+    await outbox.updateState(deleteMe.id, { state: "queued" });
+    const redactBefore = (await outbox.findById(redactMe.id))!;
+    const deleteBefore = (await outbox.findById(deleteMe.id))!;
+    const future = new Date(Date.now() + 60_000);
+
+    expect(await outbox.redactBatchIfEligible([redactMe.id], future)).toBe(0);
+    expect(await outbox.deleteBatchIfEligible([deleteMe.id], future)).toBe(0);
+
+    const redactAfter = (await outbox.findById(redactMe.id))!;
+    const deleteAfter = (await outbox.findById(deleteMe.id))!;
+    expect(redactAfter.state).toBe("queued");
+    expect(deleteAfter.state).toBe("queued");
+    expect(redactAfter.bodySealed).toEqual(redactBefore.bodySealed);
+    expect(redactAfter.recipientSealed).toEqual(redactBefore.recipientSealed);
+    expect(deleteAfter.bodySealed).toEqual(deleteBefore.bodySealed);
+    expect(deleteAfter.recipientSealed).toEqual(deleteBefore.recipientSealed);
+  });
+
+  it("redacts or deletes a terminal row older than the cutoff", async () => {
+    const redactMe = await outbox.insert(
+      newMessage({ state: "failed", subject: "Keep", metadata: { orderId: "9" } }),
+    );
+    const deleteMe = await outbox.insert(newMessage({ state: "bounced" }));
+    await outbox.updateState(redactMe.id, { state: "failed", lastError: "boom" });
+    const future = new Date(Date.now() + 60_000);
+
+    expect(await outbox.redactBatchIfEligible([redactMe.id], future)).toBe(1);
+    const stored = (await outbox.findById(redactMe.id))!;
+    expect(stored.state).toBe("failed");
+    expect(stored.bodySealed).toEqual({ alg: "redacted", ciphertext: "" });
+    expect(stored.recipientSealed).toEqual({ alg: "redacted", ciphertext: "" });
+    expect(stored.recipientHmac).toBe("hmac-1");
+    expect(stored.subject).toBe("Keep");
+    expect(stored.metadata).toEqual({ orderId: "9" });
+    expect(stored.lastError).toBe("boom");
+
+    expect(await outbox.deleteBatchIfEligible([deleteMe.id], future)).toBe(1);
+    expect(await outbox.findById(deleteMe.id)).toBeNull();
+  });
+
+  it("skips a terminal row whose updatedAt is not before the cutoff", async () => {
+    const message = await outbox.insert(newMessage({ state: "delivered" }));
+    const stored = (await outbox.findById(message.id))!;
+
+    expect(await outbox.redactBatchIfEligible([message.id], stored.updatedAt)).toBe(0);
+    expect(await outbox.deleteBatchIfEligible([message.id], stored.updatedAt)).toBe(0);
+    const after = (await outbox.findById(message.id))!;
+    expect(after.bodySealed).toEqual(stored.bodySealed);
+    expect(after.recipientSealed).toEqual(stored.recipientSealed);
+  });
+
+  it("skips sent rows even when updatedAt is old", async () => {
+    const message = await outbox.insert(newMessage({ state: "sent" }));
+    const stored = (await outbox.findById(message.id))!;
+    const future = new Date(Date.now() + 60_000);
+
+    expect(await outbox.redactBatchIfEligible([message.id], future)).toBe(0);
+    expect(await outbox.deleteBatchIfEligible([message.id], future)).toBe(0);
+    const after = (await outbox.findById(message.id))!;
+    expect(after.state).toBe("sent");
+    expect(after.bodySealed).toEqual(stored.bodySealed);
+  });
+
+  it("does not rewrite a row that is already redacted", async () => {
+    const tombstone = { alg: "redacted", ciphertext: "" };
+    const message = await outbox.insert(
+      newMessage({ state: "failed", bodySealed: tombstone, recipientSealed: tombstone }),
+    );
+    const before = (await outbox.findById(message.id))!;
+    await new Promise((resolve) => setTimeout(resolve, 5));
+    const future = new Date(Date.now() + 60_000);
+
+    expect(await outbox.redactBatchIfEligible([message.id], future)).toBe(0);
+    const after = (await outbox.findById(message.id))!;
+    expect(after.updatedAt.toISOString()).toBe(before.updatedAt.toISOString());
+    expect(after.bodySealed).toEqual(tombstone);
+    expect(after.recipientSealed).toEqual(tombstone);
+  });
+
+  it("returns 0 for an empty eligible id list", async () => {
+    expect(await outbox.redactBatchIfEligible([], new Date())).toBe(0);
+    expect(await outbox.deleteBatchIfEligible([], new Date())).toBe(0);
+  });
+
+  it("id-only batch methods still write without the eligibility predicate", async () => {
+    const queued = await outbox.insert(newMessage({ state: "queued" }));
+    expect(await outbox.redactBatch([queued.id])).toBe(1);
+    expect((await outbox.findById(queued.id))!.bodySealed.alg).toBe("redacted");
+    const sent = await outbox.insert(newMessage({ state: "sent" }));
+    expect(await outbox.deleteBatch([sent.id])).toBe(1);
+    expect(await outbox.findById(sent.id)).toBeNull();
+  });
+
   it("counts rows by lifecycle state", async () => {
     const m = await outbox.insert(newMessage());
     await outbox.updateState(m.id, { state: "failed" });

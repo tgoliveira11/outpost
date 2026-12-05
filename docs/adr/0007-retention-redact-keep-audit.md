@@ -23,15 +23,23 @@ audit data have independent TTLs. Purges run in **batches** (default 1000) with
 pauses to avoid table locks that would starve the send worker. Realized by the
 `RetentionPolicy` domain type (`src/domain/retention.ts`, `purgeCutoff` takes the
 most conservative of the two cutoffs), the `RetentionWorker`, and
-`OutboxRepository.claimTerminalForPurge`. The worker logs how many rows it
-touched per cycle.
+`OutboxRepository.claimTerminalForPurge`. The purge write repeats that select
+predicate against the cutoff `PurgeRetention` already computed for the cycle:
+the id is in the claimed batch, the state is one of `TERMINAL_STATES`,
+`updatedAt` is strictly before the cutoff, and the body seal's `alg` is not
+`redacted`. `PurgeRetention` calls `redactBatchIfEligible` or
+`deleteBatchIfEligible` with that cutoff. A custom repository must implement
+both methods or retention throws before it writes. `redactBatch` and
+`deleteBatch` stay id-only for existing callers. The worker logs how many rows
+it touched per cycle.
 
 ## Consequences
 
 - PII expires on a policy while the audit trail survives — satisfies
   data-minimization without losing accountability.
-- Safe to run concurrently with the send worker: it only ever touches terminal,
-  aged rows, never in-flight ones.
+- Safe to run concurrently with the send worker. The purge write repeats the
+  terminal, aged, not-yet-redacted select, so a row that leaves that set after
+  it was selected (a DLQ replay back to `queued`) is left unchanged.
 - Batched deletes avoid long locks that would block dispatch.
 - Per-cycle counts make both failure modes observable: "stopped cleaning" and
   "cleaning too much."
