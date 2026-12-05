@@ -11,6 +11,15 @@ Conventions for contributors and agents: [docs/contributing.md](./docs/contribut
 
 ### Fixed
 
+- Dispatch writes that leave `sending` succeed only while the row still has the
+  `updatedAt` from that claim. A stale worker does not overwrite a newer state.
+  An audit failure after the row is already `sent` does not requeue it. A
+  provider can still be called again when a `sending` row is reclaimed after
+  the lease; SMTP has no provider idempotency key.
+- `createOutpost({ staleSendingLeaseMs })` is passed to the send worker. The
+  default remains 300000 ms. A custom outbox repository must implement
+  `updateStateWhileSending` or dispatch throws before it calls the provider.
+
 - A permanent provider failure is dead-lettered on the first dispatch when the
   thrown value carries `errorClass: "permanent"` and `code: "provider_permanent"`,
   including errors constructed in `@tgoliveira/outpost/adapters` or

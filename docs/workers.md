@@ -77,17 +77,24 @@ Within a tick, the worker claims up to `batchSize` rows and dispatches them with
 bounded `concurrency`; a single message that throws unexpectedly is caught and
 logged so it can't kill the whole tick.
 
-## Why concurrent workers are safe
+## Why concurrent workers can share one outbox
 
 The SendWorker polls the outbox and claims a batch with
 `SELECT … FOR UPDATE SKIP LOCKED` inside a transaction, immediately flipping the
 claimed rows to `sending`. Two workers polling at the same instant skip each
-other's locked rows, so **no two workers ever process the same message** — you
-can scale horizontally just by running more instances. Eligibility:
+other's locked rows. The claim returns `state: "sending"` and the `updatedAt`
+that this claim wrote. A later dispatch write lands only while the row is still
+`sending` with that same `updatedAt`. You can run more than one instance.
 
-- state is `queued`,
-- `next_attempt_at <= now` (backoff has elapsed),
-- `scheduled_for` is null or in the past.
+That does not make a provider call exactly once. A `sending` row whose
+`updatedAt` is older than the lease (`staleSendingLeaseMs`, default five
+minutes, passed through `createOutpost`) can be claimed again. If the first
+send is still in flight, the provider can be called a second time. The first
+worker's later write does not change the row. Resend is given the message id as
+`Idempotency-Key`. SMTP has no such key. Eligibility:
+
+- state is `queued`, `next_attempt_at <= now`, and `scheduled_for` is null or in the past, or
+- state is `sending` and `updated_at` is before `reclaimBefore`.
 
 Rows are claimed oldest-`next_attempt_at`-first.
 

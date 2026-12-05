@@ -99,6 +99,81 @@ async function expectFirstTickRequeue(
   return msg;
 }
 
+describe("dispatch lease", () => {
+  it("keeps sent when the accept audit fails and does not send again", async () => {
+    const { outpost, provider, repos } = setupScripted();
+    const append = repos.audit.append.bind(repos.audit);
+    repos.audit.append = async (event) => {
+      if (event.eventType === "dispatch_accepted") throw new Error("audit down");
+      return append(event);
+    };
+
+    const { id } = await outpost.send({
+      idempotencyKey: "audit-after-accept",
+      to: "lease@example.com",
+      subject: "Lease",
+      text: "body",
+    });
+    const first = await outpost.tickSend();
+    expect(first.outcomes).toEqual([{ kind: "sent", providerMessageId: "scripted-1" }]);
+    expect(provider.calls).toBe(1);
+
+    const stored = (await repos.outbox.findById(id))!;
+    expect(stored.state).toBe("sent");
+    expect(stored.providerMessageId).toBe("scripted-1");
+    expect(stored.attempts).toBe(0);
+    const types = await auditEventTypes(repos, id);
+    expect(types).not.toContain("retry_scheduled");
+    expect(types).not.toContain("dispatch_accepted");
+
+    const second = await outpost.tickSend();
+    expect(second.claimed).toBe(0);
+    expect(provider.calls).toBe(1);
+  });
+
+  it("does not let a stale claim overwrite a newer state after the provider accepts", async () => {
+    const { outpost, provider, repos } = setupScripted();
+    const { id } = await outpost.send({
+      idempotencyKey: "stale-after-accept",
+      to: "stale@example.com",
+      subject: "Stale",
+      text: "body",
+    });
+    const write = repos.outbox.updateStateWhileSending!.bind(repos.outbox);
+    repos.outbox.updateStateWhileSending = async (messageId, patch, claim) => {
+      if (patch.state === "sent") {
+        const row = repos.outbox.messages.get(messageId)!;
+        row.state = "delivered";
+        row.updatedAt = new Date(row.updatedAt.getTime() + 1);
+      }
+      return write(messageId, patch, claim);
+    };
+
+    const tick = await outpost.tickSend();
+    expect(tick.outcomes).toEqual([{ kind: "skipped", reason: "claim lost" }]);
+    expect(provider.calls).toBe(1);
+    const stored = (await repos.outbox.findById(id))!;
+    expect(stored.state).toBe("delivered");
+    expect(stored.providerMessageId).toBeNull();
+    expect(await auditEventTypes(repos, id)).not.toContain("retry_scheduled");
+  });
+
+  it("honors staleSendingLeaseMs from createOutpost and keeps the default", async () => {
+    const clock = new FakeClock(new Date("2026-01-01T00:00:00.000Z"));
+    const tuned = createOutpost({
+      repositories: inMemoryRepositories(clock),
+      providers: [new FakeEmailProvider()],
+      recipientHmacKey: HMAC_KEY,
+      clock,
+      staleSendingLeaseMs: 1000,
+    });
+    expect(tuned.deps.config.staleSendingLeaseMs).toBe(1000);
+
+    const { outpost } = setup();
+    expect(outpost.deps.config.staleSendingLeaseMs).toBe(300_000);
+  });
+});
+
 describe("ingestion + idempotency", () => {
   it("persists a queued message", async () => {
     const { outpost } = setup();

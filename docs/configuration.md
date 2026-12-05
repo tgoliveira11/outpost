@@ -6,7 +6,7 @@
 resolves config defaults, wires the adapters, and returns the `Outpost` client.
 `OutpostOptions` extends `ConfigOverrides`, so the tuning fields (`retry`,
 `retention`, `sanitize`, `attachments`, `domainValidation`, `sendBatchSize`,
-`rateLimits`) sit at the top level alongside the wiring fields.
+`staleSendingLeaseMs`, `rateLimits`) sit at the top level alongside the wiring fields.
 
 ## `OutpostOptions`
 
@@ -34,6 +34,7 @@ resolves config defaults, wires the adapters, and returns the `Outpost` client.
 | `attachments` | `Partial<AttachmentPolicy>` | see [Attachments](#attachments) | Attachment policy overrides. |
 | `domainValidation` | `Partial<Omit<DomainValidationConfig, "mailboxProbe">>` | see [Domain validation](#domain-validation) | Recipient-domain checks. `mailboxProbe` is forced to `false` and cannot be enabled. |
 | `sendBatchSize` | `number` | `50` | Max rows the send worker claims per poll. |
+| `staleSendingLeaseMs` | `number` | `300000` | How long a `sending` row may stay untouched before another poll may claim it. `SendWorker` uses `reclaimBefore = now - staleSendingLeaseMs`. Keep it longer than a real dispatch. |
 
 ## Encryption (`EncryptionOptions`)
 

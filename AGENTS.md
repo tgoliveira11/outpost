@@ -229,14 +229,14 @@ See `docs/security.md`. Quick reference:
 - **The retention worker redacts by default**, it does not delete: PII columns
   are wiped, the audit row survives. It only touches terminal rows past the
   webhook window.
-- **Delivery semantics.** Idempotency guards prevent duplicate *enqueues* and
-  duplicate *dispatch under concurrency*. To survive a worker crashing
-  mid-dispatch, a row stuck in `sending` past a lease (default 5 min,
-  `staleSendingLeaseMs`) is reclaimed and retried — this is at-least-once at the
-  edge. To keep it effectively at-most-once, Outpost passes the message id as the
-  provider's idempotency key (e.g. Resend's `Idempotency-Key`), so a reclaim
-  cannot double-send through a provider that honors it. Plain SMTP has no such
-  key — tune the lease accordingly.
+- **Delivery semantics.** Enqueue is deduped on `idempotencyKey`. A dispatch
+  write leaves `sending` only while the row's `updatedAt` is still the one
+  returned by that claim. A worker whose claim is stale does not change the
+  row, including when an audit write fails after the row is already `sent`.
+  A `sending` row past the lease (`createOutpost({ staleSendingLeaseMs })`,
+  default `300000`) can be claimed again, and the provider can be called again.
+  Resend is given the message id as `Idempotency-Key`. SMTP has no such key, so
+  a lost lease can deliver twice. Keep the lease longer than a real dispatch.
 - **Never use `FakeEmailProvider` or `inMemoryRepositories()` in production** —
   they hold everything in RAM and verify nothing.
 - **API keys are shown once.** Only a hash is stored; there is no "reveal key".

@@ -47,6 +47,14 @@ export interface MessageStatePatch {
   readonly lastError?: string | null;
 }
 
+/**
+ * `updatedAt` written by this generation of `claimBatchForSending`.
+ * Dispatch uses it so a stale worker cannot overwrite a newer row.
+ */
+export interface SendingClaim {
+  readonly updatedAt: Date;
+}
+
 export interface OutboxRepository {
   insert(msg: NewMessage): Promise<Message>;
   findById(id: string): Promise<Message | null>;
@@ -73,6 +81,18 @@ export interface OutboxRepository {
 
   /** Apply a validated state transition + persist the patch. */
   updateState(id: string, patch: MessageStatePatch): Promise<void>;
+
+  /**
+   * Dispatch-only transition out of `sending`. Writes only when the row is
+   * still `sending` and `updatedAt` is still this claim's timestamp.
+   * Returns false when zero rows match. Optional so existing repository
+   * implementations keep typechecking; the shipped adapters implement it.
+   */
+  updateStateWhileSending?(
+    id: string,
+    patch: MessageStatePatch,
+    claim: SendingClaim,
+  ): Promise<boolean>;
 
   /** Terminal rows older than `olderThan` and past their webhook window. */
   claimTerminalForPurge(olderThan: Date, limit: number): Promise<Message[]>;

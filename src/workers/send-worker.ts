@@ -20,8 +20,9 @@ export interface SendWorkerOptions {
  *
  * Polls the outbox (NEVER a dual-written queue), atomically claims a batch with
  * `FOR UPDATE SKIP LOCKED`, and runs each message through `DispatchMessage`.
- * Safe to run as multiple concurrent instances — the claim guarantees no two
- * workers process the same row.
+ * Concurrent claims skip locked rows. A `sending` row past the lease can be
+ * claimed again, so the provider can be called twice. The stale claim's later
+ * write does not change the row.
  *
  * Two ways to run it:
  *   - `start()` / `stop()` — long-running process (setInterval-style loop).

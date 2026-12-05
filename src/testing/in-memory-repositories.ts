@@ -7,6 +7,7 @@ import type {
   WebhookEventRepository,
   NewMessage,
   MessageStatePatch,
+  SendingClaim,
   ListMessagesQuery,
   NewApiKey,
 } from "../ports/repositories.js";
@@ -123,6 +124,23 @@ export class InMemoryOutboxRepository implements OutboxRepository {
   async updateState(id: string, patch: MessageStatePatch): Promise<void> {
     const m = this.messages.get(id);
     if (!m) return;
+    this.applyPatch(m, patch);
+  }
+
+  async updateStateWhileSending(
+    id: string,
+    patch: MessageStatePatch,
+    claim: SendingClaim,
+  ): Promise<boolean> {
+    const m = this.messages.get(id);
+    if (!m || m.state !== "sending" || m.updatedAt.getTime() !== claim.updatedAt.getTime()) {
+      return false;
+    }
+    this.applyPatch(m, patch);
+    return true;
+  }
+
+  private applyPatch(m: Message, patch: MessageStatePatch): void {
     m.state = patch.state;
     if (patch.attempts !== undefined) m.attempts = patch.attempts;
     if (patch.nextAttemptAt !== undefined) m.nextAttemptAt = patch.nextAttemptAt;
