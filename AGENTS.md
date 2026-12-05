@@ -24,7 +24,7 @@ resets, invoices) and you need an audit trail + delivery tracking.
 your app ──outpost.send()──▶ [outbox table]  (persisted FIRST, state=queued)
                                    │
                       SendWorker polls & claims (FOR UPDATE SKIP LOCKED)
-                                   │  decrypt → sanitize → validate → rate-limit
+                                   │  suppression (stored HMAC) → decrypt → sanitize → validate → rate-limit
                                    ▼
                             EmailProvider.send()  → state=sent
                                    │
@@ -229,7 +229,8 @@ See `docs/security.md`. Quick reference:
 - **The retention worker redacts by default**, it does not delete: PII columns
   are wiped, the audit row survives. It only touches terminal rows past the
   webhook window.
-- **Delivery semantics.** Enqueue is deduped on `idempotencyKey`. A dispatch
+- **Delivery semantics.** Enqueue is deduped on `idempotencyKey`. The
+  suppression check on the stored HMAC sits before decrypt. A dispatch
   write leaves `sending` only while the row's `updatedAt` is still the one
   returned by that claim. A worker whose claim is stale does not change the
   row, including when an audit write fails after the row is already `sent`.

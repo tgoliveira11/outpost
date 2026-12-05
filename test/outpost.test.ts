@@ -158,6 +158,135 @@ describe("dispatch lease", () => {
     expect(await auditEventTypes(repos, id)).not.toContain("retry_scheduled");
   });
 
+  it("does not let a stale claim write suppressed after the row moves on", async () => {
+    const { outpost, provider, repos } = setupScripted();
+    const to = "stale-suppress@example.com";
+    const { id } = await outpost.send({
+      idempotencyKey: "stale-suppress",
+      to,
+      subject: "Stale",
+      text: "body",
+    });
+    await outpost.suppress(to, "manual");
+    const write = repos.outbox.updateStateWhileSending!.bind(repos.outbox);
+    repos.outbox.updateStateWhileSending = async (messageId, patch, claim) => {
+      if (patch.state === "suppressed") {
+        const row = repos.outbox.messages.get(messageId)!;
+        row.state = "delivered";
+        row.updatedAt = new Date(row.updatedAt.getTime() + 1);
+      }
+      return write(messageId, patch, claim);
+    };
+
+    const tick = await outpost.tickSend();
+    expect(tick.outcomes).toEqual([{ kind: "skipped", reason: "claim lost" }]);
+    expect(provider.calls).toBe(0);
+    const stored = (await repos.outbox.findById(id))!;
+    expect(stored.state).toBe("delivered");
+    expect(stored.providerMessageId).toBeNull();
+    const types = await auditEventTypes(repos, id);
+    expect(types).not.toContain("suppressed");
+    expect(types).not.toContain("retry_scheduled");
+  });
+
+  it("does not suppress on a newer sending timestamp than the claim", async () => {
+    const { outpost, provider, repos } = setupScripted();
+    const to = "stale-sending-suppress@example.com";
+    const { id } = await outpost.send({
+      idempotencyKey: "stale-sending-suppress",
+      to,
+      subject: "Stale sending",
+      text: "body",
+    });
+    await outpost.suppress(to, "manual");
+    const find = repos.outbox.findById.bind(repos.outbox);
+    let bumped = false;
+    repos.outbox.findById = async (messageId) => {
+      const row = repos.outbox.messages.get(messageId);
+      if (row?.state === "sending" && !bumped) {
+        row.updatedAt = new Date(row.updatedAt.getTime() + 1);
+        bumped = true;
+      }
+      return find(messageId);
+    };
+    const write = repos.outbox.updateStateWhileSending!.bind(repos.outbox);
+    let claimMs: number | null = null;
+    let storedMs: number | null = null;
+    repos.outbox.updateStateWhileSending = async (messageId, patch, claim) => {
+      if (patch.state === "suppressed") {
+        claimMs = claim.updatedAt.getTime();
+        storedMs = repos.outbox.messages.get(messageId)!.updatedAt.getTime();
+      }
+      return write(messageId, patch, claim);
+    };
+
+    const tick = await outpost.tickSend();
+    expect(bumped).toBe(true);
+    expect(claimMs).not.toBeNull();
+    expect(claimMs).not.toBe(storedMs);
+    expect(tick.outcomes).toEqual([{ kind: "skipped", reason: "claim lost" }]);
+    expect(provider.calls).toBe(0);
+    const stored = repos.outbox.messages.get(id)!;
+    expect(stored.state).toBe("sending");
+    const types = await auditEventTypes(repos, id);
+    expect(types).not.toContain("suppressed");
+    expect(types).not.toContain("retry_scheduled");
+  });
+
+  it("keeps suppressed when the suppressed audit fails and does not send again", async () => {
+    const { outpost, provider, repos } = setupScripted();
+    const append = repos.audit.append.bind(repos.audit);
+    repos.audit.append = async (event) => {
+      if (event.eventType === "suppressed" && event.messageId !== null) throw new Error("audit down");
+      return append(event);
+    };
+
+    const to = "audit-suppress@example.com";
+    const { id } = await outpost.send({
+      idempotencyKey: "audit-after-suppress",
+      to,
+      subject: "Audit",
+      text: "body",
+    });
+    await outpost.suppress(to, "manual");
+
+    const first = await outpost.tickSend();
+    expect(first.outcomes).toEqual([{ kind: "skipped", reason: "recipient suppressed" }]);
+    expect(provider.calls).toBe(0);
+    const stored = (await repos.outbox.findById(id))!;
+    expect(stored.state).toBe("suppressed");
+
+    const second = await outpost.tickSend();
+    expect(second.claimed).toBe(0);
+    expect(provider.calls).toBe(0);
+  });
+
+  it("treats a thrown suppressed write as a lost claim", async () => {
+    const { outpost, provider, repos } = setupScripted();
+    const to = "write-suppress@example.com";
+    const { id } = await outpost.send({
+      idempotencyKey: "suppress-write-throws",
+      to,
+      subject: "Write",
+      text: "body",
+    });
+    await outpost.suppress(to, "manual");
+    const write = repos.outbox.updateStateWhileSending!.bind(repos.outbox);
+    repos.outbox.updateStateWhileSending = async (messageId, patch, claim) => {
+      if (patch.state === "suppressed") throw new Error("suppressed write failed");
+      return write(messageId, patch, claim);
+    };
+
+    const tick = await outpost.tickSend();
+    expect(tick.outcomes).toEqual([{ kind: "skipped", reason: "claim lost" }]);
+    expect(provider.calls).toBe(0);
+    const stored = (await repos.outbox.findById(id))!;
+    expect(stored.state).toBe("sending");
+    const types = await auditEventTypes(repos, id);
+    expect(types).not.toContain("suppressed");
+    expect(types).not.toContain("retry_scheduled");
+  });
+
   it("honors staleSendingLeaseMs from createOutpost and keeps the default", async () => {
     const clock = new FakeClock(new Date("2026-01-01T00:00:00.000Z"));
     const tuned = createOutpost({
@@ -208,7 +337,7 @@ describe("ingestion + idempotency", () => {
   });
 
   it("records suppressed recipients without queuing", async () => {
-    const { outpost } = setup();
+    const { outpost, provider } = setup();
     await outpost.suppress("blocked@example.com", "manual");
     const r = await outpost.send({
       idempotencyKey: "s1",
@@ -217,6 +346,9 @@ describe("ingestion + idempotency", () => {
       text: "t",
     });
     expect(r.state).toBe("suppressed");
+    const tick = await outpost.tickSend();
+    expect(tick.claimed).toBe(0);
+    expect(provider.sent).toEqual([]);
   });
 });
 
@@ -235,6 +367,53 @@ describe("dispatch pipeline", () => {
     const msg = await outpost.get(id);
     expect(msg.state).toBe("sent");
     expect(msg.providerMessageId).toBe("fake-1");
+  });
+
+  it("suppresses a queued message at dispatch before decrypt or send", async () => {
+    const { outpost, provider, repos } = setup();
+    const to = "later@example.com";
+    const { id } = await outpost.send({
+      idempotencyKey: "dispatch-suppress",
+      to,
+      subject: "S",
+      text: "body",
+    });
+    await outpost.suppress(to, "manual");
+
+    const open = outpost.deps.openEncryptor.open.bind(outpost.deps.openEncryptor);
+    let opened = 0;
+    outpost.deps.openEncryptor.open = async (sealed) => {
+      opened += 1;
+      return open(sealed);
+    };
+    const add = repos.suppressions.add.bind(repos.suppressions);
+    let suppressionAdds = 0;
+    repos.suppressions.add = async (entry) => {
+      suppressionAdds += 1;
+      return add(entry);
+    };
+
+    const report = await outpost.tickSend();
+    expect(report.outcomes).toEqual([{ kind: "skipped", reason: "recipient suppressed" }]);
+    expect(provider.sent).toEqual([]);
+    expect(opened).toBe(0);
+    expect(suppressionAdds).toBe(0);
+
+    const msg = await outpost.get(id);
+    expect(msg.state).toBe("suppressed");
+    expect(msg.attempts).toBe(0);
+    expect(msg.providerMessageId).toBeNull();
+    expect(msg.lastError).toBeNull();
+
+    const events = await repos.audit.listForMessage(id);
+    const types = events.map((event) => event.eventType);
+    expect(types).toContain("enqueued");
+    expect(types).toContain("suppressed");
+    expect(types).not.toContain("dispatch_accepted");
+    const suppressed = events.filter((event) => event.eventType === "suppressed");
+    expect(suppressed).toHaveLength(1);
+    expect(suppressed[0]!.actor).toBe("system:dispatch");
+    expect(suppressed[0]!.detail).toEqual({ reason: "recipient_on_suppression_list" });
   });
 
   it("decrypts the body and recipient before dispatch", async () => {

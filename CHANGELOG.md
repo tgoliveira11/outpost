@@ -11,6 +11,9 @@ Conventions for contributors and agents: [docs/contributing.md](./docs/contribut
 
 ### Fixed
 
+- A recipient added to the suppression list after enqueue is moved
+  `sending` → `suppressed` before decrypt and before the provider is called.
+  A stale claim does not overwrite a newer row.
 - Dispatch writes that leave `sending` succeed only while the row still has the
   `updatedAt` from that claim. A stale worker does not overwrite a newer state.
   An audit failure after the row is already `sent` does not requeue it. A

@@ -64,12 +64,13 @@ This document specifies the functional scope, the security model, the public API
 A worker polls the outbox for messages in a non-terminal, ready state and processes each through the pipeline:
 
 1. **Idempotency guard** — re-check the idempotency key to avoid double-send under concurrent workers or retries.
-2. **Sanitization** — HTML sanitization (anti-XSS), header-injection prevention (reject CRLF in To/Subject/headers), size limits, attachment validation (MIME type + size).
-3. **Domain validation** — syntax validation (always) + MX record check (optional, cached). No mailbox probing.
-4. **Rate limiting** — layered: per provider, per recipient domain, and global.
-5. **Decryption** — if payload is encrypted, decrypt *only here*, in the send worker, immediately before dispatch (see §5.4).
-6. **Dispatch** — hand the message to the selected `EmailProvider` adapter.
-7. **State transition** — update lifecycle state and write an audit event.
+2. **Suppression check** — `isSuppressed` on the stored recipient HMAC, before decrypt. If listed, move `sending` → `suppressed` and do not decrypt, sanitize, validate, rate-limit, or call the provider. The lookup is the list at that moment: a row inserted after it returns false can still be sent on that tick.
+3. **Decryption** — if payload is encrypted, decrypt *only here*, in the send worker, immediately before dispatch (see §5.4).
+4. **Sanitization** — HTML sanitization (anti-XSS), header-injection prevention (reject CRLF in To/Subject/headers), size limits, attachment validation (MIME type + size).
+5. **Domain validation** — syntax validation (always) + MX record check (optional, cached). No mailbox probing.
+6. **Rate limiting** — layered: per provider, per recipient domain, and global.
+7. **Dispatch** — hand the message to the selected `EmailProvider` adapter.
+8. **State transition** — update lifecycle state and write an audit event.
 
 ### 3.3 Message lifecycle
 
