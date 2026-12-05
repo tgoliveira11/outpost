@@ -2,6 +2,7 @@ import type { CoreDeps } from "./context.js";
 import type { Message, MessageBody, DispatchableMessage } from "../domain/message.js";
 import type { MessageStatePatch, SendingClaim } from "../ports/repositories.js";
 import { classifyProviderFailure } from "../domain/provider-failure.js";
+import { IngestWebhook } from "./ingest-webhook.js";
 import { isExhausted, backoffMs } from "./pipeline/retry-policy.js";
 import { validateRecipient, MxCache, extractDomain } from "./pipeline/domain-validation.js";
 import { sanitizeRecipient, sanitizeSubject, assertBodyWithinLimits } from "./pipeline/sanitize.js";
@@ -42,9 +43,11 @@ export type DispatchOutcome =
  */
 export class DispatchMessage {
   private readonly mxCache: MxCache;
+  private readonly webhooks: IngestWebhook;
 
   constructor(private readonly deps: CoreDeps) {
     this.mxCache = new MxCache(deps.config.domainValidation.mxCacheTtlMs ?? 3_600_000);
+    this.webhooks = new IngestWebhook(deps);
   }
 
   async execute(message: Message): Promise<DispatchOutcome> {
@@ -118,7 +121,8 @@ export class DispatchMessage {
         }
 
         // 8. Transition to `sent`. A lost claim or a later audit failure
-        // must not classify the provider accept as a retry.
+        // must not classify the provider accept as a retry. Pending webhooks
+        // for this provider id are applied after the accept audit attempt.
         const wrote = await this.commitWhileSending(
           fresh.id,
           {
@@ -140,6 +144,11 @@ export class DispatchMessage {
           });
         } catch (err) {
           this.logWrite("dispatch audit failed after sent; message stays sent", fresh.id, err);
+        }
+        try {
+          await this.webhooks.applyPending(receipt.providerMessageId);
+        } catch (err) {
+          this.logWrite("pending webhook apply failed after sent; message stays sent", fresh.id, err);
         }
         deps.telemetry.counter("outpost.dispatch.sent", 1, { provider: fresh.provider });
         return { kind: "sent", providerMessageId: receipt.providerMessageId };
@@ -188,7 +197,7 @@ export class DispatchMessage {
     const nextAttemptAt = new Date(this.deps.clock.now().getTime() + delay);
     const wrote = await this.commitWhileSending(
       message.id,
-      { state: "queued", attempts, nextAttemptAt, lastError: reason },
+      { state: "queued", attempts, nextAttemptAt, lastError: reason, providerMessageId: null },
       claim,
     );
     if (!wrote) return { kind: "skipped", reason: "claim lost" };
@@ -239,7 +248,11 @@ export class DispatchMessage {
   private async requeueRateLimited(message: Message, claim: SendingClaim): Promise<DispatchOutcome> {
     const delay = 1_000 + Math.floor(this.deps.random() * 4_000); // 1–5s
     const nextAttemptAt = new Date(this.deps.clock.now().getTime() + delay);
-    const wrote = await this.commitWhileSending(message.id, { state: "queued", nextAttemptAt }, claim);
+    const wrote = await this.commitWhileSending(
+      message.id,
+      { state: "queued", nextAttemptAt, providerMessageId: null },
+      claim,
+    );
     if (!wrote) return { kind: "skipped", reason: "claim lost" };
     this.deps.telemetry.counter("outpost.dispatch.rate_limited", 1, { provider: message.provider });
     return { kind: "rate_limited", nextAttemptAt };

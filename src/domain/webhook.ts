@@ -27,6 +27,16 @@ export interface WebhookEvent {
   readonly isHardBounce?: boolean;
   /** Provider's own timestamp for the event, if supplied. */
   readonly occurredAt?: Date;
+  /**
+   * Provider's id for this event, when the payload includes one.
+   * When set, webhook identity is (provider, providerEventId).
+   */
+  readonly providerEventId?: string;
+  /**
+   * Time the adapter associates with verification, such as the signature
+   * timestamp. Freshness prefers this over `occurredAt`.
+   */
+  readonly verifiedAt?: Date;
   /** Raw provider payload, retained for traceability/replay. */
   readonly raw: unknown;
 }

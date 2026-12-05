@@ -1,6 +1,8 @@
 import { describe, it, expect } from "vitest";
 import { createHmac } from "node:crypto";
+import { createOutpost } from "../src/index.js";
 import { ResendEmailProvider } from "../src/adapters/providers/resend.js";
+import { FakeClock, inMemoryRepositories } from "../src/testing/index.js";
 
 /** Build a valid Svix signature for a payload, as Resend would. */
 function sign(secret: string, id: string, ts: string, body: string): string {
@@ -24,6 +26,32 @@ describe("Resend webhook verification (Svix)", () => {
     });
     expect(event.type).toBe("delivered");
     expect(event.providerMessageId).toBe("abc123");
+    expect(event.providerEventId).toBe(id);
+    expect(event.verifiedAt).toEqual(new Date(Number(ts) * 1000));
+  });
+
+  it("rejects a signed non-numeric svix timestamp", async () => {
+    const body = JSON.stringify({ type: "email.delivered", data: { email_id: "abc123", to: ["x@y.com"] } });
+    const id = "msg_bad_ts";
+    const ts = "not-a-timestamp";
+    await expect(
+      provider.verifyWebhook({
+        headers: { "svix-id": id, "svix-timestamp": ts, "svix-signature": sign(SECRET, id, ts, body) },
+        rawBody: body,
+      }),
+    ).rejects.toThrow();
+  });
+
+  it("rejects a signed svix timestamp that is not a safe integer", async () => {
+    const body = JSON.stringify({ type: "email.delivered", data: { email_id: "abc123", to: ["x@y.com"] } });
+    const id = "msg_huge_ts";
+    const ts = "9".repeat(20);
+    await expect(
+      provider.verifyWebhook({
+        headers: { "svix-id": id, "svix-timestamp": ts, "svix-signature": sign(SECRET, id, ts, body) },
+        rawBody: body,
+      }),
+    ).rejects.toThrow(/unix time/);
   });
 
   it("rejects a tampered body", async () => {
@@ -69,5 +97,74 @@ describe("Resend webhook verification (Svix)", () => {
   it("rejects an unhandled event type and a missing email id", async () => {
     await expect(verifySigned({ type: "email.sent", data: { email_id: "e5" } })).rejects.toThrow(/Unhandled/);
     await expect(verifySigned({ type: "email.delivered", data: {} })).rejects.toThrow(/missing email id/);
+  });
+});
+
+describe("Resend webhook ingest freshness", () => {
+  const HMAC_KEY = "test-key-at-least-16-bytes-long-aaaa";
+
+  function signedDelivered(providerMessageId: string, ts: string) {
+    const body = JSON.stringify({
+      type: "email.delivered",
+      data: { email_id: providerMessageId, to: ["fresh@example.com"] },
+    });
+    const id = `msg_${providerMessageId}`;
+    return {
+      headers: {
+        "svix-id": id,
+        "svix-timestamp": ts,
+        "svix-signature": sign(SECRET, id, ts, body),
+      },
+      rawBody: body,
+    };
+  }
+
+  async function sentWithProviderId(providerMessageId: string, clock: FakeClock) {
+    const repos = inMemoryRepositories(clock);
+    const provider = new ResendEmailProvider({
+      apiKey: "x",
+      from: "a@b.com",
+      webhookSecret: SECRET,
+    });
+    const outpost = createOutpost({
+      repositories: repos,
+      providers: [provider],
+      recipientHmacKey: HMAC_KEY,
+      clock,
+    });
+    const { id } = await outpost.send({
+      idempotencyKey: `resend-${providerMessageId}`,
+      to: "fresh@example.com",
+      subject: "S",
+      text: "t",
+    });
+    await repos.outbox.updateState(id, { state: "sent", providerMessageId });
+    return { outpost, repos, id };
+  }
+
+  it("rejects a timestamp more than five minutes from the clock before storing anything", async () => {
+    const clock = new FakeClock(new Date("2026-01-01T00:00:00.000Z"));
+    const providerMessageId = "email_stale";
+    const { outpost, repos, id } = await sentWithProviderId(providerMessageId, clock);
+    const ts = String(Math.floor(clock.now().getTime() / 1000) + 301);
+
+    await expect(
+      outpost.webhook("resend", signedDelivered(providerMessageId, ts)),
+    ).rejects.toThrow(/timestamp|stale/i);
+
+    expect((await outpost.get(id)).state).toBe("sent");
+    expect(repos.webhookEvents.events).toHaveLength(0);
+    const types = (await repos.audit.listForMessage(id)).map((event) => event.eventType);
+    expect(types).not.toContain("webhook_delivered");
+  });
+
+  it("delivers when the timestamp is five minutes from the clock and matches the outbox id", async () => {
+    const clock = new FakeClock(new Date("2026-01-01T00:00:00.000Z"));
+    const providerMessageId = "email_boundary";
+    const { outpost, id } = await sentWithProviderId(providerMessageId, clock);
+    const ts = String(Math.floor(clock.now().getTime() / 1000) + 300);
+
+    await outpost.webhook("resend", signedDelivered(providerMessageId, ts));
+    expect((await outpost.get(id)).state).toBe("delivered");
   });
 });

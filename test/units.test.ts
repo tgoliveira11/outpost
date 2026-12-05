@@ -15,7 +15,10 @@ import { inMemoryRepositories, FakeEmailProvider, FakeClock } from "../src/testi
 describe("domain: lifecycle", () => {
   it("encodes the state machine", () => {
     expect(canTransition("queued", "sending")).toBe(true);
+    expect(canTransition("queued", "failed")).toBe(false);
+    expect(canTransition("sending", "failed")).toBe(true);
     expect(canTransition("sent", "delivered")).toBe(true);
+    expect(canTransition("sent", "failed")).toBe(true);
     expect(canTransition("delivered", "queued")).toBe(false);
     expect(canTransition("failed", "queued")).toBe(true); // DLQ replay
     expect(isTerminal("delivered")).toBe(true);

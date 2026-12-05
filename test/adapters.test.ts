@@ -1,5 +1,6 @@
 import { describe, it, expect, vi, afterEach } from "vitest";
 import { SmtpEmailProvider } from "../src/adapters/providers/smtp.js";
+import { FakeEmailProvider } from "../src/adapters/providers/fake.js";
 import { ResendEmailProvider } from "../src/adapters/providers/resend.js";
 import { InMemoryTemplateRenderer } from "../src/adapters/template/in-memory.js";
 import { InMemoryRateLimiter, UnlimitedRateLimiter } from "../src/adapters/rate-limit/in-memory.js";
@@ -45,6 +46,61 @@ describe("SmtpEmailProvider", () => {
 
   it("uses a custom provider name", () => {
     expect(new SmtpEmailProvider({ host: "h", port: 25, from: "f@x.com", name: "mailpit" }).name).toBe("mailpit");
+  });
+});
+
+describe("FakeEmailProvider", () => {
+  it("accepts an optional id and occurredAt and rejects a bad pair", async () => {
+    const provider = new FakeEmailProvider();
+    const event = await provider.verifyWebhook({
+      headers: {},
+      rawBody: JSON.stringify({
+        type: "delivered",
+        providerMessageId: "pm-1",
+        id: "evt-1",
+        occurredAt: "2026-01-01T00:00:00.000Z",
+      }),
+    });
+    expect(event.providerEventId).toBe("evt-1");
+    expect(event.occurredAt?.toISOString()).toBe("2026-01-01T00:00:00.000Z");
+
+    const fromMillis = await provider.verifyWebhook({
+      headers: {},
+      rawBody: JSON.stringify({
+        type: "delivered",
+        providerMessageId: "pm-2",
+        occurredAt: 1_767_225_600_000,
+      }),
+    });
+    expect(fromMillis.occurredAt).toBeInstanceOf(Date);
+
+    await expect(
+      provider.verifyWebhook({
+        headers: {},
+        rawBody: JSON.stringify({ type: "delivered", providerMessageId: "pm-3", id: 1 }),
+      }),
+    ).rejects.toThrow(/id must be a string/);
+    await expect(
+      provider.verifyWebhook({
+        headers: {},
+        rawBody: JSON.stringify({ type: "delivered", providerMessageId: "pm-3", occurredAt: "not-a-date" }),
+      }),
+    ).rejects.toThrow(/occurredAt is invalid/);
+    await expect(
+      provider.verifyWebhook({
+        headers: {},
+        rawBody: JSON.stringify({ type: "delivered", providerMessageId: "pm-3" }).replace(
+          "}",
+          ',"occurredAt":1e309}',
+        ),
+      }),
+    ).rejects.toThrow(/occurredAt is invalid/);
+    await expect(
+      provider.verifyWebhook({
+        headers: {},
+        rawBody: JSON.stringify({ type: "delivered", providerMessageId: "pm-3", occurredAt: true }),
+      }),
+    ).rejects.toThrow(/occurredAt is invalid/);
   });
 });
 

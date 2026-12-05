@@ -85,7 +85,10 @@ See [workers.md](./workers.md).
 ## Database (Drizzle)
 
 Tables via `outpostSchema`: outbox messages, suppressions, audit log, API keys,
-webhook events, admin config overrides (`0001` migration). See [database.md](./database.md).
+webhook events (nullable `provider_event_id`, nullable `verified_at`, nullable
+`disposition`, and a non-unique index on `(provider, provider_event_id)` from
+the `0002` migration), admin config overrides (`0001` migration). See
+[database.md](./database.md).
 
 ## Programmatic client highlights
 

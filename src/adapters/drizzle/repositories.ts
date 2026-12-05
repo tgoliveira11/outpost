@@ -1,4 +1,5 @@
-import { and, eq, or, lte, gte, lt, isNull, inArray, asc, desc, sql } from "drizzle-orm";
+import { randomUUID } from "node:crypto";
+import { and, eq, or, lte, gte, lt, isNull, inArray, asc, desc, sql, type SQL } from "drizzle-orm";
 import type {
   OutboxRepository,
   SuppressionRepository,
@@ -10,6 +11,10 @@ import type {
   SendingClaim,
   ListMessagesQuery,
   NewApiKey,
+  StoredWebhookEvent,
+  WebhookDisposition,
+  WebhookIdentityQuery,
+  WebhookRecordMeta,
 } from "../../ports/repositories.js";
 import type { LifecycleState } from "../../domain/lifecycle.js";
 import type { Message, Sealed } from "../../domain/message.js";
@@ -18,7 +23,7 @@ import type { ApiKey } from "../../domain/api-key.js";
 import type { AuditEvent, NewAuditEvent } from "../../domain/audit.js";
 import type { WebhookEvent } from "../../domain/webhook.js";
 import type { OutpostDb } from "./db.js";
-import { outbox, suppressions, auditEvents, apiKeys, webhookEvents } from "./schema.js";
+import { outbox, suppressions, auditEvents, apiKeys, webhookEvents, type WebhookRow } from "./schema.js";
 import { rowToMessage, rowToSuppression, rowToApiKey, rowToAuditEvent } from "./mappers.js";
 
 /** Tombstone written into PII columns on redaction (TDR §3.9). */
@@ -371,15 +376,96 @@ export class DrizzleApiKeyRepository implements ApiKeyRepository {
 export class DrizzleWebhookEventRepository implements WebhookEventRepository {
   constructor(private readonly db: OutpostDb) {}
 
-  async record(event: WebhookEvent): Promise<void> {
+  async record(event: WebhookEvent, meta?: WebhookRecordMeta): Promise<void> {
     await this.db.insert(webhookEvents).values({
+      id: randomUUID(),
       provider: event.provider,
       type: event.type,
       providerMessageId: event.providerMessageId,
       recipient: event.recipient ?? null,
       isHardBounce: event.isHardBounce ?? null,
       occurredAt: event.occurredAt ?? null,
+      providerEventId: event.providerEventId ?? null,
+      verifiedAt: event.verifiedAt ?? null,
+      disposition: meta?.disposition ?? "pending",
       raw: event.raw,
     });
   }
+
+  async findByIdentity(query: WebhookIdentityQuery): Promise<StoredWebhookEvent | null> {
+    const [row] = await this.db
+      .select()
+      .from(webhookEvents)
+      .where(identityWhere(query))
+      .orderBy(asc(webhookEvents.receivedAt), asc(webhookEvents.id))
+      .limit(1);
+    return row ? rowToStoredWebhook(row) : null;
+  }
+
+  async listPendingByProviderMessageId(
+    providerMessageId: string,
+  ): Promise<readonly StoredWebhookEvent[]> {
+    const rows = await this.db
+      .select()
+      .from(webhookEvents)
+      .where(
+        and(
+          eq(webhookEvents.providerMessageId, providerMessageId),
+          eq(webhookEvents.disposition, "pending"),
+        ),
+      )
+      .orderBy(asc(webhookEvents.receivedAt), asc(webhookEvents.id));
+    return rows.map(rowToStoredWebhook);
+  }
+
+  async setDisposition(id: string, disposition: WebhookDisposition): Promise<void> {
+    await this.db.update(webhookEvents).set({ disposition }).where(eq(webhookEvents.id, id));
+  }
+}
+
+function identityWhere(query: WebhookIdentityQuery): SQL {
+  switch (query.match) {
+    case "providerEvent":
+      return and(
+        eq(webhookEvents.provider, query.provider),
+        eq(webhookEvents.providerEventId, query.providerEventId),
+      )!;
+    case "providerMessage":
+      return and(
+        eq(webhookEvents.provider, query.provider),
+        eq(webhookEvents.providerMessageId, query.providerMessageId),
+        eq(webhookEvents.type, query.type),
+        query.occurredAt === null
+          ? isNull(webhookEvents.occurredAt)
+          : eq(webhookEvents.occurredAt, query.occurredAt),
+      )!;
+    case "settledWithoutEventId":
+      return and(
+        isNull(webhookEvents.providerEventId),
+        eq(webhookEvents.provider, query.provider),
+        eq(webhookEvents.providerMessageId, query.providerMessageId),
+        eq(webhookEvents.type, query.type),
+      )!;
+  }
+}
+
+function rowToStoredWebhook(row: WebhookRow): StoredWebhookEvent {
+  return {
+    id: row.id,
+    // Legacy rows have a null disposition. Keep that at runtime so it is not pending.
+    disposition: row.disposition as WebhookDisposition,
+    receivedAt: row.receivedAt,
+    messageId: null,
+    event: {
+      provider: row.provider,
+      type: row.type as WebhookEvent["type"],
+      providerMessageId: row.providerMessageId,
+      ...(row.recipient !== null ? { recipient: row.recipient } : {}),
+      ...(row.isHardBounce !== null ? { isHardBounce: row.isHardBounce } : {}),
+      ...(row.occurredAt !== null ? { occurredAt: row.occurredAt } : {}),
+      ...(row.providerEventId !== null ? { providerEventId: row.providerEventId } : {}),
+      ...(row.verifiedAt !== null ? { verifiedAt: row.verifiedAt } : {}),
+      raw: row.raw,
+    },
+  };
 }

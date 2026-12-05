@@ -156,7 +156,7 @@ Allowed transitions (`ALLOWED_TRANSITIONS`):
 
 | From | To |
 |---|---|
-| `queued` | `sending`, `suppressed`, `failed` |
+| `queued` | `sending`, `suppressed` |
 | `sending` | `sent`, `queued` (transient retry), `failed`, `suppressed` |
 | `sent` | `delivered`, `bounced`, `complained`, `failed` |
 | `delivered` / `bounced` / `complained` / `suppressed` | *(terminal)* |

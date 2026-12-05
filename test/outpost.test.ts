@@ -588,6 +588,22 @@ describe("dispatch pipeline", () => {
     expect((await outpost.get(id)).state).toBe("sent");
     expect(provider.sent).toHaveLength(1);
   });
+
+  it("clears a provider message id when a transient retry returns to queued", async () => {
+    const { outpost, provider, repos } = setup();
+    const { id } = await outpost.send({
+      idempotencyKey: "clear-pmid-retry",
+      to: "retry-clear@example.com",
+      subject: "S",
+      text: "t",
+    });
+    await repos.outbox.updateState(id, { state: "queued", providerMessageId: "planted-id" });
+    provider.failNext("transient");
+    await outpost.tickSend();
+    const msg = await outpost.get(id);
+    expect(msg.state).toBe("queued");
+    expect(msg.providerMessageId).toBeNull();
+  });
 });
 
 describe("webhook lifecycle + suppression feedback", () => {
@@ -638,6 +654,172 @@ describe("webhook lifecycle + suppression feedback", () => {
       rawBody: JSON.stringify({ type: "bounced", providerMessageId, isHardBounce: false }),
     });
     expect(await outpost.isSuppressed("j@example.com")).toBe(false);
+  });
+
+  async function auditCount(
+    repos: ReturnType<typeof inMemoryRepositories>,
+    id: string,
+    eventType: string,
+  ) {
+    const types = await auditEventTypes(repos, id);
+    return types.filter((type) => type === eventType).length;
+  }
+
+  it("clears the provider message id on replay so an old failure cannot dead-letter it", async () => {
+    const { outpost, repos } = setup();
+    const to = "replay-clear@example.com";
+    const { id, providerMessageId } = await sendAndDispatch(outpost, to);
+    expect((await outpost.get(id)).state).toBe("sent");
+
+    const failedBody = JSON.stringify({
+      type: "failed",
+      providerMessageId,
+      id: "evt-old-failure",
+    });
+    await outpost.webhook("fake", { headers: {}, rawBody: failedBody });
+    expect((await outpost.get(id)).state).toBe("failed");
+
+    await outpost.replay(id);
+    const replayed = await outpost.get(id);
+    expect(replayed.state).toBe("queued");
+    expect(replayed.attempts).toBe(0);
+    expect(replayed.lastError).toBeNull();
+    expect(replayed.providerMessageId).toBeNull();
+
+    const failedAudits = await auditCount(repos, id, "dispatch_failed");
+    await outpost.webhook("fake", { headers: {}, rawBody: failedBody });
+    expect((await outpost.get(id)).state).toBe("queued");
+    expect(await auditCount(repos, id, "dispatch_failed")).toBe(failedAudits);
+
+    await outpost.tickSend();
+    expect((await outpost.get(id)).state).toBe("sent");
+  });
+
+  it("does not suppress or append webhook_bounced when the bounce transition is rejected", async () => {
+    const { outpost, repos } = setup();
+    const to = "late-bounce@example.com";
+    const { id, providerMessageId } = await sendAndDispatch(outpost, to);
+    await outpost.webhook("fake", {
+      headers: {},
+      rawBody: JSON.stringify({ type: "delivered", providerMessageId, id: "evt-delivered" }),
+    });
+    expect((await outpost.get(id)).state).toBe("delivered");
+
+    await outpost.webhook("fake", {
+      headers: {},
+      rawBody: JSON.stringify({
+        type: "bounced",
+        providerMessageId,
+        isHardBounce: true,
+        id: "evt-bounce",
+      }),
+    });
+    expect((await outpost.get(id)).state).toBe("delivered");
+    expect(await outpost.isSuppressed(to)).toBe(false);
+    expect(await auditEventTypes(repos, id)).not.toContain("webhook_bounced");
+  });
+
+  it("applies an early webhook once when the send stores that provider message id", async () => {
+    const { outpost, repos } = setup();
+    const { id } = await outpost.send({
+      idempotencyKey: "wh-early@example.com",
+      to: "early@example.com",
+      subject: "S",
+      text: "t",
+    });
+    const rawBody = JSON.stringify({
+      type: "delivered",
+      providerMessageId: "fake-1",
+      id: "evt-early-delivered",
+    });
+    const early = await outpost.webhook("fake", { headers: {}, rawBody });
+    expect(early.note).toMatch(/no matching message/);
+    expect((await outpost.get(id)).state).toBe("queued");
+
+    await outpost.tickSend();
+    expect((await outpost.get(id)).state).toBe("delivered");
+    expect(await auditCount(repos, id, "webhook_delivered")).toBe(1);
+
+    await outpost.webhook("fake", { headers: {}, rawBody });
+    expect((await outpost.get(id)).state).toBe("delivered");
+    expect(await auditCount(repos, id, "webhook_delivered")).toBe(1);
+  });
+
+  it("stores a new provider event id even when an older row has none", async () => {
+    const { outpost, repos } = setup();
+    await outpost.send({
+      idempotencyKey: "wh-legacy-id",
+      to: "legacy-id@example.com",
+      subject: "S",
+      text: "t",
+    });
+    const first = await outpost.webhook("fake", {
+      headers: {},
+      rawBody: JSON.stringify({
+        type: "delivered",
+        providerMessageId: "fake-1",
+        occurredAt: "2026-01-01T00:00:00.000Z",
+      }),
+    });
+    expect(first.note).toMatch(/no matching message/);
+    const stored = repos.webhookEvents.events.length;
+
+    const again = await outpost.webhook("fake", {
+      headers: {},
+      rawBody: JSON.stringify({
+        type: "delivered",
+        providerMessageId: "fake-1",
+        occurredAt: "2026-01-01T00:05:00.000Z",
+      }),
+    });
+    expect(again.note).toBe("duplicate provider event");
+    expect(repos.webhookEvents.events.length).toBe(stored);
+
+    const next = await outpost.webhook("fake", {
+      headers: {},
+      rawBody: JSON.stringify({
+        type: "delivered",
+        providerMessageId: "fake-1",
+        id: "evt-after-legacy",
+      }),
+    });
+    expect(next.note).toMatch(/no matching message/);
+    expect(repos.webhookEvents.events.length).toBe(stored + 1);
+  });
+
+  it("keeps sent when applying a pending webhook throws", async () => {
+    const { outpost, provider, repos } = setup();
+    const { id } = await outpost.send({
+      idempotencyKey: "wh-apply-throws",
+      to: "apply-throws@example.com",
+      subject: "S",
+      text: "t",
+    });
+    repos.webhookEvents.listPendingByProviderMessageId = async () => {
+      throw new Error("pending list down");
+    };
+
+    const tick = await outpost.tickSend();
+    expect(tick.outcomes).toEqual([{ kind: "sent", providerMessageId: "fake-1" }]);
+    expect(provider.sent).toHaveLength(1);
+    expect((await outpost.get(id)).state).toBe("sent");
+  });
+
+  it("records one opened event and ignores the same open", async () => {
+    const { outpost, repos } = setup();
+    const { id, providerMessageId } = await sendAndDispatch(outpost, "open@example.com");
+    const rawBody = JSON.stringify({
+      type: "opened",
+      providerMessageId,
+      id: "evt-open",
+    });
+    await outpost.webhook("fake", { headers: {}, rawBody });
+    expect((await outpost.get(id)).state).toBe("sent");
+    expect(await auditCount(repos, id, "webhook_opened")).toBe(1);
+
+    await outpost.webhook("fake", { headers: {}, rawBody });
+    expect((await outpost.get(id)).state).toBe("sent");
+    expect(await auditCount(repos, id, "webhook_opened")).toBe(1);
   });
 });
 

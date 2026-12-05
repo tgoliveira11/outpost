@@ -15,6 +15,13 @@
       "when": 1782764471402,
       "tag": "0001_admin_config_overrides",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1796507902498,
+      "tag": "0002_webhook_event_identity",
+      "breakpoints": true
     }
   ]
 }
