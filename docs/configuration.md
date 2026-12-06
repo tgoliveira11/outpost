@@ -158,7 +158,7 @@ header-injection rejection is always on regardless of these.
 |---|---|---|
 | `syntax` | `true` | RFC-5322-ish address syntax check. Always enforced at enqueue. |
 | `mx` | `false` | Optional, cached MX lookup at dispatch. Requires an `MxResolver`. |
-| `mxCacheTtlMs` | `3_600_000` (1h) | TTL for the MX result cache. |
+| `mxCacheTtlMs` | `3_600_000` (1h) | TTL for a fulfilled MX lookup, including an empty host list. A resolver rejection is not stored. |
 | `mailboxProbe` | `false` (**forced**) | Per-mailbox existence probing is never supported — it is unreliable and damages sender reputation. The override type omits it and `resolveConfig` forces `false`. |
 
 ### Send batch size

@@ -93,11 +93,7 @@ export async function validateRecipient(
       const cached = deps.mxCache?.get(domain, deps.nowMs);
       let hosts = cached;
       if (hosts === undefined) {
-        try {
-          hosts = await deps.mxResolver.resolveMx(domain);
-        } catch {
-          hosts = [];
-        }
+        hosts = await deps.mxResolver.resolveMx(domain);
         deps.mxCache?.set(domain, hosts, deps.nowMs);
       }
       if (hosts.length === 0) {

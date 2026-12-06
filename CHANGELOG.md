@@ -11,6 +11,10 @@ Conventions for contributors and agents: [docs/contributing.md](./docs/contribut
 
 ### Fixed
 
+- An MX lookup that throws is not cached. The next dispatch asks DNS again, so
+  a later successful lookup can still send. A fulfilled empty host list stays
+  cached for `mxCacheTtlMs`. The MX check remains off unless `domainValidation.mx`
+  is set.
 - Signed Resend events `email.sent`, `email.clicked`, and `email.delivery_delayed`
   return HTTP 200 with `note: "ignored"`. They do not change state, store a
   webhook row, or append a lifecycle audit. A bad signature is still 401.
