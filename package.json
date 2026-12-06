@@ -115,6 +115,9 @@
     "@opentelemetry/api": {
       "optional": true
     },
+    "drizzle-orm": {
+      "optional": true
+    },
     "nodemailer": {
       "optional": true
     },
