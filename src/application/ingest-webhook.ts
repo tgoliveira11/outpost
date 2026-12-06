@@ -13,7 +13,8 @@ const WEBHOOK_FRESHNESS_WINDOW_MS = 300_000;
 
 export interface IngestWebhookResult {
   readonly accepted: boolean;
-  readonly eventType: WebhookEvent["type"];
+  /** Absent when a signed event has no lifecycle effect. */
+  readonly eventType?: WebhookEvent["type"];
   readonly messageId: string | null;
   /** Why a verified event did not change state (e.g. unknown message). */
   readonly note?: string;
@@ -28,7 +29,9 @@ interface AppliedEffect {
  * IngestWebhook — verify a provider webhook and apply its effect (TDR §3.5).
  *
  *   1. Verify the signature. A bad signature throws `WebhookVerificationError`.
- *   2. Reject a timestamp outside five minutes. Nothing is stored or audited.
+ *      `null` is a signed event with no lifecycle effect: return immediately.
+ *   2. Reject a lifecycle timestamp outside five minutes. Nothing is stored
+ *      or audited.
  *   3. Identity dedupe, when the repository implements `findByIdentity`.
  *   4. Correlate by `providerMessageId`.
  *   5. Apply the effect, then store the row with its disposition.
@@ -53,6 +56,9 @@ export class IngestWebhook {
 
     return deps.telemetry.span("outpost.webhook.ingest", { provider: providerName }, async () => {
       const event = await provider.verifyWebhook(raw);
+      if (!event) {
+        return { accepted: true, messageId: null, note: "ignored" };
+      }
       this.assertFresh(event);
 
       const duplicate = await deps.webhookEvents.findByIdentity?.(identityQuery(event));
