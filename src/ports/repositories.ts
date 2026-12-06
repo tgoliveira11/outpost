@@ -162,6 +162,58 @@ export interface OutboxRepository {
   deleteBatchIfEligible?(ids: readonly string[], olderThan: Date): Promise<number>;
 }
 
+/**
+ * One outbox row in id order for an explicit seal migration.
+ * The use case decides what to skip. Listing does not open or rewrite seals.
+ */
+export interface SealMigrationRow {
+  readonly id: string;
+  readonly state: LifecycleState;
+  readonly updatedAt: Date;
+  readonly recipientSealed: Sealed;
+  readonly bodySealed: Sealed;
+}
+
+/** Page of rows whose id is strictly greater than `afterId`, ordered by id. */
+export interface SealMigrationPageQuery {
+  readonly afterId?: string;
+  readonly limit: number;
+}
+
+/** The two sealed columns to write. No other outbox field is part of this patch. */
+export interface SealReplacement {
+  readonly recipientSealed: Sealed;
+  readonly bodySealed: Sealed;
+}
+
+/**
+ * Compare-and-swap witness. The write matches this `updatedAt` and both seal
+ * documents, and the row must not be `sending`.
+ */
+export interface SealCasExpect {
+  readonly updatedAt: Date;
+  readonly recipientSealed: Sealed;
+  readonly bodySealed: Sealed;
+}
+
+/**
+ * Optional outbox capability. Repositories that omit it still enqueue and
+ * dispatch. `MigrateSeals` throws before it reads when either method is missing.
+ */
+export interface OutboxSealMigration {
+  listSealsForMigration(query: SealMigrationPageQuery): Promise<readonly SealMigrationRow[]>;
+  /**
+   * Replace only the two seal columns when `id`, `updatedAt`, both seal
+   * documents, and a non-`sending` state still match. Returns false when
+   * zero rows match. A false result leaves the row as the other writer left it.
+   */
+  replaceSealsIfUnchanged(
+    id: string,
+    next: SealReplacement,
+    expect: SealCasExpect,
+  ): Promise<boolean>;
+}
+
 export interface SuppressionRepository {
   isSuppressed(recipientHmac: string): Promise<boolean>;
   get(recipientHmac: string): Promise<SuppressionEntry | null>;

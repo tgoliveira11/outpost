@@ -246,9 +246,23 @@ Three conditions prevent this from becoming security theater:
 3. **Searchable HMAC for the recipient** — because the recipient is encrypted, suppression matching and idempotency-by-recipient would break. A deterministic **keyed HMAC** of the address is stored as a separate searchable column alongside the encrypted value.
 
 What is encrypted vs. clear:
-- **Encrypted**: body, recipient address (the PII payload).
-- **Clear (queryable)**: status, timestamps, provider, idempotency key, recipient HMAC, caller metadata. Encrypting the index would make the outbox unqueryable and the polling worker non-functional.
+- **Encrypted when a cipher mode is on**: body, recipient address (the PII payload).
+- **Clear (queryable)**: status, timestamps, provider, idempotency key, recipient HMAC, subject, caller metadata, and the last error string. Encrypting the index would make the outbox unqueryable and the polling worker non-functional. The HMAC stays correlatable if its key leaks. `lastError` stays in the clear; the ML-KEM mode stores a fixed message there.
+- **Not covered by the seal**: the provider's copy, the hop that delivers the readable body to the provider, a backup or WAL from before that row was resealed, and any row still on `plain`, AES, or RSA. `alg: "plain"` is base64, not a cipher.
 - **Algorithm**: AEAD (AES-256-GCM) for symmetric, or a hybrid scheme (data key wrapped by the public key, payload sealed with the symmetric data key). No hand-rolled crypto.
+
+Opt-in post-quantum key encapsulation (ADR 0010), decided after the original three modes:
+
+- Default remains off (`mode: "none"`). `engines` stays `>=18.17.0`.
+- `{ mode: "ml-kem-768" }` uses only `node:crypto`: ML-KEM-768 (FIPS 203), HKDF-SHA-256 with public salt `outpost/pq/hkdf/v1` and a 32-byte output, then AES-256-GCM. The KEM secret is not the AES key. Suite name `ml-kem-768-hkdf-sha256-aes-256-gcm`. Envelope fields `pqVersion: 1` and `kemCiphertext` live in the existing JSONB. No new SQL.
+- The constructor requires `crypto.encapsulate` and `crypto.decapsulate` (documented on Node.js 24.7.0). If either is missing it throws before insert and does not select `none`, AES, or RSA.
+- One `activeKeyId` seals. `decapsulationKeys` is the worker keyring. Omit it, or pass an empty array, and the process can only seal (same as a web tier). A non-empty keyring must hold the private key for `activeKeyId`, and that private key must match the encapsulation public key. Ids that are only whitespace are rejected. `mode: "ml-kem-768"` cannot share an object with `sealEncryptor` or `openEncryptor`. A retired private key opens its `keyId` and does not seal. The opener is strict: one `keyId`, one decapsulation, one GCM. It does not open legacy algorithms and does not scan keys.
+- AES and RSA keep their current one-key and `bound` behavior, including unbound historical envelopes. That is not the new mode's guarantee.
+- Transition is explicit. `LegacyAlgorithmOpenEncryptor` selects a reader by `alg`. `migrateSeals` reseals in pages (`batchSize` default 50, cap 100) and writes only after a round-trip, under compare-and-swap of `id`, `updatedAt`, and both JSON values. A row already on the active suite is skipped only after both seals authenticate. An audit failure after that swap counts `auditFailed` and still counts `migrated`; the seal stays. `send` and `tickSend` do not migrate. A repository without `OutboxSealMigration` still sends. This is not a 2.0.0 release claim and not a recorded validation result.
+- A strict worker pointed at a `plain`, AES, or RSA row does not deliver it. Opening fails, both seals stay as stored, and the row returns to `queued` or `failed` under the retry policy. `tickSend` does not rewrite them. Dispatch moves to the strict opener only after migration pages finish cleanly. Restore of an older backup returns classical envelopes. A mid-migration backup is mixed and can be resumed.
+- Retention still replaces both sealed documents with `{ alg: "redacted", ciphertext: "" }`. Message views still omit body and address. New webhook rows still omit the recipient.
+
+This subsection is the intended contract. It does not assert that the quality session has run, and it is not a release note. Webhook signature verification stays in §5.2. ADR 0005 is unchanged and does not specify webhook signatures.
 
 ### 5.5 PII minimization and retention
 
@@ -409,3 +423,4 @@ Rationale for what is blocking: idempotency, suppression, and bounce/complaint h
 | 7 | Retention = redact PII, keep audit; act on terminal+aged only | Data-minimization without losing the audit trail |
 | 8 | Channel-agnostic core, email-only v1 | Avoids premature abstraction; validate before generalizing |
 | 9 | Trusted publishing (OIDC) + provenance | Coherence with the package's security promise |
+| 10 | Opt-in ML-KEM-768 at rest; default stays off; no new SQL; strict opener; explicit `migrateSeals` | ADR 0010. Adds a KEM only where `node:crypto` already implements it. Does not claim the historical AES path or the provider hop. |

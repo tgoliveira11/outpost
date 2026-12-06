@@ -18,7 +18,7 @@
 
 // Composition root
 export { createOutpost } from "./create-outpost.js";
-export type { OutpostOptions, EncryptionOptions } from "./create-outpost.js";
+export type { OutpostOptions, EncryptionOptions, MlKem768KeyMaterial } from "./create-outpost.js";
 export { Outpost } from "./client/outpost-client.js";
 
 // Domain (entities, lifecycle, errors) — pure, framework-free.

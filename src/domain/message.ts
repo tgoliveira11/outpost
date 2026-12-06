@@ -54,7 +54,7 @@ export interface Message {
  * encryption can be turned on later without a migration of the row format.
  */
 export interface Sealed {
-  /** Algorithm tag, e.g. "plain" | "aes-256-gcm" | "hybrid-rsa-aes-256-gcm". */
+  /** Algorithm tag, e.g. "plain" | "aes-256-gcm" | "hybrid-rsa-aes-256-gcm" | ML-KEM suite. */
   readonly alg: string;
   /** Base64 ciphertext (or plaintext when alg === "plain"). */
   readonly ciphertext: string;
@@ -62,8 +62,17 @@ export interface Sealed {
   readonly iv?: string;
   /** Base64 auth tag (AEAD schemes). */
   readonly tag?: string;
-  /** Base64 wrapped data key (hybrid schemes). */
+  /** Base64 wrapped data key (hybrid RSA-OAEP). Not the ML-KEM ciphertext. */
   readonly wrappedKey?: string;
+  /**
+   * ML-KEM-768 encapsulation (base64 of 1088 bytes). Absent on AES and RSA envelopes.
+   */
+  readonly kemCiphertext?: string;
+  /**
+   * ML-KEM envelope version. `1` is the only accepted value for that suite.
+   * Absent on older algorithms.
+   */
+  readonly pqVersion?: number;
   /** Identifier of the key/key-version used, for rotation. */
   readonly keyId?: string;
   /**

@@ -670,3 +670,110 @@ describe("DrizzleConfigOverrideRepository", () => {
     expect(await repo.get("sendBatchSize")).toBeNull();
   });
 });
+
+describe("Drizzle outbox seal migration", () => {
+  const suite = "ml-kem-768-hkdf-sha256-aes-256-gcm";
+
+  function pqSeal(label: string): Sealed {
+    return {
+      alg: suite,
+      ciphertext: Buffer.from(label).toString("base64"),
+      iv: Buffer.alloc(12, 7).toString("base64"),
+      tag: Buffer.alloc(16, 8).toString("base64"),
+      kemCiphertext: Buffer.alloc(1088, 9).toString("base64"),
+      pqVersion: 1,
+      keyId: "active:primary",
+      bound: true,
+    };
+  }
+
+  it("stores kemCiphertext and pqVersion in the existing JSON columns", async () => {
+    const body = pqSeal("body-label");
+    const recipient = pqSeal("recipient-label");
+    const message = await outbox.insert(newMessage({ bodySealed: body, recipientSealed: recipient }));
+    const stored = (await outbox.findById(message.id))!;
+    expect(stored.bodySealed).toMatchObject({
+      alg: suite,
+      kemCiphertext: (body as Sealed & { kemCiphertext: string }).kemCiphertext,
+      pqVersion: 1,
+      bound: true,
+      keyId: "active:primary",
+    });
+    expect(stored.recipientSealed).toMatchObject({ alg: suite, pqVersion: 1 });
+    expect(JSON.stringify(stored.bodySealed)).not.toContain("body-label");
+  });
+
+  it("pages by id and compare-and-swaps only the seals", async () => {
+    const firstId = "00000000-0000-4000-8000-0000000000a1";
+    const secondId = "00000000-0000-4000-8000-0000000000a2";
+    const thirdId = "00000000-0000-4000-8000-0000000000a3";
+    await outbox.insert(newMessage({ id: secondId, idempotencyKey: "seal-b" }));
+    await outbox.insert(newMessage({ id: firstId, idempotencyKey: "seal-a", state: "sending" }));
+    await outbox.insert(newMessage({ id: thirdId, idempotencyKey: "seal-c" }));
+
+    const page = await outbox.listSealsForMigration({ limit: 2 });
+    expect(page.map((row) => row.id)).toEqual([firstId, secondId]);
+    const next = await outbox.listSealsForMigration({ afterId: secondId, limit: 10 });
+    expect(next.map((row) => row.id)).toEqual([thirdId]);
+
+    const target = (await outbox.findById(secondId))!;
+    const replacementRecipient = pqSeal("next-recipient");
+    const replacementBody = pqSeal("next-body");
+    await db.execute(sql`
+      update outpost_outbox
+      set recipient_hmac = 'hmac-kept', subject = 'kept subject', metadata = '{"orderId":"kept"}'::jsonb
+      where id = ${secondId}
+    `);
+    const wrote = await outbox.replaceSealsIfUnchanged(
+      secondId,
+      { recipientSealed: replacementRecipient, bodySealed: replacementBody },
+      {
+        updatedAt: target.updatedAt,
+        recipientSealed: target.recipientSealed,
+        bodySealed: target.bodySealed,
+      },
+    );
+    expect(wrote).toBe(true);
+    const after = (await outbox.findById(secondId))!;
+    expect(after.recipientSealed).toMatchObject({ alg: suite, keyId: "active:primary" });
+    expect(after.bodySealed).toMatchObject({ alg: suite, bound: true });
+    expect(after.recipientHmac).toBe("hmac-kept");
+    expect(after.subject).toBe("kept subject");
+    expect(after.metadata).toEqual({ orderId: "kept" });
+    expect(after.state).toBe("queued");
+    expect(after.attempts).toBe(0);
+    expect(after.lastError).toBeNull();
+    expect(after.idempotencyKey).toBe("seal-b");
+
+    const lost = await outbox.replaceSealsIfUnchanged(
+      secondId,
+      { recipientSealed: pqSeal("ignored-recipient"), bodySealed: pqSeal("ignored-body") },
+      {
+        updatedAt: target.updatedAt,
+        recipientSealed: target.recipientSealed,
+        bodySealed: target.bodySealed,
+      },
+    );
+    expect(lost).toBe(false);
+    expect((await outbox.findById(secondId))!.bodySealed).toEqual(after.bodySealed);
+
+    const beforeWrite = (await outbox.findById(thirdId))!;
+    await outbox.updateState(thirdId, { state: "failed", lastError: "writer-won" });
+    const concurrent = (await outbox.findById(thirdId))!;
+    const stale = await outbox.replaceSealsIfUnchanged(
+      thirdId,
+      { recipientSealed: replacementRecipient, bodySealed: replacementBody },
+      {
+        updatedAt: beforeWrite.updatedAt,
+        recipientSealed: beforeWrite.recipientSealed,
+        bodySealed: beforeWrite.bodySealed,
+      },
+    );
+    expect(stale).toBe(false);
+    const kept = (await outbox.findById(thirdId))!;
+    expect(kept.state).toBe("failed");
+    expect(kept.lastError).toBe("writer-won");
+    expect(kept.bodySealed).toEqual(concurrent.bodySealed);
+    expect(kept.recipientSealed).toEqual(concurrent.recipientSealed);
+  });
+});

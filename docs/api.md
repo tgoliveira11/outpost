@@ -149,6 +149,90 @@ webhook(provider: string, raw: { headers: Record<string, string | string[] | und
 
 `IngestWebhookResult`: `{ accepted, eventType?, messageId, note? }`. `eventType` is absent when a signed provider event has no lifecycle effect (`note: "ignored"`).
 
+### `migrateSeals(input)`
+
+Explicit reseal of one id-ordered page onto `ml-kem-768`. Not called by
+`send` or `tickSend`. There is no HTTP route.
+
+```ts
+migrateSeals(input: {
+  activeKeyId: string;
+  legacyOpeners: {
+    plain: SealReader;
+    "aes-256-gcm": SealReader;
+    "hybrid-rsa-aes-256-gcm": SealReader;
+  };
+  afterId?: string;
+  batchSize?: number;
+}): Promise<{
+  scanned: number;
+  migrated: number;
+  skippedSending: number;
+  skippedRedacted: number;
+  skippedCurrent: number;
+  failed: number;
+  conflicts: number;
+  auditFailed: number;
+  lastId: string | null;
+  done: boolean;
+}>
+```
+
+`SealReader` is `{ open(sealed, context?): Promise<string> }`. Pass one
+reader for each legacy `alg`. The use case selects that reader from the
+column's `alg` and calls `open` again with `{ messageId, column }`.
+`plain`, `aes-256-gcm`, and `hybrid-rsa-aes-256-gcm` are never opened by
+the strict ML-KEM opener. The new suite is opened with the process
+`openEncryptor`, which must be that strict opener. Any other `alg` throws
+`sealed algorithm has no reader` for that row (counted as `failed`; the
+stored JSON stays).
+
+`batchSize` defaults to 50. A non-finite or non-positive value uses 50.
+The cap is 100. Rows come back in stable `id` order, after `afterId` when
+it is set. Repeat with `afterId` set to `lastId` until `done`. `done` is
+true when the page is shorter than the limit. An empty page keeps
+`lastId` as the `afterId` you passed, or `null` when you omitted it.
+
+`sending` is not migrated. A column with `alg: "redacted"` is not migrated
+and is not treated as an empty body (`skippedRedacted`). Both columns
+already on the suite, `pqVersion: 1`, `bound: true`, and `activeKeyId`
+are opened with the strict opener and `{ messageId, column }` before any
+skip. Both opens must authenticate. Only then the row is `skippedCurrent`
+and is not rewritten. If either open fails, the row counts as `failed`
+and the stored JSON stays. Otherwise each column is opened, sealed again,
+and opened once more. The row is written only when that plaintext matches
+and the new envelopes are the suite, `bound: true`, and `activeKeyId`.
+
+The write is `replaceSealsIfUnchanged`: same `id`, same `updatedAt`, and
+the same JSON for both columns. It does not change state, HMAC, subject,
+metadata, idempotency key, `lastError`, or attempts. A lost compare-and-swap
+increments `conflicts` and leaves the concurrent writer's row, including
+its state. An exception before that write increments `failed` and leaves
+the previous JSON and state. `seal_migrated` is appended only after a
+successful swap (`messageId`, `alg`, `keyId`). An audit failure does not
+roll the seal back. That row still increments `migrated`, and it also
+increments `auditFailed`. `auditFailed` counts only audit append failures
+after the compare-and-swap. It does not count seal or swap failures.
+
+If the outbox has no `listSealsForMigration` and
+`replaceSealsIfUnchanged`, the call throws
+`seal migration is not supported by this outbox` before it reads a page.
+`send` on that repository still works. An `activeKeyId` that is empty or
+only whitespace throws `ml-kem-768 active key id is required`.
+
+Omit `decapsulationKeys`, or pass `[]`, on the web tier. Both mean the
+process can seal only. A non-empty keyring must include the private key
+for `activeKeyId`, and that private key must match `encapsulationKey`.
+`createOutpost` rejects a missing or different active private key with
+`ml-kem-768 key was rejected`. A keyring `keyId` that is empty or only
+whitespace is rejected the same way. One object cannot set
+`mode: "ml-kem-768"` and also `sealEncryptor` or `openEncryptor`. That
+combination throws
+`ml-kem-768 mode cannot include a custom encryptor pair`. Pass the
+bring-your-own pair as its own object, without `mode`. This page describes
+the contract. It does not report a validation run, and it does not put the
+mode in the 2.0.0 release.
+
 ### `tickSend()` / `tickRetention()`
 
 Run one cycle of the send or retention worker. Ideal for cron / route-handler

@@ -21,10 +21,18 @@ import {
   HybridSealEncryptor,
   HybridOpenEncryptor,
 } from "./adapters/crypto/encryptors.js";
+import {
+  assertMlKem768ActiveDecapsulation,
+  MlKem768OpenEncryptor,
+  MlKem768SealEncryptor,
+  type MlKem768KeyMaterial,
+} from "./adapters/crypto/ml-kem-encryptor.js";
 import { InMemoryRateLimiter, UnlimitedRateLimiter } from "./adapters/rate-limit/in-memory.js";
 import { SystemClock, UuidGenerator, DnsMxResolver } from "./adapters/services/system.js";
 import { ConsoleLogger } from "./adapters/observability/logger.js";
 import { NoopTelemetry } from "./adapters/observability/telemetry.js";
+
+export type { MlKem768KeyMaterial };
 
 /**
  * Encryption posture (TDR §5.4). Pick one:
@@ -35,12 +43,27 @@ import { NoopTelemetry } from "./adapters/observability/telemetry.js";
  *   - `asymmetric`  — least-privilege split: the web tier seals with the
  *                     PUBLIC key and can never read back; the send worker opens
  *                     with the PRIVATE key. Omit `privateKey` on the web tier.
+ *   - `ml-kem-768`  — opt-in ML-KEM-768. Not the default. Requires the Node
+ *                     `encapsulate` / `decapsulate` functions (Node.js 24.7+).
+ *                     Missing those functions throws. There is no fallback to
+ *                     `none`, AES, or RSA. Omit `decapsulationKeys`, or pass an
+ *                     empty list, on the web tier so it cannot open. A non-empty
+ *                     list must include the private key for `activeKeyId`, and
+ *                     that key must derive the configured encapsulation key.
+ *                     This mode rejects a bring-your-own encryptor pair.
+ *                     Subject, metadata, and lastError stay in the clear.
  *   - bring-your-own `Encryptor` pair — back it with AWS KMS / GCP KMS / Vault.
  */
 export type EncryptionOptions =
   | { mode: "none" }
   | { mode: "symmetric"; key: Buffer | string; keyId?: string }
   | { mode: "asymmetric"; publicKey: string; privateKey?: string; keyId?: string }
+  | {
+      mode: "ml-kem-768";
+      activeKeyId: string;
+      encapsulationKey: MlKem768KeyMaterial;
+      decapsulationKeys?: readonly { keyId: string; privateKey: MlKem768KeyMaterial }[];
+    }
   | { sealEncryptor: Encryptor; openEncryptor: Encryptor };
 
 export interface OutpostOptions extends ConfigOverrides {
@@ -161,6 +184,13 @@ function resolveEncryption(enc: EncryptionOptions): {
   sealEncryptor: Encryptor;
   openEncryptor: Encryptor;
 } {
+  if (
+    "mode" in enc &&
+    enc.mode === "ml-kem-768" &&
+    ("sealEncryptor" in enc || "openEncryptor" in enc)
+  ) {
+    throw new Error("ml-kem-768 mode cannot include a custom encryptor pair");
+  }
   if ("sealEncryptor" in enc) {
     return { sealEncryptor: enc.sealEncryptor, openEncryptor: enc.openEncryptor };
   }
@@ -179,6 +209,21 @@ function resolveEncryption(enc: EncryptionOptions): {
       // No private key (web tier) → an opener that refuses, preserving the
       // "web tier cannot read" invariant.
       const open = enc.privateKey ? new HybridOpenEncryptor(enc.privateKey, enc.keyId) : seal;
+      return { sealEncryptor: seal, openEncryptor: open };
+    }
+    case "ml-kem-768": {
+      if (enc.encapsulationKey === undefined || enc.encapsulationKey === null) {
+        throw new Error("ml-kem-768 encapsulation key is required");
+      }
+      const keys = enc.decapsulationKeys;
+      if (keys !== undefined && keys.length > 0) {
+        assertMlKem768ActiveDecapsulation(enc.activeKeyId, enc.encapsulationKey, keys);
+      }
+      const seal = new MlKem768SealEncryptor(enc.encapsulationKey, enc.activeKeyId);
+      const open =
+        keys === undefined || keys.length === 0
+          ? seal
+          : new MlKem768OpenEncryptor(keys);
       return { sealEncryptor: seal, openEncryptor: open };
     }
   }

@@ -14,25 +14,62 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Require feature/, fix/, docs/, or chore/ branch prefix
+        env:
+          BRANCH: ${{ github.head_ref }}
         run: |
-          BRANCH="${{ github.head_ref }}"
           if [[ ! "$BRANCH" =~ ^(feature|fix|docs|chore)/ ]]; then
             echo "::error::Branch '${BRANCH}' must start with feature/, fix/, docs/, or chore/ (see docs/contributing.md)."
             exit 1
           fi
 
-  validate:
+  validate_matrix:
+    name: validate (${{ matrix.node }})
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        node: ["20", "24"]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
-          node-version: 20
+          node-version: ${{ matrix.node }}
           cache: npm
       - run: npm ci
       - name: Validate (typecheck, lint, tests + coverage ≥90%, build)
+        if: matrix.node == '20'
+        run: npm run validate
+      - name: Validate on Node 24 with real ML-KEM required
+        if: matrix.node == '24'
+        env:
+          OUTPOST_REQUIRE_ML_KEM: "1"
         run: npm run validate
       - name: Audit shipped dependencies
+        if: matrix.node == '20'
         run: npm run audit:security
       - name: Verify package contents
+        if: matrix.node == '20'
         run: npm pack --dry-run --ignore-scripts
+      - name: Install smoke (legacy, no ML-KEM fallback)
+        if: matrix.node == '20'
+        run: node scripts/pq-install-smoke.mjs
+      - name: Install smoke (native ML-KEM-768)
+        if: matrix.node == '24'
+        env:
+          OUTPOST_REQUIRE_ML_KEM: "1"
+        run: node scripts/pq-install-smoke.mjs
+
+  validate:
+    name: validate
+    needs: validate_matrix
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - name: Require validate matrix success
+        env:
+          MATRIX_RESULT: ${{ needs.validate_matrix.result }}
+        run: |
+          if [[ "$MATRIX_RESULT" != "success" ]]; then
+            echo "::error::Required check validate expected success from validate_matrix, got '${MATRIX_RESULT}'."
+            exit 1
+          fi

@@ -94,7 +94,21 @@ the `0002` migration), admin config overrides (`0001` migration). See
 
 `Outpost` methods: `send`, `get`, `list`, `replay`, `suppress` / `unsuppress` /
 `isSuppressed`, `keys.create` / `keys.revoke`, `webhook`, `tickSend`,
-`send_worker` / `retention_worker` controls. See [api.md](./api.md).
+`migrateSeals`, `send_worker` / `retention_worker` controls. See [api.md](./api.md).
+
+`createOutpost` encryption modes: `none` (default, `alg: "plain"` base64),
+`symmetric`, `asymmetric`, opt-in `ml-kem-768`
+(`activeKeyId`, `encapsulationKey`, optional `decapsulationKeys`), and a
+bring-your-own `{ sealEncryptor, openEncryptor }` pair. `ml-kem-768` needs
+`crypto.encapsulate` and `crypto.decapsulate` (Node.js 24.7.0 or newer) and
+does not add a package dependency or a SQL column. `engines` stays
+`>=18.17.0`. Admin config POST still refuses a secret key and does not
+switch this mode. `get` / `list` still omit body and address. New webhook
+rows still omit the recipient. Retention still redacts both sealed columns
+to `{ alg: "redacted", ciphertext: "" }`.
+
+This inventory is the intended surface of the local change. It does not
+claim the quality session or a release.
 
 ## CI / release tooling (repo only — not published)
 

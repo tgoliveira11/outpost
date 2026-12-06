@@ -208,13 +208,66 @@ await outpost.replay(id);                    // re-enqueue from the DLQ
 ```
 
 ### Turn on encryption at rest
-See `docs/security.md`. Quick reference:
+See `docs/security.md` and ADR `docs/adr/0010-ml-kem-768-at-rest.md`.
+The default stays `{ mode: "none" }`: `alg: "plain"` is base64 of the UTF-8
+body, not a cipher. Quick reference:
 - `encryption: { mode: "symmetric", key: <base64 32 bytes> }` — one key, simplest.
 - `encryption: { mode: "asymmetric", publicKey, privateKey }` — least-privilege
   split (web tier seals with public key, worker opens with private key). Omit
   `privateKey` in the web tier so it physically cannot read bodies back.
+- `encryption: { mode: "ml-kem-768", activeKeyId, encapsulationKey, decapsulationKeys? }`
+  — opt-in only. Suite `ml-kem-768-hkdf-sha256-aes-256-gcm`, `pqVersion: 1`,
+  `kemCiphertext` on the existing JSONB. No new SQL and no new crypto
+  dependency. `engines` stays `>=18.17.0`. The process needs
+  `crypto.encapsulate` and `crypto.decapsulate` (Node.js 24.7.0 or newer) or
+  `createOutpost` throws `ml-kem-768 is not available in this runtime` before
+  insert and does not store `plain`. Omit `decapsulationKeys`, or pass `[]`,
+  on the web tier. Both are seal-only. A non-empty keyring must include the
+  private key for `activeKeyId`, and that private key must match the
+  encapsulation key. Ids that are only whitespace are rejected. Do not put
+  `sealEncryptor` or `openEncryptor` on the same object as
+  `mode: "ml-kem-768"`. One `activeKeyId` seals. Rotation replaces that id
+  and the encapsulation key and keeps the matching private key; the retired
+  private key stays on the worker keyring, opens that `keyId`, and does not
+  seal. The strict opener does not open `plain`, AES, or RSA.
 - Bring-your-own KMS: pass `{ sealEncryptor, openEncryptor }` implementing the
-  `Encryptor` port.
+  `Encryptor` port. During an explicit transition, the opener may select a
+  legacy reader by `alg`. A `symmetric` or `asymmetric` process does not
+  open the new suite.
+- `outpost.migrateSeals({ activeKeyId, legacyOpeners, afterId, batchSize })`
+  is the only reseal. Signature, page counts, legacy readers, and the
+  missing-port error are in [docs/api.md](./docs/api.md#migratesealsinput).
+  `batchSize` defaults to 50 and caps at 100. Repeat with `afterId` until
+  `done`. A row already on the active suite is skipped only after both
+  seals authenticate. After a successful compare-and-swap, an audit failure
+  increments `auditFailed` and still increments `migrated`. `send` and
+  `tickSend` do not migrate. A strict worker does not deliver a legacy row:
+  opening fails, both seals stay, and nothing is sent. Back
+  up the database (WAL or PITR included) and store keys outside that backup
+  before the first page. Stop the send worker. Point dispatch at the strict
+  opener only after a clean pass. Restoring an older backup returns
+  classical envelopes. A mid-migration backup is mixed and can be resumed.
+- Subject, metadata, `lastError`, state, timestamps, provider, the
+  idempotency key, and the recipient HMAC stay in the clear. The provider
+  still receives the address and the body. A backup from before that row's
+  reseal is not covered by the new suite. AES and RSA keep their historical
+  unbound-envelope behavior. That is not the ML-KEM guarantee.
+
+```ts
+createOutpost({
+  /* repositories, providers, recipientHmacKey, … */
+  encryption: {
+    mode: "ml-kem-768",
+    activeKeyId: "pq-2026-12",
+    encapsulationKey, // public SPKI / KeyObject; required
+    decapsulationKeys: [
+      // worker only; omit this array on the web tier
+      { keyId: "pq-2026-11", privateKey: retiredPrivateKey },
+      { keyId: "pq-2026-12", privateKey: activePrivateKey },
+    ],
+  },
+});
+```
 
 ## Upgrading from 1.x
 
@@ -292,7 +345,13 @@ and the column (`recipient` or `body`).
   every existing suppression entry and breaks recipient lookups. Keep it in a
   secret manager, never in the DB.
 - **Encryption at rest is NOT end-to-end.** The provider receives readable
-  content. Outpost protects the DB/backups, not the wire to the provider.
+  content. Outpost protects sealed columns in the database. It does not
+  protect the hop to the provider, what the provider stores, subject,
+  metadata, `lastError`, or the recipient HMAC. A backup, WAL, or replica
+  from before a row is resealed still has that row's previous envelope.
+  `mode: "ml-kem-768"` is opt-in. Rows left on `plain`, AES, or RSA stay
+  on those algorithms until `migrateSeals`. Unbound AES envelopes still
+  open on the legacy reader. That open is not the new mode's guarantee.
 - **The retention worker redacts outbox PII by default**, it does not delete
   those rows: PII columns are wiped, the audit row survives. Outbox redaction
   is limited to terminal rows past the webhook window. Webhook rows of every
@@ -368,8 +427,8 @@ subagents in `.cursor/agents/`. Specialists:
 | `security-engineer` | Read-only review, or an explicitly assigned security change |
 | `integration-engineer` | Providers, webhooks, HTTP, Next.js, admin UI |
 | `platform-engineer` | Package, CI proposal, release process. Do not dispatch publish |
-| `quality-engineer` | Tests and coverage. Does not rewrite the implementation it is checking |
-| `technical-reviewer` | Read-only review of a finished change |
+| `quality-engineer` | Tests and coverage, including `test/post-quantum.test.ts` and the repository cases. Writing those files is not a finished run. Does not rewrite the implementation it is checking. |
+| `technical-reviewer` | Read-only review of a finished change, including docs, links, and acceptance evidence |
 
 Give each subagent the task, the allowed paths, and the acceptance check.
 Do not give two agents write access to the same files. Parallelize only
@@ -384,11 +443,16 @@ description matches. Do not auto-load every skill for a one-file edit.
 
 Documentation stays with the change. The orchestrator makes sure it happens
 and assigns the files. The agent that implements the change updates the docs
-that change made false. The `technical-reviewer` audits those claims and their
-links and reports gaps before the task is done. Consult the `architect` when
-the change touches a contract or an ADR. A pull request maps each approved
-acceptance criterion to the scenario, the command, and the observed result,
-and states the limits of that evidence.
+that change made false. The `technical-reviewer` is the independent reader
+of the docs: it audits the claims, the links, and the gaps, and it reports
+them before the task is done. Writing a doc, a test, or a plan is not
+evidence. The session that owns the change presents each approved acceptance
+criterion with the scenario, the command, and the observed result, and it
+states what was not run and what that evidence does not cover. Do not mark
+a criterion green from this file. Consult the `architect` when the change
+touches a contract or an ADR. A pull request maps each approved acceptance
+criterion to the scenario, the command, and the observed result, and states
+the limits of that evidence.
 
 ### Human approval
 
