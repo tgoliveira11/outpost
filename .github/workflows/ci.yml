@@ -14,14 +14,16 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Require feature/, fix/, docs/, or chore/ branch prefix
+        env:
+          BRANCH: ${{ github.head_ref }}
         run: |
-          BRANCH="${{ github.head_ref }}"
           if [[ ! "$BRANCH" =~ ^(feature|fix|docs|chore)/ ]]; then
             echo "::error::Branch '${BRANCH}' must start with feature/, fix/, docs/, or chore/ (see docs/contributing.md)."
             exit 1
           fi
 
-  validate:
+  validate_matrix:
+    name: validate (${{ matrix.node }})
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
@@ -56,3 +58,18 @@ jobs:
         env:
           OUTPOST_REQUIRE_ML_KEM: "1"
         run: node scripts/pq-install-smoke.mjs
+
+  validate:
+    name: validate
+    needs: validate_matrix
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - name: Require validate matrix success
+        env:
+          MATRIX_RESULT: ${{ needs.validate_matrix.result }}
+        run: |
+          if [[ "$MATRIX_RESULT" != "success" ]]; then
+            echo "::error::Required check validate expected success from validate_matrix, got '${MATRIX_RESULT}'."
+            exit 1
+          fi
