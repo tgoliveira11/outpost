@@ -11,6 +11,9 @@ Conventions for contributors and agents: [docs/contributing.md](./docs/contribut
 
 ### Fixed
 
+- A rate-limit refusal does not consume a token from a scope that still had
+  budget. The shipped limiter decides all configured scopes together. A custom
+  limiter that only implements `acquire` is unchanged.
 - An MX lookup that throws is not cached. The next dispatch asks DNS again, so
   a later successful lookup can still send. A fulfilled empty host list stays
   cached for `mxCacheTtlMs`. The MX check remains off unless `domainValidation.mx`

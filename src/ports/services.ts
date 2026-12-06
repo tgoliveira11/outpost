@@ -17,6 +17,11 @@ export interface RateLimitScope {
  */
 export interface RateLimiter {
   acquire(scope: RateLimitScope): Promise<boolean>;
+  /**
+   * Take one token from every listed scope, or from none of them.
+   * A limiter without this method is still called once per scope.
+   */
+  acquireAll?(scopes: readonly RateLimitScope[]): Promise<boolean>;
 }
 
 /** Injectable clock — keeps use cases deterministic and testable. */

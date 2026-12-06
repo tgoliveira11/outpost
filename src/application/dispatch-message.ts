@@ -309,12 +309,15 @@ export class DispatchMessage {
   }
 
   private async checkRateLimits(provider: string, to: string): Promise<boolean> {
-    const checks = [
-      this.deps.rateLimiter.acquire({ kind: "global" }),
-      this.deps.rateLimiter.acquire({ kind: "provider", key: provider }),
-      this.deps.rateLimiter.acquire({ kind: "recipientDomain", key: extractDomain(to) }),
+    const scopes = [
+      { kind: "global" as const },
+      { kind: "provider" as const, key: provider },
+      { kind: "recipientDomain" as const, key: extractDomain(to) },
     ];
-    const results = await Promise.all(checks);
+    if (this.deps.rateLimiter.acquireAll) {
+      return !(await this.deps.rateLimiter.acquireAll(scopes));
+    }
+    const results = await Promise.all(scopes.map((scope) => this.deps.rateLimiter.acquire(scope)));
     return results.some((ok) => ok === false);
   }
 
