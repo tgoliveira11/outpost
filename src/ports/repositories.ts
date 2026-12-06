@@ -178,8 +178,12 @@ export interface SuppressionRepository {
 export interface AuditRepository {
   append(event: NewAuditEvent): Promise<AuditEvent>;
   listForMessage(messageId: string): Promise<AuditEvent[]>;
-  /** Delete audit rows older than the cutoff, in batches. Returns count. */
-  purgeOlderThan(cutoff: Date, batchSize: number): Promise<number>;
+  /**
+   * Delete audit rows older than the cutoff, in batches. Returns count.
+   * `pauseMs`, when positive, is the wait after a full batch. Implementations
+   * may ignore it.
+   */
+  purgeOlderThan(cutoff: Date, batchSize: number, pauseMs?: number): Promise<number>;
 }
 
 export interface NewApiKey {

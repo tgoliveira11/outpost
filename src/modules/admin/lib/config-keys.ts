@@ -30,6 +30,7 @@ export const OUTPOST_CONFIG_KEYS: readonly ConfigKeyMeta[] = [
   { key: "retention.redactOnPurge", defaultValue: DEFAULT_RETENTION.redactOnPurge },
   { key: "retention.webhookWindowHours", defaultValue: DEFAULT_RETENTION.webhookWindowHours },
   { key: "retention.batchSize", defaultValue: DEFAULT_RETENTION.batchSize },
+  { key: "retention.batchPauseMs", defaultValue: DEFAULT_RETENTION.batchPauseMs },
   { key: "sanitize.maxSubjectBytes", defaultValue: DEFAULT_SANITIZE_LIMITS.maxSubjectBytes },
   { key: "sanitize.maxBodyBytes", defaultValue: DEFAULT_SANITIZE_LIMITS.maxBodyBytes },
   { key: "sanitize.maxRecipientBytes", defaultValue: DEFAULT_SANITIZE_LIMITS.maxRecipientBytes },

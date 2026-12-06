@@ -11,6 +11,9 @@ Conventions for contributors and agents: [docs/contributing.md](./docs/contribut
 
 ### Fixed
 
+- Retention waits `batchPauseMs` (default 50) after a full outbox or audit
+  batch before starting the next one. A short batch does not wait. Webhook
+  deletion stays a single statement.
 - `drizzle-orm` is an optional peer, like `nodemailer`. Install it when you
   use the Drizzle adapter. The adapters entry does not import it.
 - Public wording now matches the code. Enqueue dedupe is not a claim that SMTP

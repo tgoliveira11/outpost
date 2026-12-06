@@ -1,5 +1,5 @@
 import type { CoreDeps } from "./context.js";
-import { purgeCutoff } from "../domain/retention.js";
+import { normalizeBatchPauseMs, purgeCutoff, waitForBatchPause } from "../domain/retention.js";
 
 export interface PurgeReport {
   /** Outbox rows whose PII was redacted (or deleted if redactOnPurge=false). */
@@ -19,7 +19,8 @@ export interface PurgeReport {
  *   - Calls `redactBatchIfEligible` or `deleteBatchIfEligible`. A repository
  *     that does not implement both throws here, before any id-only write.
  *   - Default action is REDACTION (wipe PII, keep audit metadata), not deletion.
- *   - Works in batches with pauses to avoid long-held table locks.
+   *   - Works in batches. After a full batch it waits `batchPauseMs` before the
+   *     next claim. A short batch does not wait.
  *   - Logs counts per cycle so operators can detect "stopped cleaning" and
  *     "cleaning too much".
  */
@@ -32,6 +33,7 @@ export class PurgeRetention {
       const now = deps.clock.now();
       const policy = deps.config.retention;
       const cutoff = purgeCutoff(policy, now);
+      const pauseMs = normalizeBatchPauseMs(policy.batchPauseMs);
 
       const redactEligible = deps.outbox.redactBatchIfEligible;
       const deleteEligible = deps.outbox.deleteBatchIfEligible;
@@ -58,8 +60,9 @@ export class PurgeRetention {
           actor: "system:retention",
           detail: { count, cutoff: cutoff.toISOString() },
         });
-        // Stop if the repo returned a short batch (no more eligible rows).
+        // A short batch means this claim already drained the eligible rows.
         if (batch.length < policy.batchSize) break;
+        await waitForBatchPause(pauseMs);
       }
 
       // 2. Webhook rows of every disposition, using the same cutoff. A repository
@@ -72,7 +75,7 @@ export class PurgeRetention {
 
       // 3. Audit data: independent, longer TTL.
       const auditCutoff = new Date(now.getTime() - policy.auditTtlDays * 24 * 60 * 60 * 1000);
-      const auditDeleted = await deps.audit.purgeOlderThan(auditCutoff, policy.batchSize);
+      const auditDeleted = await deps.audit.purgeOlderThan(auditCutoff, policy.batchSize, pauseMs);
 
       deps.telemetry.gauge("outpost.retention.operational_processed", operationalProcessed);
       deps.telemetry.gauge("outpost.retention.audit_deleted", auditDeleted);

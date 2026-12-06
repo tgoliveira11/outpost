@@ -19,8 +19,10 @@ The retention worker **redacts rather than deletes by default**: it wipes the
 PII payload (`*_sealed` columns) while keeping the audit row (metadata + HMAC).
 It acts **only on rows in a terminal state that are past both the operational
 TTL and the webhook grace window** — never on `sent` alone. Operational and
-audit data have independent TTLs. Purges run in **batches** (default 1000) with
-pauses to avoid table locks that would starve the send worker. Realized by the
+audit data have independent TTLs. Purges run in **batches** (default 1000).
+After a full batch the worker waits `batchPauseMs` (default 50) before the next
+batch. A short batch does not wait, and a non-finite or non-positive pause does
+not wait. Realized by the
 `RetentionPolicy` domain type (`src/domain/retention.ts`, `purgeCutoff` takes the
 most conservative of the two cutoffs), the `RetentionWorker`, and
 `OutboxRepository.claimTerminalForPurge`. The purge write repeats that select
@@ -31,7 +33,10 @@ the id is in the claimed batch, the state is one of `TERMINAL_STATES`,
 `deleteBatchIfEligible` with that cutoff. A custom repository must implement
 both methods or retention throws before it writes. `redactBatch` and
 `deleteBatch` stay id-only for existing callers. The worker logs how many rows
-it touched per cycle.
+it touched per cycle. The shipped audit repositories wait `batchPauseMs` after
+a full delete batch. `purgeOlderThan` accepts that pause as an optional third
+argument, and a custom repository may ignore it. Webhook deletion stays one
+statement.
 
 ## Consequences
 
