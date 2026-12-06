@@ -11,6 +11,11 @@ Conventions for contributors and agents: [docs/contributing.md](./docs/contribut
 
 ### Fixed
 
+- Dispatch appends `dispatch_started` once the claimed row is still `sending`.
+  A failed append does not stop the send. A hard-bounce or complaint webhook
+  increments `outpost.suppression.added` only when that HMAC was not already
+  stored. A soft bounce does not. `ManageSuppression.suppress` still increments
+  on every successful call, including a repeat.
 - A Resend webhook secret that decodes to zero bytes after the `whsec_` prefix
   is rejected before the HMAC. An empty secret is still "not configured".
 - Retention waits `batchPauseMs` (default 50) after a full outbox or audit

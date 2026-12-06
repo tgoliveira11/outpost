@@ -28,6 +28,7 @@ export type DispatchOutcome =
  * the send worker. Implements the outbound pipeline (TDR §3.2):
  *
  *   1. Claim fence                (still `sending` at the claimed `updatedAt`)
+ *      then `dispatch_started`. A failed append does not stop the send.
  *   2. Suppression check          (stored HMAC, before decrypt)
  *   3. Decrypt PII                (READ-side encryptor, only here)
  *   4. Recipient, subject, size   (HTML sanitization already ran at enqueue)
@@ -65,6 +66,17 @@ export class DispatchMessage {
         const fresh = await deps.outbox.findById(message.id);
         if (!fresh || fresh.state !== "sending") {
           return { kind: "skipped", reason: "no longer in sending state" };
+        }
+
+        try {
+          await deps.audit.append({
+            messageId: fresh.id,
+            eventType: "dispatch_started",
+            actor: "system:dispatch",
+            detail: { provider: fresh.provider },
+          });
+        } catch (err) {
+          this.logWrite("dispatch_started audit failed; dispatch continues", fresh.id, err);
         }
 
         // 2. Suppression on the stored HMAC, before decrypt or the provider.

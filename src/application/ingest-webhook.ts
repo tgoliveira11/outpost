@@ -168,12 +168,17 @@ export class IngestWebhook {
 
     await this.deps.outbox.updateState(message.id, { state: target });
     if (shouldSuppressOn(target) && this.isSuppressable(event)) {
+      const reason = target === "bounced" ? "hard_bounce" : "complaint";
+      const already = await this.deps.suppressions.get(message.recipientHmac);
       await this.deps.suppressions.add({
         recipientHmac: message.recipientHmac,
-        reason: target === "bounced" ? "hard_bounce" : "complaint",
+        reason,
         createdBy: `provider:${event.provider}`,
         note: `webhook ${event.type}`,
       });
+      if (!already) {
+        this.deps.telemetry.counter("outpost.suppression.added", 1, { reason });
+      }
     }
     await this.appendAudit(event, message.id);
     return {
