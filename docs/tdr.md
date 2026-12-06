@@ -18,7 +18,7 @@
 
 Outpost is **not an email client**. It is a **transactional outbox with a pluggable transport layer**, delivered as an npm package that any Next.js application can consume. Email is the first — and, in v1, only — transport. The architecture is deliberately channel-agnostic at its core so that SMS, push, or webhooks can be added later without redesign, but v1 ships email only to avoid premature abstraction.
 
-The value of Outpost is not "sending email" (libraries already do that). The value is **guaranteeing that a message is never lost, is delivered at-most-once, is fully auditable, and that the sending provider is a swappable detail.** Outpost persists every message before it is dispatched, processes it through a controlled outbound pipeline (sanitization, rate limiting, domain validation, encryption-at-rest), tracks its full lifecycle via provider webhooks, enforces a suppression list, and retains or redacts data according to a configurable policy. It ships with observability and audit enabled by default and an administration panel for operators.
+The value of Outpost is not "sending email" (libraries already do that). The value is **guaranteeing that a message is never lost, is fully auditable, and that the sending provider is a swappable detail.** Enqueue is deduplicated on the idempotency key. A lost send lease can still call the provider again, and SMTP has no idempotency key. Outpost persists every message before it is dispatched, processes it through a controlled outbound pipeline (sanitization, rate limiting, domain validation, encryption-at-rest), tracks its full lifecycle via provider webhooks, enforces a suppression list, and retains or redacts data according to a configurable policy. The audit trail is on. OpenTelemetry stays off unless a telemetry adapter is passed. It ships with an administration panel for operators.
 
 This document specifies the functional scope, the security model, the public API surface, the data model, the architecture (Clean Architecture + SOLID), and a two-phase implementation plan.
 
@@ -28,13 +28,13 @@ This document specifies the functional scope, the security model, the public API
 
 ### 2.1 Goals
 
-- Durable, at-most-once delivery of transactional email via a persisted outbox.
+- Durable delivery of transactional email via a persisted outbox. Enqueue is deduplicated. A lost send lease can still call the provider again.
 - A provider-agnostic transport abstraction (Mailpit/SMTP for dev; Resend, SendGrid, Postmark, AWS SES, generic SMTP for prod).
 - Full message lifecycle tracking driven by provider webhooks (delivered, bounced, complained).
 - Automatic suppression list management fed by hard bounces and complaints.
 - Idempotent ingestion (no duplicate sends under retry).
 - Configurable encryption-at-rest of message payload (body + recipient).
-- Observability (OpenTelemetry traces/metrics) and an append-only audit trail, on by default.
+- An append-only audit trail. OpenTelemetry traces and metrics stay off unless a telemetry adapter is passed.
 - A configurable retention/purge worker enforcing data-minimization.
 - Authenticated API surface: every call requires an API key that can be expired/revoked from the admin panel.
 - An administration panel for operators (message inspection, key management, suppression list, retry/replay).
@@ -63,10 +63,10 @@ This document specifies the functional scope, the security model, the public API
 
 A worker polls the outbox for messages in a non-terminal, ready state and processes each through the pipeline:
 
-1. **Idempotency guard** — re-check the idempotency key to avoid double-send under concurrent workers or retries.
+1. **Claim fence** — the row must still be `sending` with the claimed `updatedAt`. This is not a second idempotency-key lookup. A row past the lease can be claimed again.
 2. **Suppression check** — `isSuppressed` on the stored recipient HMAC, before decrypt. If listed, move `sending` → `suppressed` and do not decrypt, sanitize, validate, rate-limit, or call the provider. The lookup is the list at that moment: a row inserted after it returns false can still be sent on that tick.
 3. **Decryption** — if payload is encrypted, decrypt *only here*, in the send worker, immediately before dispatch (see §5.4).
-4. **Sanitization** — HTML sanitization (anti-XSS), header-injection prevention (reject CRLF in To/Subject/headers), size limits, attachment validation (MIME type + size).
+4. **Recipient, subject, and size** — header checks and body size run again. HTML sanitization already ran at enqueue and is not repeated on the decrypted body.
 5. **Domain validation** — syntax validation (always) + MX record check (optional, cached). No mailbox probing.
 6. **Rate limiting** — layered: per provider, per recipient domain, and global.
 7. **Dispatch** — hand the message to the selected `EmailProvider` adapter.
@@ -152,7 +152,7 @@ A worker polls the outbox for messages in a non-terminal, ready state and proces
 
 ### 3.11 Compliance
 
-- Outpost handles `List-Unsubscribe` headers and respects the legal boundary between transactional and marketing email (treated differently under CAN-SPAM, LGPD, GDPR).
+- Outpost does not add `List-Unsubscribe` headers. Transactional and marketing mail are different legal categories under CAN-SPAM, LGPD, and GDPR.
 - PII handling: bodies and recipient addresses are PII. The audit trail and logs must not become a permanent plaintext PII store — hence configurable retention, redaction, and at-rest encryption.
 
 ### 3.12 Administration panel
@@ -208,7 +208,6 @@ const outpost = createOutpost({
   rateLimits: { global, perProvider, perRecipientDomain },
   retention: { operationalTtlDays, auditTtlDays, redactOnPurge: true },
   domainValidation: { syntax: true, mx: true, mailboxProbe: false },
-  observability: { otel: true },      // on by default
 });
 ```
 
@@ -216,7 +215,7 @@ const outpost = createOutpost({
 
 ## 5. Security design
 
-Security and privacy are first-class and on by default. The following are the load-bearing decisions; each warrants an ADR.
+The audit trail and suppression checks are on. Encryption and OpenTelemetry are opt-in. The following are the load-bearing decisions; each warrants an ADR.
 
 ### 5.1 API authentication and key lifecycle
 
@@ -263,7 +262,7 @@ Because Outpost is a security/privacy-branded package published to npm, it shoul
 ### 5.7 Threat-model notes (for ADRs)
 
 - Dual-write hazard: writing to the DB and publishing to a queue in two operations can leave them inconsistent. **Mitigation: the send worker polls the outbox table** (or uses CDC) rather than the ingestion request publishing to a queue. The DB is the single source of truth; the queue is transport only.
-- Double-send under retry: mitigated by the idempotency guard at both ingestion and dispatch.
+- Double-send under retry: enqueue dedupe stops a repeated idempotency key. A lost send lease can still call the provider again.
 - Reputation damage: mitigated by suppression list + bounce/complaint feedback loop + layered rate limiting.
 - Key compromise: mitigated by KMS-held keys, asymmetric split, least-privilege API keys, and immediate revocation.
 
@@ -347,7 +346,7 @@ Indexing supports the polling worker (`state`, `next_attempt_at`), suppression l
 
 ## 8. Observability
 
-- **OpenTelemetry** traces and metrics on by default: enqueue→dispatch→delivery spans, queue depth, throughput, success/bounce/complaint rates, retry counts, DLQ size, purge counts per cycle.
+- **OpenTelemetry** traces and metrics stay off unless a telemetry adapter is passed. When enabled, the port can cover enqueue, dispatch, and delivery spans, queue depth, throughput, success/bounce/complaint rates, retry counts, DLQ size, and purge counts per cycle.
 - The append-only audit trail is the durable record of *who did what when*; OTel is the operational telemetry.
 
 ---
@@ -356,17 +355,17 @@ Indexing supports the polling worker (`state`, `next_attempt_at`), suppression l
 
 ### Phase 1 — Core, MVP, single provider (blocking for a usable, honest v1)
 
-Goal: a durable, auditable, idempotent transactional email outbox that does not duplicate sends and does not damage sender reputation.
+Goal: a durable, auditable transactional email outbox that dedupes enqueue and does not damage sender reputation.
 
 - Domain core + use cases (Clean Architecture skeleton, all ports defined).
 - Drizzle/Postgres `OutboxRepository` and schema (outbox, audit, suppressions, api_keys, webhook_events).
 - **Polling send worker** (no dual-write), with sanitization, layered rate limiting, syntax + MX domain validation.
-- **Idempotency** at ingestion and dispatch — *blocking*.
+- **Idempotency** at ingestion — *blocking*. Dispatch does not look the key up again.
 - **Suppression list** + **bounce/complaint webhook ingestion** — *blocking* (these protect reputation; shipping without them is irresponsible).
 - Retry with backoff + jitter, error classification, and **Dead Letter Queue**.
 - Two provider adapters: **Mailpit/SMTP (dev)** and one production provider (**Resend** recommended first), plus the in-memory fake for tests.
 - API surface + **API-key authentication with admin-managed expiry/revocation**.
-- Append-only audit trail + OpenTelemetry, on by default.
+- Append-only audit trail. OpenTelemetry stays off unless a telemetry adapter is passed.
 - **Encryption-at-rest** of payload with KMS-held keys, asymmetric split, recipient HMAC.
 - **Retention/purge worker** with redaction default and batched deletes.
 - Minimal admin panel: message inspection, DLQ replay, suppression management, API-key management, retention config.

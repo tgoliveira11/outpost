@@ -11,6 +11,13 @@ Conventions for contributors and agents: [docs/contributing.md](./docs/contribut
 
 ### Fixed
 
+- Public wording now matches the code. Enqueue dedupe is not a claim that SMTP
+  is delivered once. OpenTelemetry stays off unless a telemetry adapter is
+  passed. The HMAC constructor checks length, not entropy. A message view omits
+  the body and address and still returns subject, metadata, and last error in
+  the clear. HTML sanitization runs at enqueue. `List-Unsubscribe` is not set.
+  The entry-point tables include the admin, React, and stylesheet exports.
+  A TypeScript consumer needs `@types/node` because published types use `Buffer`.
 - `list` caps `limit` at 100. The default stays 50. A non-finite or
   non-positive value uses that default. The documented `limit: 100` still
   returns up to 100 rows.

@@ -5,9 +5,9 @@ import { NotFoundError, InvalidStateTransitionError } from "../domain/errors.js"
 import { canTransition } from "../domain/lifecycle.js";
 
 /**
- * A safe, PII-free projection of a message for read APIs and the admin panel.
- * Operators see metadata and lifecycle, NOT the encrypted body/recipient.
- * Body access is a separate, gated, audited operation (not exposed here).
+ * A read projection for APIs and the admin panel. The encrypted body and
+ * recipient address are omitted. `subject`, `metadata`, and `lastError` are
+ * stored in the clear, and `lastError` can include provider response text.
  */
 export interface MessageView {
   readonly id: string;

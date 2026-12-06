@@ -50,8 +50,10 @@ const r = await outpost.send({
 
 ### `get(id)`
 
-Fetch a message's lifecycle + metadata as a **PII-free** `MessageView` (no
-decrypted body/recipient). Throws `NotFoundError` if missing.
+Fetch a message's lifecycle and metadata. The view omits the decrypted body
+and recipient address. `subject`, `metadata`, and `lastError` are in the clear,
+and `lastError` can include provider response text. Throws `NotFoundError` if
+missing.
 
 ```ts
 get(id: string): Promise<MessageView>

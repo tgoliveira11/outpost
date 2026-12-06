@@ -64,7 +64,8 @@ export interface OutpostOptions extends ConfigOverrides {
   /**
    * Key for the deterministic recipient HMAC (TDR §5.4). REQUIRED — it backs
    * suppression matching and recipient-keyed lookups even when encryption is
-   * off. Must be ≥16 bytes of entropy and live OUTSIDE the database.
+   * off. The constructor requires at least 16 bytes and does not measure
+   * entropy. Keep the key outside the database.
    */
   recipientHmacKey: string | Buffer;
 

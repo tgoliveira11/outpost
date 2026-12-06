@@ -59,7 +59,7 @@ export class Outpost {
     return this.enqueueMessage.execute(input, opts?.actor ?? this.defaultActor);
   }
 
-  /** Fetch a message's lifecycle + metadata (PII-free view). */
+  /** Fetch lifecycle and metadata. The body and recipient address are omitted. */
   get(id: string): Promise<MessageView> {
     return this.getMessage.execute(id);
   }
