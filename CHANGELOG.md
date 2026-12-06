@@ -11,6 +11,8 @@ Conventions for contributors and agents: [docs/contributing.md](./docs/contribut
 
 ### Fixed
 
+- A Resend webhook secret that decodes to zero bytes after the `whsec_` prefix
+  is rejected before the HMAC. An empty secret is still "not configured".
 - Retention waits `batchPauseMs` (default 50) after a full outbox or audit
   batch before starting the next one. A short batch does not wait. Webhook
   deletion stays a single statement.

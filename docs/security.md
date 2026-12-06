@@ -125,7 +125,9 @@ request body **before** the payload is parsed or trusted (ADR
 
 - **Resend** uses the Svix scheme (`svix-id` / `svix-timestamp` /
   `svix-signature`, HMAC-SHA256 over `id.timestamp.body`). Set `webhookSecret`
-  on the provider. Tampered or unsigned payloads are rejected and logged.
+  on the provider. A secret that decodes to zero bytes after the `whsec_`
+  prefix is rejected before the HMAC. Tampered or unsigned payloads are
+  rejected and logged.
 - The HTTP handler reads the **raw body** (`req.text()`) so the signature is
   verified over the exact bytes the provider signed — never re-serialize first.
 

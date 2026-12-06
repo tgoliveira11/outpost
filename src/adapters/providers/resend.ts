@@ -153,7 +153,8 @@ function unixSecondsToDate(timestamp: string): Date {
 /**
  * Verify a Svix-style signature (Resend's webhook scheme). Signed content is
  * `${id}.${timestamp}.${body}`, HMAC-SHA256 with the base64 secret (after the
- * `whsec_` prefix), compared constant-time against the v1 signatures.
+ * `whsec_` prefix), compared constant-time against the v1 signatures. A secret
+ * that decodes to zero bytes is rejected before the HMAC.
  */
 function verifySvixSignature(req: RawWebhook, secret: string): { id: string; timestamp: string } {
   const id = header(req, "svix-id");
@@ -164,6 +165,9 @@ function verifySvixSignature(req: RawWebhook, secret: string): { id: string; tim
   }
 
   const secretBytes = Buffer.from(secret.replace(/^whsec_/, ""), "base64");
+  if (secretBytes.length === 0) {
+    throw new WebhookVerificationError("Svix webhook secret decodes to zero bytes");
+  }
   const signedContent = `${id}.${timestamp}.${req.rawBody}`;
   const expected = createHmac("sha256", secretBytes).update(signedContent).digest("base64");
 

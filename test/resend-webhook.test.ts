@@ -73,6 +73,19 @@ describe("Resend webhook verification (Svix)", () => {
     ).rejects.toThrow(/signature/i);
   });
 
+  it("rejects a webhook secret that decodes to zero bytes before checking the signature", async () => {
+    const headers = { "svix-id": "msg_empty", "svix-timestamp": "1700000000", "svix-signature": "v1,aaaa" };
+    const body = "{}";
+    for (const webhookSecret of ["whsec_", "!!!"]) {
+      const emptyKey = new ResendEmailProvider({ apiKey: "x", from: "a@b.com", webhookSecret });
+      await expect(emptyKey.verifyWebhook({ headers, rawBody: body })).rejects.toThrow(/zero bytes/);
+    }
+    const oneByte = new ResendEmailProvider({ apiKey: "x", from: "a@b.com", webhookSecret: "whsec_YQ==" });
+    await expect(oneByte.verifyWebhook({ headers, rawBody: body })).rejects.toThrow(/signature mismatch/i);
+    const unset = new ResendEmailProvider({ apiKey: "x", from: "a@b.com", webhookSecret: "" });
+    await expect(unset.verifyWebhook({ headers, rawBody: body })).rejects.toThrow(/not configured/);
+  });
+
   async function verifySigned(payload: object) {
     const body = JSON.stringify(payload);
     const id = "msg";
