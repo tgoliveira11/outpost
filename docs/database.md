@@ -148,3 +148,31 @@ path also reads SQLSTATE `23505` and either `constraint` or `constraint_name`,
 so both node-postgres and postgres-js return the existing row. See [getting-started.md](./getting-started.md) for the full wiring and
 [configuration.md](./configuration.md#retention) for how retention prunes these
 tables.
+
+## Upgrading an existing database
+
+A database created from the 1.x schema needs one more migration before 2.0
+writes webhook rows. Generate it from `outpostSchema` (see above) and apply
+the pending SQL. The repository copy of that diff is
+[`drizzle/0002_webhook_event_identity.sql`](../drizzle/0002_webhook_event_identity.sql).
+That file is not part of the npm tarball; regenerating from the published
+schema produces the same change.
+
+The migration adds nullable `provider_event_id` (text), `verified_at`
+(timestamptz), and `disposition` (text) on `outpost_webhook_events`, plus a
+non-unique btree index `outpost_webhook_provider_event_id_idx` on
+`(provider, provider_event_id)`. Each clause is `IF NOT EXISTS`. It does not
+rewrite outbox rows, sealed payloads, or suppression HMACs.
+
+`disposition` holds `pending`, `applied`, `rejected`, or other text. Rows
+from before the column existed stay null, and a null disposition is not
+`pending`. New webhook inserts leave `recipient` null. A recipient value
+already stored remains until retention deletes that row.
+
+Outbox envelopes written without a `bound` field, including `alg: "plain"`,
+still open. New AES-GCM and hybrid envelopes are authenticated to the message
+id and the column (`recipient` or `body`). Opening one of those with another
+id or the other column fails. There is no seal rewrite to run.
+
+Integrator behavior that changed in the same release is listed in
+[AGENTS.md](../AGENTS.md#upgrading-from-1x).

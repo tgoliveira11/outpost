@@ -9,6 +9,20 @@ Conventions for contributors and agents: [docs/contributing.md](./docs/contribut
 
 ## [Unreleased]
 
+### Changed
+
+- **Breaking:** Upgrading from 1.x is documented in
+  [AGENTS.md](./AGENTS.md#upgrading-from-1x) and
+  [docs/database.md](./docs/database.md#upgrading-an-existing-database).
+  An existing database needs the webhook identity migration
+  (`provider_event_id`, `verified_at`, `disposition`, and a non-unique index
+  on `(provider, provider_event_id)`) before this version writes webhook rows.
+  Outbox rows and old unbound envelopes are not rewritten. A custom outbox
+  repository must implement `updateStateWhileSending`. A custom retention
+  repository must implement `redactBatchIfEligible` and
+  `deleteBatchIfEligible`. `drizzle-orm` is an optional peer. `list` accepts
+  at most 100. Authenticated SMTP requires `secure: true`.
+
 ### Fixed
 
 - The shipped `zod` dependency is 4.6.7. It is not a public export. Admin

@@ -150,6 +150,10 @@ npx drizzle-kit generate   # emit SQL from the schema
 npx drizzle-kit migrate    # apply it to DATABASE_URL
 ```
 
+An existing 1.x database needs the additional webhook identity migration
+described in [database.md](./database.md#upgrading-an-existing-database)
+before 2.0 writes webhook rows.
+
 ### 2. Start a worker
 
 The send worker is what actually delivers queued messages. Two shapes (see
