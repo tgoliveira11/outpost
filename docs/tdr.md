@@ -143,7 +143,7 @@ A worker polls the outbox for messages in a non-terminal, ready state and proces
 - The purge write repeats that select predicate against the cutoff for the cycle. A custom repository must implement `redactBatchIfEligible` and `deleteBatchIfEligible` or retention throws before an id-only write. `redactBatch` and `deleteBatch` stay id-only for existing callers.
 - Default behavior is **redaction, not blind deletion**: the PII payload (encrypted body, encrypted recipient) is purged while the audit row (metadata + HMAC hash) is preserved. This satisfies data-minimization while keeping the audit trail.
 - Operational data (short TTL) and audit data (longer TTL) have independent retention configuration.
-- Deletes run in **batches** (e.g. 1,000 rows with pauses) to avoid table locks that would starve the send worker. The worker does not redact or delete a non-terminal outbox row. It does delete webhook rows older than the cutoff, including pending rows.
+- Deletes run in **batches** (e.g. 1,000 rows). After a full batch the worker waits `batchPauseMs` (default 50) before the next batch, so the pause can let the send worker in. A short batch does not wait. The worker does not redact or delete a non-terminal outbox row. It does delete webhook rows older than the cutoff, including pending rows. That webhook delete is one statement.
 - The worker logs how many rows it purged/redacted per cycle (observability: detect both "stopped cleaning" and "cleaning too much").
 
 ### 3.10 Email authentication awareness

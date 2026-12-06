@@ -22,6 +22,11 @@ export interface RetentionPolicy {
   readonly webhookWindowHours: number;
   /** Rows deleted/redacted per batch, to avoid long table locks. */
   readonly batchSize: number;
+  /**
+   * Milliseconds to wait after a full batch before the next one.
+   * A short batch does not wait. A non-finite or non-positive value does not wait.
+   */
+  readonly batchPauseMs: number;
 }
 
 export const DEFAULT_RETENTION: RetentionPolicy = {
@@ -30,7 +35,23 @@ export const DEFAULT_RETENTION: RetentionPolicy = {
   redactOnPurge: true,
   webhookWindowHours: 72,
   batchSize: 1000,
+  batchPauseMs: 50,
 };
+
+/** Pause used between full retention batches. Non-finite and non-positive values wait 0ms. */
+export function normalizeBatchPauseMs(ms: number): number {
+  if (!Number.isFinite(ms) || ms <= 0) return 0;
+  return ms;
+}
+
+/** Resolves immediately when `ms` is not a positive finite duration. */
+export function waitForBatchPause(ms: number): Promise<void> {
+  const pause = normalizeBatchPauseMs(ms);
+  if (pause === 0) return Promise.resolve();
+  return new Promise((resolve) => {
+    setTimeout(resolve, pause);
+  });
+}
 
 /**
  * The cutoff before which a terminal message becomes eligible for purge:

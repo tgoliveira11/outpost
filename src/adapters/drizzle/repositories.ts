@@ -19,6 +19,7 @@ import type {
   WebhookRecordMeta,
 } from "../../ports/repositories.js";
 import { TERMINAL_STATES, type LifecycleState } from "../../domain/lifecycle.js";
+import { waitForBatchPause } from "../../domain/retention.js";
 import type { Message, Sealed } from "../../domain/message.js";
 import type { SuppressionEntry, SuppressionReason } from "../../domain/suppression.js";
 import type { ApiKey } from "../../domain/api-key.js";
@@ -386,7 +387,7 @@ export class DrizzleAuditRepository implements AuditRepository {
     return rows.map(rowToAuditEvent);
   }
 
-  async purgeOlderThan(cutoff: Date, batchSize: number): Promise<number> {
+  async purgeOlderThan(cutoff: Date, batchSize: number, pauseMs = 0): Promise<number> {
     let total = 0;
     for (;;) {
       // Delete in batches via a subselect of ids to keep locks short.
@@ -404,6 +405,7 @@ export class DrizzleAuditRepository implements AuditRepository {
       );
       total += ids.length;
       if (ids.length < batchSize) break;
+      await waitForBatchPause(pauseMs);
     }
     return total;
   }

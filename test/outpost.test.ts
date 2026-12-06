@@ -1330,6 +1330,82 @@ describe("retention", () => {
     expect(after.bodySealed).toEqual(body);
     expect(after.recipientSealed).toEqual(recipient);
   });
+
+  async function ageTwoFailed(pause: number): Promise<{ claimedAt: number[]; elapsed: number; processed: number }> {
+    const clock = new FakeClock(new Date("2026-01-01T00:00:00.000Z"));
+    const repos = inMemoryRepositories(clock);
+    const provider = new FakeEmailProvider();
+    provider.failNext("permanent");
+    provider.failNext("permanent");
+    const claimedAt: number[] = [];
+    const claim = repos.outbox.claimTerminalForPurge.bind(repos.outbox);
+    repos.outbox.claimTerminalForPurge = async (olderThan, limit) => {
+      claimedAt.push(Date.now());
+      return claim(olderThan, limit);
+    };
+    const outpost = createOutpost({
+      repositories: repos,
+      providers: [provider],
+      recipientHmacKey: HMAC_KEY,
+      clock,
+      retention: {
+        operationalTtlDays: 1,
+        webhookWindowHours: 1,
+        redactOnPurge: true,
+        batchSize: 1,
+        batchPauseMs: pause,
+        auditTtlDays: 365,
+      },
+    });
+    await outpost.send({ idempotencyKey: "pause-a", to: "a@example.com", subject: "S", text: "body" });
+    await outpost.send({ idempotencyKey: "pause-b", to: "b@example.com", subject: "S", text: "body" });
+    await outpost.tickSend();
+    await outpost.tickSend();
+    clock.advance(3 * 24 * 60 * 60 * 1000);
+    const started = Date.now();
+    const report = await outpost.tickRetention();
+    return { claimedAt, elapsed: Date.now() - started, processed: report.operationalProcessed };
+  }
+
+  it("waits after each full retention batch before the next claim", async () => {
+    const { claimedAt, processed } = await ageTwoFailed(25);
+    expect(processed).toBe(2);
+    expect(claimedAt.length).toBe(3);
+    expect(claimedAt[1]! - claimedAt[0]!).toBeGreaterThanOrEqual(25);
+    expect(claimedAt[2]! - claimedAt[1]!).toBeGreaterThanOrEqual(25);
+  });
+
+  it("does not wait after a short batch or when the pause is not a positive duration", async () => {
+    const clock = new FakeClock(new Date("2026-01-01T00:00:00.000Z"));
+    const repos = inMemoryRepositories(clock);
+    const provider = new FakeEmailProvider();
+    provider.failNext("permanent");
+    const outpost = createOutpost({
+      repositories: repos,
+      providers: [provider],
+      recipientHmacKey: HMAC_KEY,
+      clock,
+      retention: {
+        operationalTtlDays: 1,
+        webhookWindowHours: 1,
+        redactOnPurge: true,
+        batchSize: 100,
+        batchPauseMs: 5_000,
+        auditTtlDays: 365,
+      },
+    });
+    await outpost.send({ idempotencyKey: "pause-short", to: "c@example.com", subject: "S", text: "body" });
+    await outpost.tickSend();
+    clock.advance(3 * 24 * 60 * 60 * 1000);
+    const started = Date.now();
+    const report = await outpost.tickRetention();
+    expect(report.operationalProcessed).toBe(1);
+    expect(Date.now() - started).toBeLessThan(1_000);
+
+    const skipped = await ageTwoFailed(Number.NaN);
+    expect(skipped.processed).toBe(2);
+    expect(skipped.elapsed).toBeLessThan(1_000);
+  });
 });
 
 describe("retention eligibility predicate", () => {

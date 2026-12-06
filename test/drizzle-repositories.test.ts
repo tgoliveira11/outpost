@@ -462,6 +462,16 @@ describe("DrizzleAuditRepository", () => {
     expect(purged).toBe(3);
     expect((await repo.listForMessage(mid)).length).toBe(0);
   });
+
+  it("waits after a full audit batch when a pause is passed", async () => {
+    const repo = new DrizzleAuditRepository(db);
+    await repo.append({ messageId: null, eventType: "key_created", actor: "admin" });
+    await repo.append({ messageId: null, eventType: "key_revoked", actor: "admin" });
+    const started = Date.now();
+    const purged = await repo.purgeOlderThan(new Date(Date.now() + 60_000), 1, 25);
+    expect(purged).toBe(2);
+    expect(Date.now() - started).toBeGreaterThanOrEqual(50);
+  });
 });
 
 describe("DrizzleApiKeyRepository", () => {

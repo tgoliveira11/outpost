@@ -129,6 +129,7 @@ then full-jitter (random in `[0, that]`).
 | `redactOnPurge` | `true` | When true, purge **redacts** PII (keeps the row + metadata + HMAC); when false it deletes the row. |
 | `webhookWindowHours` | `72` | Grace window after a terminal state during which an outbox row is NOT purged, so late delivery/bounce webhooks can still arrive. The same cutoff deletes webhook rows of every disposition. |
 | `batchSize` | `1000` | Rows redacted/deleted per batch, to avoid long table locks. |
+| `batchPauseMs` | `50` | Wait after a full outbox or audit batch before the next one. A short batch does not wait. A non-finite or non-positive value does not wait. |
 
 ### Sanitize limits
 

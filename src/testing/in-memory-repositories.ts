@@ -21,6 +21,7 @@ import type { ApiKey } from "../domain/api-key.js";
 import type { AuditEvent, NewAuditEvent } from "../domain/audit.js";
 import type { WebhookEvent } from "../domain/webhook.js";
 import { TERMINAL_STATES, type LifecycleState } from "../domain/lifecycle.js";
+import { waitForBatchPause } from "../domain/retention.js";
 
 const REDACTED: Sealed = { alg: "redacted", ciphertext: "" };
 const TERMINAL = new Set<LifecycleState>(TERMINAL_STATES);
@@ -269,12 +270,19 @@ export class InMemoryAuditRepository implements AuditRepository {
   async listForMessage(messageId: string): Promise<AuditEvent[]> {
     return this.events.filter((e) => e.messageId === messageId);
   }
-  async purgeOlderThan(cutoff: Date, _batchSize: number): Promise<number> {
-    const before = this.events.length;
-    for (let i = this.events.length - 1; i >= 0; i--) {
-      if (this.events[i]!.at < cutoff) this.events.splice(i, 1);
+  async purgeOlderThan(cutoff: Date, batchSize: number, pauseMs = 0): Promise<number> {
+    const doomed = this.events.filter((event) => event.at < cutoff);
+    const size = batchSize > 0 ? batchSize : doomed.length || 1;
+    let removed = 0;
+    for (let offset = 0; offset < doomed.length; offset += size) {
+      const ids = new Set(doomed.slice(offset, offset + size).map((event) => event.id));
+      for (let i = this.events.length - 1; i >= 0; i--) {
+        if (ids.has(this.events[i]!.id)) this.events.splice(i, 1);
+      }
+      removed += ids.size;
+      if (ids.size === size) await waitForBatchPause(pauseMs);
     }
-    return before - this.events.length;
+    return removed;
   }
 }
 

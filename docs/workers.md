@@ -130,9 +130,13 @@ conservative:
   and the recipient HMAC survive — satisfying data minimization without
   destroying the audit trail. Set `redactOnPurge: false` to hard-delete.
 - Redaction is idempotent (already-redacted rows are skipped) and runs in
-  batches of `batchSize` to keep table locks short.
-- Audit events have an independent, longer TTL (`auditTtlDays`, default 365) and
-  are deleted separately.
+  batches of `batchSize` to keep table locks short. After a full batch the
+  worker waits `batchPauseMs` (default 50) before the next claim. A short
+  batch does not wait.
+- Audit events have an independent, longer TTL (`auditTtlDays`, default 365).
+  The shipped audit repositories wait the same `batchPauseMs` after a full
+  delete batch. A custom repository may ignore that optional argument. Webhook
+  deletion is one statement, not a multi-batch loop.
 - Webhook rows of every disposition, including `pending`, are deleted when
   `receivedAt` is strictly before the same outbox cutoff. A row at that instant
   stays. A custom webhook repository without `deleteOlderThan` keeps its rows,
