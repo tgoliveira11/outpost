@@ -101,6 +101,6 @@ the `0002` migration), admin config overrides (`0001` migration). See
 | Script / workflow | Role |
 |---|---|
 | `npm run validate` | Pre-PR and pre-publish gate |
-| `npm run audit:security` | Shipped-deps vulnerability gate |
+| `npm run audit:security` | Shipped-deps vulnerability gate. PR and `main` CI run it after `validate`. `zod` 4.6.7 is a runtime dependency of the admin config parser and is not a package export. |
 | `.github/workflows/ci.yml` | PR + push to `main` validation |
 | `.github/workflows/publish.yml` | **Manual** npm publish + tag + GitHub Release |

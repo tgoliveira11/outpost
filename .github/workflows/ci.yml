@@ -32,5 +32,7 @@ jobs:
       - run: npm ci
       - name: Validate (typecheck, lint, tests + coverage ≥90%, build)
         run: npm run validate
+      - name: Audit shipped dependencies
+        run: npm run audit:security
       - name: Verify package contents
         run: npm pack --dry-run --ignore-scripts

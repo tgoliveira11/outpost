@@ -83,7 +83,8 @@ The job then, in order:
 1. `npm ci`, and checks npm ≥ 11.5.1 (needed for provenance).
 2. `npm run audit:security` — fails on **high/critical in shipped dependencies**
    (`--omit=dev`; dev-only tooling advisories don't block — see
-   [security-review.md](./security-review.md)).
+   [security-review.md](./security-review.md)). Pull request and `main` CI run
+   this same command after `validate`.
 3. `node scripts/prepare-release.mjs` — writes the new version into
    `package.json` + `package-lock.json` and rolls `## [Unreleased]` into a dated
    `## [x.y.z]` section.

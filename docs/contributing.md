@@ -34,13 +34,15 @@ Before starting work, also check:
 Before opening a pull request (or when the user asks you to prepare one):
 
 1. `npm run validate` — typecheck, lint, tests (≥90% coverage), build.
-2. Update [`CHANGELOG.md`](../CHANGELOG.md) under `## [Unreleased]` for
+2. `npm run audit:security` — high and critical findings in shipped
+   dependencies. Pull request CI runs the same command.
+3. Update [`CHANGELOG.md`](../CHANGELOG.md) under `## [Unreleased]` for
    user-visible changes (see [Changelog conventions](#changelog-conventions)).
-3. Update [`docs/CURRENT_PRODUCT_SURFACE.md`](./CURRENT_PRODUCT_SURFACE.md) when
+4. Update [`docs/CURRENT_PRODUCT_SURFACE.md`](./CURRENT_PRODUCT_SURFACE.md) when
    exports, HTTP routes, admin pages, or published artifacts change.
-4. Update relevant docs (`docs/*.md`, `AGENTS.md`) when behavior or integration
+5. Update relevant docs (`docs/*.md`, `AGENTS.md`) when behavior or integration
    paths change.
-5. Confirm no secrets, credentials, or `.env` files are staged.
+6. Confirm no secrets, credentials, or `.env` files are staged.
 
 ## Pull requests
 
