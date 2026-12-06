@@ -1476,3 +1476,31 @@ describe("api keys + auth", () => {
     await expect(outpost.auth.resolve(created.secret)).rejects.toThrow();
   });
 });
+
+describe("message list limit", () => {
+  it("caps a huge limit and keeps the default and the documented maximum", async () => {
+    const clock = new FakeClock(new Date("2026-01-01T00:00:00.000Z"));
+    const repos = inMemoryRepositories(clock);
+    const seen: Array<number | undefined> = [];
+    const inner = repos.outbox.list.bind(repos.outbox);
+    repos.outbox.list = async (query) => {
+      seen.push(query.limit);
+      return inner(query);
+    };
+    const outpost = createOutpost({
+      repositories: repos,
+      providers: [new FakeEmailProvider()],
+      recipientHmacKey: HMAC_KEY,
+      clock,
+    });
+
+    await outpost.list({ limit: 10_000 });
+    await outpost.list({});
+    await outpost.list({ limit: 20 });
+    await outpost.list({ limit: 100 });
+    await outpost.list({ limit: Number.NaN });
+    await outpost.list({ limit: 0 });
+
+    expect(seen).toEqual([100, 50, 20, 100, 50, 50]);
+  });
+});

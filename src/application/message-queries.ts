@@ -56,10 +56,22 @@ export class GetMessage {
   }
 }
 
+const DEFAULT_LIST_LIMIT = 50;
+const MAX_LIST_LIMIT = 100;
+
+function boundedListLimit(limit: number | undefined): number {
+  if (limit === undefined || !Number.isFinite(limit) || limit < 1) return DEFAULT_LIST_LIMIT;
+  return Math.min(Math.floor(limit), MAX_LIST_LIMIT);
+}
+
 export class ListMessages {
   constructor(private readonly deps: CoreDeps) {}
   async execute(query: ListMessagesQuery): Promise<MessageView[]> {
-    const messages = await this.deps.outbox.list({ limit: 50, offset: 0, ...query });
+    const messages = await this.deps.outbox.list({
+      ...query,
+      limit: boundedListLimit(query.limit),
+      offset: query.offset ?? 0,
+    });
     return messages.map(toView);
   }
 }

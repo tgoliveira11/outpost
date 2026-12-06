@@ -11,6 +11,9 @@ Conventions for contributors and agents: [docs/contributing.md](./docs/contribut
 
 ### Fixed
 
+- `list` caps `limit` at 100. The default stays 50. A non-finite or
+  non-positive value uses that default. The documented `limit: 100` still
+  returns up to 100 rows.
 - A rate-limit refusal does not consume a token from a scope that still had
   budget. The shipped limiter decides all configured scopes together. A custom
   limiter that only implements `acquire` is unchanged.
