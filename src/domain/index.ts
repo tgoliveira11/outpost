@@ -7,6 +7,7 @@
  */
 export * from "./lifecycle.js";
 export * from "./message.js";
+export * from "./post-quantum.js";
 export * from "./suppression.js";
 export * from "./api-key.js";
 export * from "./retention.js";

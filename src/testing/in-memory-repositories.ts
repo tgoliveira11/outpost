@@ -1,6 +1,11 @@
 import { randomUUID } from "node:crypto";
 import type {
   OutboxRepository,
+  OutboxSealMigration,
+  SealMigrationPageQuery,
+  SealMigrationRow,
+  SealReplacement,
+  SealCasExpect,
   SuppressionRepository,
   AuditRepository,
   ApiKeyRepository,
@@ -24,6 +29,16 @@ import { TERMINAL_STATES, type LifecycleState } from "../domain/lifecycle.js";
 import { waitForBatchPause } from "../domain/retention.js";
 
 const REDACTED: Sealed = { alg: "redacted", ciphertext: "" };
+
+/** Key order does not decide a match. Undefined fields are absent. */
+function canonicalSeal(seal: Sealed): string {
+  const source = seal as unknown as Record<string, unknown>;
+  const ordered: Record<string, unknown> = {};
+  for (const key of Object.keys(source).sort()) {
+    if (source[key] !== undefined) ordered[key] = source[key];
+  }
+  return JSON.stringify(ordered);
+}
 const TERMINAL = new Set<LifecycleState>(TERMINAL_STATES);
 
 /**
@@ -31,7 +46,7 @@ const TERMINAL = new Set<LifecycleState>(TERMINAL_STATES);
  * CI, and local prototyping with NO database. They are NOT concurrency-safe
  * across processes and hold everything in RAM — never use them in production.
  */
-export class InMemoryOutboxRepository implements OutboxRepository {
+export class InMemoryOutboxRepository implements OutboxRepository, OutboxSealMigration {
   readonly messages = new Map<string, Message>();
 
   /** Optional injected clock so retention/lifecycle is deterministic in tests. */
@@ -153,6 +168,41 @@ export class InMemoryOutboxRepository implements OutboxRepository {
     if (patch.providerMessageId !== undefined) m.providerMessageId = patch.providerMessageId;
     if (patch.lastError !== undefined) m.lastError = patch.lastError;
     m.updatedAt = this.clock();
+  }
+
+  async listSealsForMigration(query: SealMigrationPageQuery): Promise<readonly SealMigrationRow[]> {
+    return [...this.messages.values()]
+      .filter((message) => query.afterId === undefined || message.id > query.afterId)
+      .sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0))
+      .slice(0, query.limit)
+      .map((message) => ({
+        id: message.id,
+        state: message.state,
+        updatedAt: new Date(message.updatedAt.getTime()),
+        recipientSealed: { ...message.recipientSealed },
+        bodySealed: { ...message.bodySealed },
+      }));
+  }
+
+  async replaceSealsIfUnchanged(
+    id: string,
+    next: SealReplacement,
+    expect: SealCasExpect,
+  ): Promise<boolean> {
+    const message = this.messages.get(id);
+    if (
+      !message ||
+      message.state === "sending" ||
+      message.updatedAt.getTime() !== expect.updatedAt.getTime() ||
+      canonicalSeal(message.recipientSealed) !== canonicalSeal(expect.recipientSealed) ||
+      canonicalSeal(message.bodySealed) !== canonicalSeal(expect.bodySealed)
+    ) {
+      return false;
+    }
+    message.recipientSealed = { ...next.recipientSealed };
+    message.bodySealed = { ...next.bodySealed };
+    message.updatedAt = this.clock();
+    return true;
   }
 
   async claimTerminalForPurge(olderThan: Date, limit: number): Promise<Message[]> {

@@ -15,6 +15,8 @@ export * from "./providers/resend.js";
 // Crypto
 export * from "./crypto/recipient-hasher.js";
 export * from "./crypto/encryptors.js";
+export * from "./crypto/ml-kem-encryptor.js";
+export * from "./crypto/legacy-algorithm-open.js";
 
 // Rate limiting
 export * from "./rate-limit/in-memory.js";

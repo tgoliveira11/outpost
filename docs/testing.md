@@ -134,8 +134,21 @@ describe("send → tick → webhook", () => {
 - **Inspect state directly:** `repos.outbox.messages.get(id)` exposes the raw row
   (e.g. assert `bodySealed.alg === "aes-256-gcm"` for encryption tests, or
   `"redacted"` after retention).
-- **Encryption round-trips** work in memory — see the `encryption` tests in
-  `test/outpost.test.ts` for symmetric and asymmetric (RSA-hybrid) examples.
+- **Encryption round-trips** for the existing modes live in the `encryption`
+  tests in `test/outpost.test.ts` (symmetric and RSA-hybrid). `alg: "plain"`
+  is base64 of the fixture. An unbound AES envelope still opens on that
+  reader.
+- **ML-KEM-768** is specified in
+  [post-quantum-encryption-plan.md](./post-quantum-encryption-plan.md).
+  Criteria there are not verified by writing them down. Node 20 tests may
+  inject a KEM stub for HKDF and AES-GCM only. That stub is not
+  `createOutpost` fallback and is not ML-KEM. Node 20 must not call
+  `generateKeyPair` with `ml-kem-768`. The real `crypto.encapsulate` /
+  `crypto.decapsulate` round-trip belongs on a runtime that has those
+  functions (documented floor Node.js 24.7.0), with `OUTPOST_REQUIRE_ML_KEM=1`
+  so the job fails if they are absent. `engines` does not rise. The packed
+  smoke is `node scripts/pq-install-smoke.mjs` after a build. This page
+  does not report those commands as run.
 - **Retention:** use a `FakeClock`, set short TTLs
   (`retention: { operationalTtlDays: 1, webhookWindowHours: 1, … }`),
   `clock.advance(...)`, then `tickRetention()`.

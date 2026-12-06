@@ -27,9 +27,11 @@ Two Postgres enums back the typed columns: `outpost_lifecycle_state` and
 > **PII is encrypted at rest in JSONB.** The recipient and body live in
 > `recipient_sealed` / `body_sealed` as a `Sealed` envelope (JSONB) — ciphertext
 > when encryption is on, base64 plaintext (`alg: "plain"`) otherwise, so the
-> column shape never changes. Index columns (`state`, `next_attempt_at`,
+> column shape never changes. `alg: "plain"` is base64 of the UTF-8 body, not
+> a cipher. Index columns (`state`, `next_attempt_at`,
 > `recipient_hmac`, `idempotency_key`) stay clear so polling and suppression
-> lookups keep working. See [security.md](./security.md).
+> lookups keep working. Subject, metadata, and `last_error` stay clear too.
+> See [security.md](./security.md).
 
 ### `outpost_outbox`
 
@@ -172,7 +174,54 @@ already stored remains until retention deletes that row.
 Outbox envelopes written without a `bound` field, including `alg: "plain"`,
 still open. New AES-GCM and hybrid envelopes are authenticated to the message
 id and the column (`recipient` or `body`). Opening one of those with another
-id or the other column fails. There is no seal rewrite to run.
+id or the other column fails. There is no seal rewrite to run for that
+upgrade.
 
 Integrator behavior that changed in the same release is listed in
 [AGENTS.md](../AGENTS.md#upgrading-from-1x).
+
+### Opt-in ML-KEM-768 envelopes
+
+Selecting `encryption.mode: "ml-kem-768"` does not add a column, an enum,
+or a SQL migration. The same JSONB values gain `pqVersion` (`1`) and
+`kemCiphertext` (base64 of 1088 bytes) next to `alg`
+(`ml-kem-768-hkdf-sha256-aes-256-gcm`), `ciphertext`, `iv`, `tag`,
+`keyId`, and `bound: true`. Adapters that already store the sealed JSON
+keep working. A custom outbox that does not implement `OutboxSealMigration`
+still accepts `send`. `migrateSeals` is the call that reseals; it is not
+implied by reading a row or by `tickSend`.
+
+The use case skips a row in `sending`. It also skips a row when either
+sealed column has `alg: "redacted"`. That tombstone is not read as an
+empty body, and it is not rewritten. A row already on the new suite,
+version 1, `bound: true`, and the requested `activeKeyId` in both columns
+is skipped, so a second pass does not rewrite it.
+
+`replaceSealsIfUnchanged` is the compare-and-swap. It writes only the two
+sealed JSON values, and only when `id`, `updatedAt`, and both previous
+JSON documents still match. It does not update state, the HMAC, subject,
+metadata, the idempotency key, `last_error`, or attempts. If another
+writer changed the row first, the swap writes nothing and the page counts
+a conflict. The concurrent state and seals stay as that writer left them.
+A failure before the swap also leaves the previous JSON and the previous
+state.
+
+Backup and restore:
+
+- Back up the database, including the WAL or point-in-time strategy, before
+  the first page. Copy encapsulation and decapsulation keys in a store that
+  is not that backup.
+- A restore from before a row's compare-and-swap returns `plain`, AES, or
+  RSA for that row. Those envelopes open with the legacy readers, not with
+  the strict ML-KEM opener.
+- A backup or WAL segment taken in the middle is a mixed set. Resume
+  `migrateSeals`; rows already on the active key are skipped.
+- Restoring the database does not restore keys. Losing the private key for
+  a `keyId` leaves those envelopes unopenable. The provider copy and the
+  columns that were never sealed (subject, metadata, HMAC, `last_error`)
+  are unchanged by the reseal.
+- Retention still replaces the whole sealed JSON, including `kemCiphertext`
+  and the tag, with `{ alg: "redacted", ciphertext: "" }`.
+
+This section describes the compatible shape. It does not record that a
+suite, a packed install, or a Node 24 job has passed.

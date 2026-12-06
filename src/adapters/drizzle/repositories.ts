@@ -1,7 +1,12 @@
 import { randomUUID } from "node:crypto";
-import { and, eq, or, lte, gte, lt, isNull, inArray, asc, desc, sql, type SQL } from "drizzle-orm";
+import { and, eq, or, lte, gte, gt, lt, ne, isNull, inArray, asc, desc, sql, type SQL } from "drizzle-orm";
 import type {
   OutboxRepository,
+  OutboxSealMigration,
+  SealMigrationPageQuery,
+  SealMigrationRow,
+  SealReplacement,
+  SealCasExpect,
   SuppressionRepository,
   AuditRepository,
   ApiKeyRepository,
@@ -50,7 +55,7 @@ function matchesIdempotencyConstraint(error: unknown): boolean {
   return candidate.code === "23505" && constraint === IDEMPOTENCY_CONSTRAINT;
 }
 
-export class DrizzleOutboxRepository implements OutboxRepository {
+export class DrizzleOutboxRepository implements OutboxRepository, OutboxSealMigration {
   constructor(private readonly db: OutpostDb) {}
 
   async insert(msg: NewMessage): Promise<Message> {
@@ -239,6 +244,47 @@ export class DrizzleOutboxRepository implements OutboxRepository {
     if (patch.providerMessageId !== undefined) set.providerMessageId = patch.providerMessageId;
     if (patch.lastError !== undefined) set.lastError = patch.lastError;
     return set;
+  }
+
+  async listSealsForMigration(query: SealMigrationPageQuery): Promise<readonly SealMigrationRow[]> {
+    const rows = await this.db
+      .select({
+        id: outbox.id,
+        state: outbox.state,
+        updatedAt: outbox.updatedAt,
+        recipientSealed: outbox.recipientSealed,
+        bodySealed: outbox.bodySealed,
+      })
+      .from(outbox)
+      .where(query.afterId === undefined ? undefined : gt(outbox.id, query.afterId))
+      .orderBy(asc(outbox.id))
+      .limit(query.limit);
+    return rows;
+  }
+
+  async replaceSealsIfUnchanged(
+    id: string,
+    next: SealReplacement,
+    expect: SealCasExpect,
+  ): Promise<boolean> {
+    const rows = await this.db
+      .update(outbox)
+      .set({
+        recipientSealed: next.recipientSealed,
+        bodySealed: next.bodySealed,
+        updatedAt: new Date(),
+      })
+      .where(
+        and(
+          eq(outbox.id, id),
+          eq(outbox.updatedAt, expect.updatedAt),
+          eq(outbox.recipientSealed, expect.recipientSealed),
+          eq(outbox.bodySealed, expect.bodySealed),
+          ne(outbox.state, "sending"),
+        ),
+      )
+      .returning({ id: outbox.id });
+    return rows.length > 0;
   }
 
   async claimTerminalForPurge(olderThan: Date, limit: number): Promise<Message[]> {

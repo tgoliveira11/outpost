@@ -1,5 +1,6 @@
 import type { CoreDeps } from "./context.js";
 import type { Message, MessageBody, DispatchableMessage } from "../domain/message.js";
+import { ML_KEM_768_SUITE } from "../domain/post-quantum.js";
 import type { MessageStatePatch, SendingClaim } from "../ports/repositories.js";
 import { classifyProviderFailure } from "../domain/provider-failure.js";
 import { IngestWebhook } from "./ingest-webhook.js";
@@ -14,6 +15,21 @@ function failureReason(err: unknown): string {
     if (typeof message === "string") return message;
   }
   return String(err);
+}
+
+/**
+ * A body sealed with the ML-KEM suite never surfaces a parser message.
+ * Older algorithms keep the error they already threw.
+ */
+function parseOpenedBody(bodyJson: string, alg: string): MessageBody {
+  try {
+    return JSON.parse(bodyJson) as MessageBody;
+  } catch (err) {
+    if (alg === ML_KEM_768_SUITE) {
+      throw new Error("ml-kem-768 open failed");
+    }
+    throw err;
+  }
 }
 
 export type DispatchOutcome =
@@ -104,7 +120,7 @@ export class DispatchMessage {
             messageId: fresh.id,
             column: "body",
           });
-          const body = JSON.parse(bodyJson) as MessageBody;
+          const body = parseOpenedBody(bodyJson, fresh.bodySealed.alg);
 
           // 4. Recipient, subject, and body size --------------------------
           const cleanTo = sanitizeRecipient(to, deps.config.sanitize);

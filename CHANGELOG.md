@@ -9,6 +9,52 @@ Conventions for contributors and agents: [docs/contributing.md](./docs/contribut
 
 ## [Unreleased]
 
+### Added
+
+- Opt-in `encryption.mode: "ml-kem-768"` (ADR 0010). The default stays
+  `{ mode: "none" }`, and `alg: "plain"` remains base64 of the UTF-8 body.
+  The suite is `ml-kem-768-hkdf-sha256-aes-256-gcm`: ML-KEM-768 via
+  `node:crypto`, HKDF-SHA-256 (public salt `outpost/pq/hkdf/v1`, 32-byte
+  output), then AES-256-GCM. The envelope adds `pqVersion: 1` and
+  `kemCiphertext` on the existing JSONB columns. No SQL migration and no
+  new cryptographic dependency. `engines` stays `>=18.17.0`.
+- `createOutpost` accepts `activeKeyId`, `encapsulationKey`, and optional
+  `decapsulationKeys`. Omit the decapsulation keyring, or pass `[]`, on a
+  web tier so that process can seal only. A non-empty keyring must include
+  the private key for `activeKeyId`, and that private key must match the
+  encapsulation key. Ids that are only whitespace are rejected. The same
+  object cannot set `mode: "ml-kem-768"` and a custom `sealEncryptor` /
+  `openEncryptor` pair. One active key seals. A retired private key opens
+  its `keyId` and does not seal. The strict opener does not read `plain`,
+  AES, RSA, or `redacted`, and it does not fall back to another key.
+- `outpost.migrateSeals({ activeKeyId, legacyOpeners, afterId, batchSize })`
+  reseals explicit pages (`batchSize` default 50, cap 100) through
+  `OutboxSealMigration`. `send` and `tickSend` do not migrate. A repository
+  without the port still sends. The compare-and-swap updates only the two
+  sealed JSON values when `id`, `updatedAt`, and both documents still match.
+  A row already on the active suite is skipped only after both seals
+  authenticate. An audit failure after that swap increments `auditFailed`
+  and still increments `migrated`. These notes are not a validation result
+  and are not part of the 2.0.0 release.
+- Selecting the mode on a runtime without `crypto.encapsulate` and
+  `crypto.decapsulate` throws `ml-kem-768 is not available in this runtime`
+  before insert and does not store `plain`. The documented floor is
+  Node.js 24.7.0. The check is the presence of those functions.
+
+### Changed
+
+- AES-256-GCM and RSA-hybrid keep their current key and `bound` behavior,
+  including envelopes without `bound`. That historical open is not the
+  ML-KEM guarantee. Subject, metadata, `lastError`, state, timestamps,
+  provider, idempotency key, and the recipient HMAC stay in the clear.
+  The provider still receives the address and the body. Backups, WAL, and
+  replicas from before a row's reseal stay on the old envelope.
+- Webhook signature verification is cited from TDR §5.2. ADR 0005 is not
+  the webhook-signature record and is not rewritten.
+
+These notes describe the local contract. They do not record a green suite,
+a packed install, or a release.
+
 ## [2.0.0] - 2026-12-06
 
 ### Changed

@@ -15,6 +15,11 @@ import type { SuppressionReason, SuppressionEntry } from "../domain/suppression.
 import type { RawWebhook } from "../ports/email-provider.js";
 import { SendWorker } from "../workers/send-worker.js";
 import { RetentionWorker } from "../workers/retention-worker.js";
+import {
+  migrateSeals as runMigrateSeals,
+  type MigrateSealsInput,
+  type MigrateSealsPage,
+} from "../application/outpost-client.js";
 
 /**
  * The high-level, typed programmatic client returned by `createOutpost`
@@ -107,5 +112,14 @@ export class Outpost {
   /** Convenience: run one retention cycle. */
   tickRetention(): ReturnType<RetentionWorker["tick"]> {
     return this.retention_worker.tick();
+  }
+
+  /**
+   * Re-seal one id-ordered page. Not called by `send` or `tickSend`.
+   * An outbox without `OutboxSealMigration` still sends; this call throws
+   * `seal migration is not supported by this outbox`.
+   */
+  migrateSeals(input: MigrateSealsInput): Promise<MigrateSealsPage> {
+    return runMigrateSeals(this.deps, input);
   }
 }

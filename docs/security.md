@@ -8,8 +8,8 @@
 
 | Threat | Mitigation |
 |---|---|
-| Leaked DB dump / stolen backup / curious DBA / SQLi reading the table | Encryption at rest (bodies + recipients sealed); keys held outside the DB |
-| Web tier compromise reading historical bodies | Asymmetric split — web tier holds only the public key, cannot decrypt |
+| Leaked DB dump / stolen backup / curious DBA / SQLi reading the table | Encryption at rest (bodies + recipients sealed); keys held outside the DB. A backup, WAL, or replica from before that row was resealed is still the old envelope. |
+| Web tier compromise reading historical bodies | Asymmetric split or ML-KEM seal-only — the web tier holds only the encapsulation key, cannot decrypt |
 | Duplicate transactional sends under retry | Enqueue dedupes on the idempotency key. Dispatch does not look that key up again. Resend receives the message id as `Idempotency-Key`. SMTP has no such key. A lost send lease can call the provider again. |
 | Sender-reputation damage | Suppression list + bounce/complaint feedback + layered rate limiting |
 | Header injection / spoofing (`\r\nBcc:`) | CRLF rejected in To/Subject/headers before dispatch |
@@ -23,15 +23,24 @@
 **This is encryption at rest, not end-to-end.** The provider necessarily
 receives readable content to deliver it; Outpost protects the database and
 backups, not the wire to the provider. Stated plainly so there is no false
-privacy promise (ADR [0005](./adr/0005-encryption-at-rest-not-e2e.md)).
+privacy promise (ADR [0005](./adr/0005-encryption-at-rest-not-e2e.md),
+ADR [0010](./adr/0010-ml-kem-768-at-rest.md)).
+
+At rest is the database row after it has been sealed with the mode you
+configured. It is not the SMTP or HTTPS hop to the provider, not the copy
+the provider stores, and not a backup taken before that row was resealed.
+`alg: "plain"` is base64 of the UTF-8 plaintext. Decoding it returns the
+body. It is not a cipher.
 
 ### What is encrypted vs. clear
 
-- **Sealed (encrypted):** recipient address, message body. Stored in the
-  `recipient_sealed` / `body_sealed` JSONB columns.
-- **Clear (queryable):** state, timestamps, provider, idempotency key, recipient
-  **HMAC**, subject, caller metadata. These must stay clear or the polling
-  worker and suppression lookups stop working.
+- **Sealed when a cipher mode is on:** recipient address, message body.
+  Stored in the `recipient_sealed` / `body_sealed` JSONB columns.
+- **Clear (queryable):** state, timestamps, provider, idempotency key,
+  recipient **HMAC**, subject, caller metadata, and `lastError`. These stay
+  clear so the polling worker and suppression lookups keep working. The HMAC
+  remains correlatable if `recipientHmacKey` leaks. A new-mode `lastError`
+  is a fixed message, still stored in the clear.
 
 ### Modes (`encryption` option)
 
@@ -47,11 +56,31 @@ encryption: { mode: "symmetric", key: process.env.OUTPOST_AES_KEY! /* base64, 32
 //    Send worker: include privateKey so it alone can decrypt.
 encryption: { mode: "asymmetric", publicKey, privateKey }
 
-// 4. Bring your own — back the Encryptor port with AWS KMS / GCP KMS / Vault.
+// 4. Opt-in ML-KEM-768. Not the default. Needs crypto.encapsulate and
+//    crypto.decapsulate (Node.js 24.7.0 or newer). engines stays >=18.17.0.
+//    Omit decapsulationKeys, or pass [], on the web tier: that process can seal only.
+encryption: {
+  mode: "ml-kem-768",
+  activeKeyId: "pq-2026-12",
+  encapsulationKey: publicKeyMaterial,
+  decapsulationKeys: [{ keyId: "pq-2026-12", privateKey: privateKeyMaterial }],
+}
+
+// 5. Bring your own — back the Encryptor port with AWS KMS / GCP KMS / Vault,
+//    or pass a legacy-by-alg opener beside the strict ML-KEM opener during
+//    an explicit transition.
 encryption: { sealEncryptor, openEncryptor }
 ```
 
-Generate keys:
+`MlKem768KeyMaterial` is a `KeyObject` whose `asymmetricKeyType` is
+`ml-kem-768`, a SPKI or PKCS#8 PEM string, a DER `Buffer`, or
+`{ der, encoding: "spki" | "pkcs8" }`. FIPS 203 sizes for ML-KEM-768 sit
+inside SPKI (encapsulation, 1184-octet key) and PKCS#8 (decapsulation,
+2400-octet key). The ciphertext is 1088 bytes and the shared secret is 32.
+The constructor rejects a private key used as the encapsulation key and
+does not keep it on the sealer.
+
+Generate AES and RSA keys outside the database:
 
 ```bash
 # Symmetric AES-256 key (base64, 32 bytes):
@@ -62,6 +91,117 @@ openssl genrsa -out outpost_private.pem 2048
 openssl rsa -in outpost_private.pem -pubout -out outpost_public.pem
 ```
 
+ML-KEM-768 key objects come from `node:crypto` `generateKeyPair` with
+`asymmetricKeyType` `ml-kem-768` on a runtime that exposes
+`encapsulate` and `decapsulate`. This package does not add a KEM library
+and does not generate that key pair in the admin UI. Selecting
+`mode: "ml-kem-768"` on a runtime without those two functions throws
+`ml-kem-768 is not available in this runtime` before any row is inserted.
+It does not fall back to `none`, AES, or RSA.
+
+### ML-KEM-768 envelope, rotation, and strict open
+
+The suite string is `ml-kem-768-hkdf-sha256-aes-256-gcm`. HKDF-SHA-256
+derives 32 bytes from the KEM shared secret. The salt is the public UTF-8
+string `outpost/pq/hkdf/v1`. The HKDF `info` and the AES-GCM associated
+data are different length-prefixed segment strings. The JSON envelope is
+`alg`, `pqVersion: 1`, `ciphertext`, `iv`, `tag`, `kemCiphertext`,
+`keyId`, and `bound: true`. A missing or false `bound`, a missing
+`keyId`, a `pqVersion` other than `1`, or any other `alg` fails closed on
+this opener. `wrappedKey` stays the RSA-OAEP field and is not reused.
+
+One `activeKeyId` seals. Omit `decapsulationKeys` or pass `[]` and the
+process stays seal-only. A non-empty keyring must include the private key
+for that `activeKeyId`, and that private key must be the pair of
+`encapsulationKey`. A missing or different key is rejected with
+`ml-kem-768 key was rejected`. `activeKeyId` and keyring ids cannot be
+empty or only whitespace. Rotation replaces `activeKeyId` and
+`encapsulationKey` and includes the matching new private key. The previous
+private key stays on the worker keyring under its old `keyId`. That entry
+opens envelopes stamped with it and does not seal. Unknown `keyId` does
+not try another key. The strict opener does not open `plain`,
+`aes-256-gcm`, `hybrid-rsa-aes-256-gcm`, or `redacted`.
+
+`mode: "ml-kem-768"` and `{ sealEncryptor, openEncryptor }` are not fields
+of one object. Combining them throws
+`ml-kem-768 mode cannot include a custom encryptor pair`. Transition still
+uses the bring-your-own object alone, with no `mode`.
+
+AES and RSA keep one key and their current `bound` rules. An envelope
+without `bound`, including `alg: "plain"`, still opens on its own reader.
+An AES envelope whose `keyId` was removed still opens on that reader.
+That historical path is not the ML-KEM guarantee.
+
+Fixed failure strings (`ml-kem-768 open failed`, `ml-kem-768 seal failed`,
+and the other messages in ADR 0010) are what `lastError` may store. They
+do not include the body or key bytes. Decapsulation of a wrong ciphertext
+of the right length returns a different shared secret and does not throw.
+The GCM tag is the check.
+
+### Explicit transition
+
+`migrateSeals` is the only reseal. `send` and `tickSend` do not rewrite
+`alg`. A repository without `OutboxSealMigration` throws
+`seal migration is not supported by this outbox` from `migrateSeals` and
+continues to accept `send`.
+
+```ts
+const page = await outpost.migrateSeals({
+  activeKeyId: "pq-2026-12",
+  legacyOpeners: {
+    plain: plainReader,
+    "aes-256-gcm": aesReader,
+    "hybrid-rsa-aes-256-gcm": rsaReader,
+  },
+  afterId: cursor,
+  batchSize: 50, // default 50, cap 100
+});
+// page.lastId, page.done — repeat with afterId until done
+```
+
+The use case picks the reader from the column `alg`. Legacy envelopes
+without `bound` open under that reader's historical rule, which does not
+authenticate the old context. Both columns are sealed again, opened, and
+compared before `replaceSealsIfUnchanged`. The compare-and-swap requires
+the same `id`, `updatedAt`, and both JSON values. It does not write the
+HMAC, subject, metadata, state, idempotency key, `lastError`, or attempt
+count. `sending` rows are skipped. A `redacted` column is skipped and is
+not treated as an empty body. A row already on the new suite, version 1,
+`bound: true`, and the requested `activeKeyId` in both columns is opened
+with the strict opener before it is skipped. Both seals must authenticate
+under `{ messageId, column }`. Only then the row is left unchanged. If
+either open fails, the row is not skipped: it counts as failed and the
+JSON stays. A conflict leaves the concurrent writer's JSON. A failure
+before the compare-and-swap leaves the previous JSON. Audit
+`seal_migrated` is appended after the write, with `messageId`, `alg`, and
+`keyId` only. If that audit write fails, the new seal stays, `migrated`
+still increases, and `auditFailed` increases with it. `auditFailed` does
+not count failures before the swap.
+
+Until `done` with `failed === 0`, `conflicts === 0`, and
+`skippedSending === 0`, keep dispatch on readers that can open the rows
+you still have. A worker built with `mode: "ml-kem-768"` opens only the
+new suite. Opening a `plain`, AES, or RSA row fails. Both seals stay
+as stored, the provider is not called for that row, and the row returns
+to `queued` or `failed` under the retry policy. The tick does not rewrite
+the seals. To dispatch legacy rows during the transition, pass the
+per-algorithm reader on the bring-your-own `openEncryptor`. A process
+configured only as `symmetric` or `asymmetric` does not open the new
+suite.
+
+Backup the database, including the WAL or point-in-time strategy, and
+copy the encapsulation and decapsulation keys outside the database before
+the first page. Stop the send worker so a page does not observe a
+`sending` row mid-flight. Load the old readers and the new keyring, with
+the active private key present. Restoring a backup from before a row's
+compare-and-swap returns that classical envelope. A backup taken in the
+middle is mixed. Migration can continue: a row already on the active key
+is skipped. Retention later replaces either seal shape with
+`{ alg: "redacted", ciphertext: "" }`.
+
+Admin POST of a secret key is still refused. An admin override does not
+change the `encryption` object passed to `createOutpost`.
+
 ### Three rules that keep it from being theater
 
 1. **Keys live outside the database.** Pull them from a KMS/Vault/secret
@@ -69,10 +209,13 @@ openssl rsa -in outpost_private.pem -pubout -out outpost_public.pem
    bundled local-key classes are the reference and the dev default — for
    production, implement the `Encryptor` port against your KMS (envelope
    encryption).
-2. **Asymmetric honors least privilege.** The ingestion API encrypts with the
-   public key; only the send worker holds the private key. Compromising the web
-   API cannot expose plaintext bodies — `HybridSealEncryptor.open()` throws by
-   construction.
+2. **Seal-only tiers hold no decapsulation key.** For RSA, omit `privateKey`
+   on the web tier: `HybridSealEncryptor.open()` throws by construction.
+   For ML-KEM-768, omit `decapsulationKeys` or pass an empty array: `open()` throws
+   `ml-kem-768 seal encryptor cannot open` and does not decapsulate. The
+   worker holds the private keys. Compromising the web process does not
+   hand it those keys. AES remains one shared key, so it does not give
+   this split.
 3. **Searchable HMAC for the recipient.** Because the recipient is sealed,
    suppression and idempotency-by-recipient would break. A deterministic keyed
    HMAC of the normalized address is stored as a separate searchable column
@@ -85,6 +228,10 @@ requires the same id and column. An envelope without `bound` still opens, so
 rows sealed before this binding stay readable, including if they are copied.
 `alg: "plain"` ignores the context. A bring-your-own encryptor that ignores
 `SealContext` still produces ciphertext that can be copied between rows.
+The ML-KEM opener does not use that historical AAD. Its associated data
+binds the suite, `pqVersion` label `1`, `keyId`, message id, and column.
+Copying that body onto another row makes `open` fail with
+`ml-kem-768 open failed`. The provider is not called for that row.
 
 ### `recipientHmacKey` (required)
 
@@ -120,8 +267,8 @@ await outpost.keys.revoke(keyId); // immediate
 
 Webhook endpoints are **not** API-key authenticated — the provider calls them.
 Trust is established by verifying the provider's signature against the raw
-request body **before** the payload is parsed or trusted (ADR
-[0005](./adr/0005-encryption-at-rest-not-e2e.md), TDR §5.2):
+request body **before** the payload is parsed or trusted
+([TDR §5.2](./tdr.md#52-webhook-authentication)):
 
 - **Resend** uses the Svix scheme (`svix-id` / `svix-timestamp` /
   `svix-signature`, HMAC-SHA256 over `id.timestamp.body`). Set `webhookSecret`

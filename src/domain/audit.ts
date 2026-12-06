@@ -23,7 +23,8 @@ export type AuditEventType =
   | "redacted"
   | "purged"
   | "key_created"
-  | "key_revoked";
+  | "key_revoked"
+  | "seal_migrated";
 
 export interface AuditEvent {
   readonly id: string;

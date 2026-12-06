@@ -1,6 +1,6 @@
 # Configuration
 
-> Every `createOutpost` option, the four encryption variants, rate-limit budgets, and the tunable config overrides with their defaults.
+> Every `createOutpost` option, the encryption variants, rate-limit budgets, and the tunable config overrides with their defaults.
 
 `createOutpost(options)` is the composition root. It validates the options,
 resolves config defaults, wires the adapters, and returns the `Outpost` client.
@@ -38,23 +38,31 @@ resolves config defaults, wires the adapters, and returns the `Outpost` client.
 
 ## Encryption (`EncryptionOptions`)
 
-A discriminated union with four variants. See [security.md](./security.md) for
-the threat model.
+A discriminated union. The default remains `{ mode: "none" }`. See
+[security.md](./security.md) and ADR
+[0010](./adr/0010-ml-kem-768-at-rest.md).
 
 ```ts
 type EncryptionOptions =
   | { mode: "none" }
   | { mode: "symmetric"; key: Buffer | string; keyId?: string }
   | { mode: "asymmetric"; publicKey: string; privateKey?: string; keyId?: string }
+  | {
+      mode: "ml-kem-768";
+      activeKeyId: string;
+      encapsulationKey: MlKem768KeyMaterial;
+      decapsulationKeys?: readonly { keyId: string; privateKey: MlKem768KeyMaterial }[];
+    }
   | { sealEncryptor: Encryptor; openEncryptor: Encryptor };
 ```
 
 | Variant | Behavior |
 |---|---|
-| `{ mode: "none" }` | **Default.** Encryption disabled — `NoopEncryptor` stores base64 plaintext with `alg: "plain"`. The column shape never changes, so you can enable encryption later with no row-format migration. Dev default. |
-| `{ mode: "symmetric", key, keyId? }` | AES-256-GCM. One 32-byte key seals and opens. `key` is a `Buffer` or a base64 string (decoded to 32 bytes). Simplest single-process posture. Key must come from KMS/secrets. |
+| `{ mode: "none" }` | **Default.** Encryption disabled — `NoopEncryptor` stores base64 plaintext with `alg: "plain"`. Decoding that base64 returns the UTF-8 body. There is no confidentiality claim. The JSONB column shape stays the same when you enable a cipher later. No SQL migration is required. |
+| `{ mode: "symmetric", key, keyId? }` | AES-256-GCM. One 32-byte key seals and opens. `key` is a `Buffer` or a base64 string (decoded to 32 bytes). Simplest single-process posture. Key must come from KMS/secrets. Unbound envelopes and a missing `keyId` still follow the historical reader. |
 | `{ mode: "asymmetric", publicKey, privateKey?, keyId? }` | RSA-hybrid least-privilege split. The web tier seals with `publicKey` and physically cannot read back; the send worker opens with `privateKey`. **Omit `privateKey` in the web tier** — the opener then refuses, preserving the "web cannot read" invariant. |
-| `{ sealEncryptor, openEncryptor }` | Bring-your-own KMS. Supply a pair of objects implementing the `Encryptor` port (envelope encryption against AWS KMS / GCP KMS / Vault). |
+| `{ mode: "ml-kem-768", activeKeyId, encapsulationKey, decapsulationKeys? }` | Opt-in ML-KEM-768 (FIPS 203) plus HKDF-SHA-256 plus AES-256-GCM. Suite `ml-kem-768-hkdf-sha256-aes-256-gcm`, `pqVersion: 1`, `kemCiphertext`, `bound: true`, and `keyId` required. **Omit `decapsulationKeys`, or pass `[]`, on the web tier.** Both are seal-only: `open()` throws `ml-kem-768 seal encryptor cannot open` and does not decapsulate. A non-empty keyring must contain `activeKeyId` with the private key that matches `encapsulationKey`. Anything else is `ml-kem-768 key was rejected`. `activeKeyId` and keyring ids that are only whitespace are rejected. One `activeKeyId` seals. Rotation changes `activeKeyId` and `encapsulationKey` and keeps the matching new private key on the keyring; the retired private key opens that old `keyId` and does not seal. Do not add `sealEncryptor` or `openEncryptor` to this object. That combination is rejected. The bring-your-own pair is a separate object with no `mode`. The strict opener does not read `plain`, AES, RSA, or `redacted`. A legacy row on a strict worker is not delivered: open fails, both seals stay, and the row returns to `queued` or `failed`. `createOutpost` requires `crypto.encapsulate` and `crypto.decapsulate` (Node.js 24.7.0 or newer) and throws `ml-kem-768 is not available in this runtime` before insert when they are missing. It does not fall back to another mode. `engines` stays `>=18.17.0`. |
+| `{ sealEncryptor, openEncryptor }` | Bring-your-own KMS, or an explicit transition pair. Supply objects implementing the `Encryptor` port. During migration, `openEncryptor` may be the per-`alg` legacy reader while `sealEncryptor` is the ML-KEM sealer. A process left on `symmetric` or `asymmetric` does not open the new suite. |
 
 ```ts
 // Symmetric:
@@ -65,7 +73,67 @@ createOutpost({ /* … */, encryption: { mode: "asymmetric", publicKey: PUB } })
 
 // Asymmetric, send-worker tier (can open):
 createOutpost({ /* … */, encryption: { mode: "asymmetric", publicKey: PUB, privateKey: PRIV } });
+
+// ML-KEM-768, web tier (encapsulation key only):
+createOutpost({
+  /* … */,
+  encryption: {
+    mode: "ml-kem-768",
+    activeKeyId: "pq-2026-12",
+    encapsulationKey: publicKeyMaterial,
+  },
+});
+
+// ML-KEM-768, worker (active public key plus every private key still needed):
+createOutpost({
+  /* … */,
+  encryption: {
+    mode: "ml-kem-768",
+    activeKeyId: "pq-2026-12",
+    encapsulationKey: publicKeyMaterial,
+    decapsulationKeys: [
+      { keyId: "pq-2026-11", privateKey: retiredPrivateKey },
+      { keyId: "pq-2026-12", privateKey: activePrivateKey },
+    ],
+  },
+});
 ```
+
+`encapsulationKey` and each `privateKey` are a `KeyObject` with
+`asymmetricKeyType === "ml-kem-768"`, a SPKI or PKCS#8 PEM string, a DER
+`Buffer`, or `{ der, encoding: "spki" | "pkcs8" }`. A private key passed as
+`encapsulationKey` is rejected and is not retained. An `activeKeyId` or
+keyring `keyId` that is empty or only whitespace is rejected. Invalid
+material, a duplicate `keyId`, a non-empty keyring without the active
+private key, or an active private key that is not the pair of
+`encapsulationKey` fails with `ml-kem-768 key was rejected` (the blank
+active id uses `ml-kem-768 active key id is required`). An object that
+sets `mode: "ml-kem-768"` and also `sealEncryptor` or `openEncryptor` throws
+`ml-kem-768 mode cannot include a custom encryptor pair`.
+
+`outpost.migrateSeals({ activeKeyId, legacyOpeners, afterId, batchSize })`
+is the only reseal. `batchSize` defaults to 50 and is capped at 100. Each
+page returns `lastId` and `done`. Call again with `afterId` until `done`.
+`legacyOpeners` supplies one reader each for `plain`, `aes-256-gcm`, and
+`hybrid-rsa-aes-256-gcm`. The new suite is opened with the process
+`openEncryptor`, which must be the strict opener. A row already on that
+suite, version 1, `bound: true`, and `activeKeyId` is skipped only after
+both seals authenticate. The written envelope must be that suite,
+`bound: true`, and `activeKeyId`, or the row is not stored. After a
+successful compare-and-swap, an audit failure increments `auditFailed`
+and still increments `migrated`. The new seal stays. `send` and `tickSend` do not migrate. Take a database backup
+(including WAL or PITR) and store the keys outside the database before
+the first page. Stop the send worker for the run. Switch dispatch to the
+strict opener only after a completed pass with no failures, conflicts, or
+skipped `sending` rows, and after an extra pass that migrates zero rows.
+Restoring an older backup returns classical envelopes. A mid-run backup
+is mixed and can be resumed. Details: [security.md](./security.md) and
+[database.md](./database.md).
+
+Subject, metadata, `lastError`, state, timestamps, provider, the
+idempotency key, and the recipient HMAC stay in the clear in every mode.
+The provider still receives the address and the body in the clear. A
+backup from before a row is resealed is not covered by the new suite.
 
 ## Rate limits (`RateLimitConfig`)
 

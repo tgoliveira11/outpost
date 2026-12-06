@@ -8,6 +8,7 @@ export * from "./context.js";
 export * from "./config.js";
 export * from "./enqueue-message.js";
 export * from "./dispatch-message.js";
+export * from "./migrate-seals.js";
 export * from "./ingest-webhook.js";
 export * from "./manage-suppression.js";
 export * from "./purge-retention.js";
