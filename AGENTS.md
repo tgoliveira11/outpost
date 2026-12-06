@@ -216,6 +216,68 @@ See `docs/security.md`. Quick reference:
 - Bring-your-own KMS: pass `{ sealEncryptor, openEncryptor }` implementing the
   `Encryptor` port.
 
+## Upgrading from 1.x
+
+2.0 keeps the same entry points. Before you deploy it over a 1.2.2 database,
+apply the webhook migration and check the integrator behavior below. The
+detailed release notes stay in `CHANGELOG.md`.
+
+### Database
+
+Generate a new migration from `outpostSchema` and apply it before this version
+writes webhook rows. In the git repository, that change is
+`drizzle/0002_webhook_event_identity.sql`. It adds nullable
+`provider_event_id`, `verified_at`, and `disposition` on
+`outpost_webhook_events`, and a non-unique index
+`outpost_webhook_provider_event_id_idx` on `(provider, provider_event_id)`.
+It does not rewrite outbox rows, seals, or suppression HMACs. See
+[docs/database.md](./docs/database.md#upgrading-an-existing-database).
+
+Envelopes stored without a `bound` field, including `alg: "plain"`, still
+open. New AES-GCM and hybrid envelopes are authenticated to the message id
+and the column (`recipient` or `body`).
+
+### Behavior that affects integrators
+
+- Install `drizzle-orm` when you use `@tgoliveira/outpost/drizzle`. It is an
+  optional peer. The adapters entry does not import it. A TypeScript consumer
+  needs `@types/node` because published types use `Buffer`.
+- A custom `OutboxRepository` must implement `updateStateWhileSending`.
+  Dispatch throws before it calls the provider when that method is missing.
+  The shipped Drizzle and in-memory repositories implement it.
+  `staleSendingLeaseMs` still defaults to `300000`.
+- A custom outbox used for retention must implement `redactBatchIfEligible`
+  and `deleteBatchIfEligible`. Purge throws before it writes when either is
+  missing. `redactBatch` and `deleteBatch` remain id-only, and retention does
+  not call them.
+- A custom webhook repository without `deleteOlderThan` keeps its webhook
+  rows. The outbox purge still runs. With the shipped repository, webhook
+  rows of every disposition whose `receivedAt` is strictly before the cutoff
+  are deleted. New webhook rows store a null recipient.
+- `list` caps `limit` at 100. The default stays 50. A non-finite or
+  non-positive value uses that default.
+- A message view omits the body and the recipient address. Subject, metadata,
+  and last error stay in the clear.
+- Replay and requeue clear the provider message id. `queued` does not move
+  to `failed`.
+- A verified lifecycle webhook whose timestamp is more than five minutes from
+  the clock is rejected and not stored. A repeated provider event does not
+  change state or append the lifecycle audit twice.
+- Signed Resend events `email.sent`, `email.clicked`, and
+  `email.delivery_delayed` return HTTP 200 with `note: "ignored"`. They do
+  not change state or store a webhook row. A bad signature is still 401.
+- A permanent provider failure (`errorClass: "permanent"` and
+  `code: "provider_permanent"`) is dead-lettered on the first dispatch. A
+  transient pair (`provider_transient`) still retries. Class identity across
+  package entries is not required.
+- SMTP with `auth` requires `secure: true`. Mailpit without `auth` can omit
+  TLS. `transportOptions` cannot replace `host`, `port`, `secure`, or `auth`,
+  and cannot set `tls.rejectUnauthorized` to false or pass a truthy `url` or
+  `service`.
+- Admin config POST refuses a key marked secret and does not store it.
+- The shipped rate limiter does not consume a token from a scope that still
+  had budget when another configured scope refuses the send.
+
 ## Hard rules / gotchas (read before you ship)
 
 - **`idempotencyKey` is required and is your dedupe key.** Derive it from the

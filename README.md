@@ -86,8 +86,12 @@ export const outpost = createOutpost({
 ```
 
 1. Generate & run the DB migration → [docs/database.md](./docs/database.md).
+   An existing 1.x database also needs the webhook identity migration in
+   [Upgrading an existing database](./docs/database.md#upgrading-an-existing-database).
 2. Wire the HTTP routes → [docs/nextjs.md](./docs/nextjs.md).
 3. Run the send worker → [docs/workers.md](./docs/workers.md).
+
+Upgrading from 1.x: [AGENTS.md — Upgrading from 1.x](./AGENTS.md#upgrading-from-1x).
 
 ## Documentation
 
