@@ -26,7 +26,7 @@ Peer dependencies are installed only for the pieces you use:
 
 | Peer dep | When you need it | Optional? |
 |---|---|---|
-| `drizzle-orm` | Postgres persistence (`@tgoliveira/outpost/drizzle`) | required for the Drizzle adapter |
+| `drizzle-orm` | Postgres persistence (`@tgoliveira/outpost/drizzle`) | optional peer; install it when you use the Drizzle adapter |
 | `pg` (or another driver) | a Postgres client for Drizzle | required for the Drizzle adapter |
 | `nodemailer` | the SMTP / Mailpit provider | optional, lazy-imported |
 | `@opentelemetry/api` | OpenTelemetry telemetry | optional, lazy-imported |

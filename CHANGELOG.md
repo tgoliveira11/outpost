@@ -11,6 +11,8 @@ Conventions for contributors and agents: [docs/contributing.md](./docs/contribut
 
 ### Fixed
 
+- `drizzle-orm` is an optional peer, like `nodemailer`. Install it when you
+  use the Drizzle adapter. The adapters entry does not import it.
 - Public wording now matches the code. Enqueue dedupe is not a claim that SMTP
   is delivered once. OpenTelemetry stays off unless a telemetry adapter is
   passed. The HMAC constructor checks length, not entropy. A message view omits
