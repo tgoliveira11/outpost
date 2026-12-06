@@ -75,7 +75,7 @@ list(query?: ListMessagesQuery): Promise<MessageView[]>
 ```
 
 `ListMessagesQuery`: `{ state?, recipientHmac?, provider?, createdAfter?, createdBefore?, limit?, offset? }`
-(`limit` defaults to 50).
+(`limit` defaults to 50 and is capped at 100; a non-finite or non-positive value uses the default).
 
 ```ts
 const failures = await outpost.list({ state: "failed", limit: 20 });
