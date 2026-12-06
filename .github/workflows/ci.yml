@@ -44,6 +44,9 @@ jobs:
         env:
           OUTPOST_REQUIRE_ML_KEM: "1"
         run: npm run validate
+      - name: Audit production integration peers
+        if: matrix.node == '24'
+        run: npm run audit:security:integrations
       - name: Audit shipped dependencies
         if: matrix.node == '20'
         run: npm run audit:security

@@ -9,13 +9,17 @@
 | Area | Result |
 |---|---|
 | Code review (injection, DoS, authz, crypto, secrets) | **2 issues found and fixed** |
-| Runtime dependencies (`nodemailer`, `drizzle-orm`) | **Fixed** (upgraded to patched versions) |
+| Runtime dependencies (`nodemailer`, `drizzle-orm`) | Historical peer bumps only. The core gate does not install optional peers. Current scope is [Dependency audit](#dependency-audit) below. |
 | Dev-tooling dependencies (vitest → vite dev server) | **Reviewed — non-exploitable, accepted** |
-| Published artifact (`dist/`) | **Clean** — no known vulnerabilities |
+| Published artifact (`dist/`) | Production closure of the tarball is the shipped `zod` pin. Optional peers are not in that closure. |
 
-The shipped package and everything it loads at runtime are free of known
-vulnerabilities. The residual `npm audit` findings are dev-only and not
-reachable in this project's usage (details below).
+The 2026-06-29 review treated `npm audit --omit=dev` as the whole runtime
+tree. That command does not install optional peers. A later production-style
+install of the six lockfile peers reported `next@16.2.9` (critical),
+`nodemailer@9.0.1` (high), and `postcss` and `sharp` (high, via Next). The
+reference baseline is now `next@16.5.0` and `nodemailer@10.6.3`. Standing
+rules, the JSON count, and the Node 24 profile are in
+[security.md](./security.md#dependency-audit).
 
 ## Findings (fixed)
 
@@ -62,26 +66,39 @@ reachable in this project's usage (details below).
 
 ## Dependency audit
 
-### Runtime peer dependencies — fixed
+### Optional peers
 
-These are loaded at runtime by consumers and were upgraded to patched versions
-(see `peerDependencies` in `package.json` and the CHANGELOG):
+Consumers load these. Published ranges are unchanged. The core gate does not
+install them. On Node 24, `npm run audit:security:integrations` generates a
+temporary lock of `zod` and the six optional peers at the exact versions in
+`package-lock.json`, then audits that lock with `--package-lock-only`. It
+does not materialize `node_modules`. This review does not record a run of
+that script. Each application lockfile selects production versions.
 
-- **`nodemailer` → `>=9.0.1`** — resolves CRLF/SMTP command injection,
-  `List-*` header injection, `jsonTransport`/`raw` file-access & SSRF bypass, and
-  OAuth2 TLS-validation advisories. Note: Outpost's own pipeline already rejects
-  CRLF in `To`/`Subject`/headers and does not use the `raw` option or OAuth2, so
-  most vectors were not reachable through Outpost — the upgrade closes them for
-  consumers who use nodemailer directly too.
-- **`drizzle-orm` → `>=0.45.2`** — resolves the SQL-injection advisory in
-  `<0.45.2`. Outpost's queries are fully parameterized via the Drizzle query
-  builder; the single `sql\`...\`` fragment uses only a column reference and a
-  literal constant (no user input).
+- **`nodemailer`** — published range remains `>=9.0.1`. The audited reference
+  pin is `10.6.3`. An install that used `9.0.1` was still reported high.
+  Outpost's pipeline rejects CRLF in `To`, `Subject`, and headers and does
+  not use the `raw` option or OAuth2. That product limit is separate from
+  the peer advisory.
+- **`next`** — published range remains `>=14.0.0`. The same six-peer install
+  reported `next@16.2.9` as critical, and `postcss` and `sharp` as high
+  through Next. The audited reference pin is `next@16.5.0`. Updating only
+  Next to that version and Nodemailer to `10.6.3`, with scripts disabled,
+  reported zero in every `metadata.vulnerabilities` category, including
+  `postcss@8.5.23` and `sharp@0.35.6`. That zero is the baseline for those
+  versions.
+- **`drizzle-orm` → `>=0.45.2`** — historical range for the SQL-injection
+  advisory in `<0.45.2`. Outpost's queries are fully parameterized via the
+  Drizzle query builder; the single `sql\`...\`` fragment uses only a column
+  reference and a literal constant (no user input). The other three peers in
+  the profile are `@opentelemetry/api`, `react`, and `react-dom`, at the
+  exact lockfile versions.
 
 ### Dev-tooling dependencies — reviewed, non-exploitable
 
 After an `esbuild` override (`^0.25.0`) cleared the esbuild advisories, the
-remaining `npm audit` findings are all in the **vitest → vite** chain:
+findings left in this repository's own dev tree were in the **vitest → vite**
+chain. That triage is the dev tree, not the optional-peer profile:
 
 - `vite` ≤ 6.4.2: `server.fs.deny` bypass and `launch-editor` NTLMv2 disclosure.
 
@@ -98,8 +115,13 @@ Forcing the fix requires a `vitest` v4 major upgrade, which would risk the
 coverage configuration for no real security benefit. These are therefore
 accepted and tracked. Re-evaluate when upgrading the test toolchain.
 
-> Reproduce the triage: `npm audit` (dev tree) vs. `npm audit --omit=dev`
-> (runtime/shipped tree — clean).
+> Core gate, exit code only: `npm audit --omit=dev --audit-level=high`.
+> `high` does not drop lower severities from the report. Count with
+> `npm audit --omit=dev --json` and `metadata.vulnerabilities`. Optional
+> peers are outside that command. The supplementary profile is
+> `npm run audit:security:integrations` on Node 24: a temporary lock of
+> `zod` and the six peers, audited with `--package-lock-only`, without
+> materializing `node_modules`.
 
 ## Areas reviewed and found sound
 
@@ -128,8 +150,11 @@ accepted and tracked. Re-evaluate when upgrading the test toolchain.
 - Manual code review of all input-handling, crypto, auth, and persistence paths.
 - Targeted ReDoS probing of user-input regexes (measured backtracking time).
 - `grep` sweeps for dangerous sinks, raw SQL, and secret logging.
-- `npm audit` of the full and runtime-only dependency trees, with per-advisory
-  reachability analysis.
+- `npm audit` of the full dev tree and of `npm audit --omit=dev`, with
+  per-advisory reachability for findings in those trees. `--omit=dev` did
+  not install optional peers. A count is `metadata.vulnerabilities` from
+  `--json`. `--audit-level=high` sets the exit code and does not filter
+  that object.
 - 107 automated tests, including regression tests for both fixed issues.
 
 For the standing security model (encryption, key management, PII), see

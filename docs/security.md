@@ -320,6 +320,52 @@ permanent plaintext PII store. The retention worker (ADR
 Encryption does **not** exempt data from expiry — sealed data is still purged on
 schedule.
 
+## Dependency audit
+
+Two checks cover different trees. Neither one is a promise that every
+install, or every later advisory, is empty.
+
+The core gate is `npm audit --omit=dev --audit-level=high`
+(`npm run audit:security`). `--audit-level=high` is only the process exit
+threshold: the command fails when a finding is high or critical. The report
+still lists info, low, and moderate. Verify with a JSON count, and keep that
+file out of git:
+
+```bash
+npm audit --omit=dev --json > "$TMPDIR/outpost-audit-omit-dev.json" || true
+node --input-type=module -e 'import { readFileSync } from "node:fs"; const counts = JSON.parse(readFileSync(process.argv[1], "utf8")).metadata.vulnerabilities; console.log(counts);' "$TMPDIR/outpost-audit-omit-dev.json"
+```
+
+`metadata.vulnerabilities` has `info`, `low`, `moderate`, `high`, `critical`,
+and `total`. The exit status is not that count. `--audit-level` does not
+remove keys from it.
+
+`--omit=dev` audits production dependencies of this repository. The required
+one is `zod@4.6.7`. A check of the lockfile runtime closure and of a minimal
+packed tarball reported no advisories in that closure. Optional peers are
+not installed by that command, so the same check does not speak for them.
+
+`npm run audit:security:integrations` is the supplementary profile. Pull
+request CI runs it on Node 24. It generates a temporary lock of `zod` and
+these six optional peers at the exact versions in this repository's
+`package-lock.json`: `@opentelemetry/api`, `drizzle-orm`, `next`,
+`nodemailer`, `react`, and `react-dom`. The audit of that lock passes
+`--package-lock-only` and does not materialize `node_modules`.
+
+The audited reference baseline is `next@16.5.0` and `nodemailer@10.6.3`.
+Updating only those two versions, with scripts disabled, reported zero in
+every `metadata.vulnerabilities` category, including `postcss@8.5.23` and
+`sharp@0.35.6` pulled in by Next. This page does not record a run of
+`npm run audit:security:integrations`.
+
+Published ranges stay `next` `>=14.0.0`, `nodemailer` `>=9.0.1`,
+`drizzle-orm` `>=0.45.2`, `@opentelemetry/api` `^1.9.0`, `react` `>=18.0.0`,
+and `react-dom` `>=18.0.0`. Before that baseline, a production-style install
+of the six peers at the previous lock pins reported `next@16.2.9` (critical),
+`nodemailer@9.0.1` (high), and `postcss` and `sharp` (high, via Next). The
+lockfile of each application is what selects the versions in that
+application's production.
+
 ## Supply-chain (publishing)
 
 Outpost is published with **trusted publishing (OIDC) + provenance** — no

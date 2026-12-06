@@ -115,6 +115,7 @@ claim the quality session or a release.
 | Script / workflow | Role |
 |---|---|
 | `npm run validate` | Pre-PR and pre-publish gate |
-| `npm run audit:security` | Shipped-deps vulnerability gate. PR and `main` CI run it after `validate`. `zod` 4.6.7 is a runtime dependency of the admin config parser and is not a package export. |
+| `npm run audit:security` | Core gate: `npm audit --omit=dev --audit-level=high`. `high` is the exit threshold and does not filter the report. PR and `main` CI run it on Node 20 after `validate`. The production dependency is `zod` 4.6.7, which is not a package export. |
+| `npm run audit:security:integrations` | Node 24 profile. Temporary lock of `zod` plus the six optional peers at the exact versions in `package-lock.json`, audited with `--package-lock-only`. Does not materialize `node_modules`. |
 | `.github/workflows/ci.yml` | PR + push to `main` validation |
 | `.github/workflows/publish.yml` | **Manual** npm publish + tag + GitHub Release |
