@@ -17,11 +17,12 @@ Conventions for contributors and agents: [docs/contributing.md](./docs/contribut
   An existing database needs the webhook identity migration
   (`provider_event_id`, `verified_at`, `disposition`, and a non-unique index
   on `(provider, provider_event_id)`) before this version writes webhook rows.
-  Outbox rows and old unbound envelopes are not rewritten. A custom outbox
-  repository must implement `updateStateWhileSending`. A custom retention
-  repository must implement `redactBatchIfEligible` and
-  `deleteBatchIfEligible`. `drizzle-orm` is an optional peer. `list` accepts
-  at most 100. Authenticated SMTP requires `secure: true`.
+  Outbox rows and old unbound envelopes are not rewritten. A custom
+  `OutboxRepository` must implement `updateStateWhileSending` or dispatch
+  throws before the provider call. The same port must implement
+  `redactBatchIfEligible` and `deleteBatchIfEligible` or retention throws
+  before it writes. `drizzle-orm` is an optional peer. `list` accepts at most
+  100. Authenticated SMTP requires `secure: true`.
 
 ### Fixed
 
