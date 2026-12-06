@@ -9,6 +9,7 @@ import {
   type Outpost,
   type ProviderReceipt,
   type RawWebhook,
+  type Telemetry,
   type WebhookEvent,
 } from "../src/index.js";
 import {
@@ -40,6 +41,20 @@ class ScriptedEmailProvider implements EmailProvider {
   async verifyWebhook(_req: RawWebhook): Promise<WebhookEvent> {
     throw new Error("scripted provider does not accept webhooks");
   }
+}
+
+class RecordingTelemetry implements Telemetry {
+  readonly counters: { name: string; value: number; attrs?: Record<string, unknown> }[] = [];
+
+  async span<T>(_name: string, _attrs: Record<string, unknown>, fn: () => Promise<T>): Promise<T> {
+    return fn();
+  }
+
+  counter(name: string, value: number, attrs?: Record<string, unknown>): void {
+    this.counters.push({ name, value, attrs });
+  }
+
+  gauge(): void {}
 }
 
 const HMAC_KEY = "test-key-at-least-16-bytes-long-aaaa";
@@ -859,6 +874,78 @@ describe("webhook lifecycle + suppression feedback", () => {
       rawBody: JSON.stringify({ type: "bounced", providerMessageId, isHardBounce: false }),
     });
     expect(await outpost.isSuppressed("j@example.com")).toBe(false);
+  });
+
+  it("records dispatch_started and still sends when that audit fails", async () => {
+    const { outpost, repos } = setup();
+    const { id } = await outpost.send({
+      idempotencyKey: "dispatch-started",
+      to: "started@example.com",
+      subject: "S",
+      text: "t",
+    });
+    await outpost.tickSend();
+    const types = await auditEventTypes(repos, id);
+    expect(types.indexOf("dispatch_accepted")).toBeGreaterThan(types.indexOf("dispatch_started"));
+
+    const failed = setup();
+    const append = failed.repos.audit.append.bind(failed.repos.audit);
+    failed.repos.audit.append = async (event) => {
+      if (event.eventType === "dispatch_started") throw new Error("audit down");
+      return append(event);
+    };
+    const sent = await failed.outpost.send({
+      idempotencyKey: "dispatch-started-audit-down",
+      to: "started-down@example.com",
+      subject: "S",
+      text: "t",
+    });
+    await failed.outpost.tickSend();
+    expect((await failed.outpost.get(sent.id)).state).toBe("sent");
+    expect(failed.provider.sent).toHaveLength(1);
+    expect(await auditEventTypes(failed.repos, sent.id)).not.toContain("dispatch_started");
+  });
+
+  it("counts a new webhook suppression once", async () => {
+    const clock = new FakeClock(new Date("2026-01-01T00:00:00.000Z"));
+    const telemetry = new RecordingTelemetry();
+    const outpost = createOutpost({
+      repositories: inMemoryRepositories(clock),
+      providers: [new FakeEmailProvider()],
+      recipientHmacKey: HMAC_KEY,
+      clock,
+      telemetry,
+    });
+    async function sent(key: string, to: string) {
+      const { id } = await outpost.send({ idempotencyKey: key, to, subject: "S", text: "t" });
+      await outpost.tickSend();
+      return (await outpost.get(id)).providerMessageId!;
+    }
+    const first = await sent("bounce-1", "bounce@example.com");
+    const second = await sent("bounce-2", "bounce@example.com");
+    const soft = await sent("soft-1", "soft@example.com");
+    const complaint = await sent("complaint-1", "complaint@example.com");
+    await outpost.webhook("fake", {
+      headers: {},
+      rawBody: JSON.stringify({ type: "bounced", providerMessageId: first, isHardBounce: true }),
+    });
+    await outpost.webhook("fake", {
+      headers: {},
+      rawBody: JSON.stringify({ type: "bounced", providerMessageId: second, isHardBounce: true }),
+    });
+    await outpost.webhook("fake", {
+      headers: {},
+      rawBody: JSON.stringify({ type: "bounced", providerMessageId: soft, isHardBounce: false }),
+    });
+    await outpost.webhook("fake", {
+      headers: {},
+      rawBody: JSON.stringify({ type: "complained", providerMessageId: complaint }),
+    });
+    const added = telemetry.counters.filter((entry) => entry.name === "outpost.suppression.added");
+    expect(added).toEqual([
+      { name: "outpost.suppression.added", value: 1, attrs: { reason: "hard_bounce" } },
+      { name: "outpost.suppression.added", value: 1, attrs: { reason: "complaint" } },
+    ]);
   });
 
   async function auditCount(

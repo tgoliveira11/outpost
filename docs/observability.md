@@ -56,7 +56,7 @@ Each is a wrapped async operation; errors are recorded and the span status set:
 | `outpost.dispatch.retry` | transient failure re-queued with backoff | `{ provider }` |
 | `outpost.dispatch.rate_limited` | a rate-limit budget re-queued the message | `{ provider }` |
 | `outpost.dispatch.failed` | dead-lettered (permanent / retries exhausted) | `{ provider }` |
-| `outpost.suppression.added` | an address is suppressed | `{ reason }` |
+| `outpost.suppression.added` | `ManageSuppression.suppress` stores or repeats an address, or a hard-bounce or complaint webhook stores an HMAC that was not already listed. A soft bounce does not count | `{ reason }` |
 | `outpost.webhook.received` | a new verified webhook row is stored. Duplicates and freshness rejects do not increment it | `{ provider, type }` |
 
 ### Gauges
@@ -95,7 +95,7 @@ Audit event types (`AuditEventType`):
 | `enqueued` | message persisted as `queued` |
 | `suppressed` | enqueue, this dispatch transition (actor `system:dispatch`), and manual ManageSuppression (`messageId` null) |
 | `unsuppressed` | suppression removed |
-| `dispatch_started` | dispatch begins |
+| `dispatch_started` | the claimed row is still `sending`, before decrypt. A failed append does not stop the send |
 | `dispatch_accepted` | provider accepted the send |
 | `dispatch_failed` | the applied `failed` webhook, and only when that effect is committed |
 | `retry_scheduled` | transient failure re-queued with backoff |
