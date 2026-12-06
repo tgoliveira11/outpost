@@ -28,9 +28,14 @@ paths, or exploit steps.
    Omitted telemetry is a no-op. Rate limits are unlimited until `rateLimits`
    is set, and then they are in-process.
 5. **CI is Node 20.** `npm run validate` typechecks, runs the coverage suite,
-   and builds. The same workflow then runs `npm run audit:security` for
-   high and critical findings in shipped dependencies. `lint` is a second
-   typecheck. Neither command installs the packed tarball.
+   and builds. The same workflow then runs `npm run audit:security`
+   (`npm audit --omit=dev --audit-level=high`). `high` is the exit threshold
+   for the shipped production dependency (`zod`). Node 24 also runs
+   `npm run audit:security:integrations`, which audits a temporary lock of
+   `zod` and the six optional peers at the lockfile's exact versions with
+   `--package-lock-only` and does not materialize `node_modules`. `lint` is a
+   second typecheck. Neither `npm run validate` nor `npm run audit:security`
+   installs the packed tarball.
 6. **Docs drift.** `README.md` and `docs/tdr.md` still describe stronger
    delivery and telemetry defaults than the code. `AGENTS.md` matches the
    lease behavior more closely. Prefer code for current behavior and name the

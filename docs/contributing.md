@@ -34,8 +34,21 @@ Before starting work, also check:
 Before opening a pull request (or when the user asks you to prepare one):
 
 1. `npm run validate` — typecheck, lint, tests (≥90% coverage), build.
-2. `npm run audit:security` — high and critical findings in shipped
-   dependencies. Pull request CI runs the same command.
+2. `npm run audit:security` — core gate:
+   `npm audit --omit=dev --audit-level=high`. `high` is the exit threshold.
+   It leaves lower severities in the report. A count reads
+   `metadata.vulnerabilities` from `npm audit --omit=dev --json`
+   ([security.md](./security.md#dependency-audit)). Pull request CI runs this
+   gate on Node 20. The production dependency it sees is `zod@4.6.7`.
+   Optional peers are outside that command.
+   `npm run audit:security:integrations` is the supplementary profile. Pull
+   request CI runs it on Node 24. It writes a temporary lock of `zod` and the
+   six optional peers at the exact versions in `package-lock.json`, then
+   audits that lock with `--package-lock-only`. It does not materialize
+   `node_modules`. The audited reference baseline is `next@16.5.0` and
+   `nodemailer@10.6.3`.
+   Published peer ranges stay as in `package.json`. The lockfile of each
+   application selects the versions that run in that application's production.
 3. Update [`CHANGELOG.md`](../CHANGELOG.md) under `## [Unreleased]` for
    user-visible changes (see [Changelog conventions](#changelog-conventions)).
 4. Update [`docs/CURRENT_PRODUCT_SURFACE.md`](./CURRENT_PRODUCT_SURFACE.md) when

@@ -41,6 +41,15 @@ Conventions for contributors and agents: [docs/contributing.md](./docs/contribut
   before insert and does not store `plain`. The documented floor is
   Node.js 24.7.0. The check is the presence of those functions.
 
+### Security
+
+- `npm run audit:security` remains `npm audit --omit=dev --audit-level=high`
+  (`high` is the exit threshold). `npm run audit:security:integrations` audits
+  a temporary lock of `zod` and the six optional peers at the repository
+  lock's exact versions with `--package-lock-only` and does not materialize
+  `node_modules`. Published peer ranges are unchanged. This line does not
+  record a run of that script.
+
 ### Changed
 
 - AES-256-GCM and RSA-hybrid keep their current key and `bound` behavior,
