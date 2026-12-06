@@ -9,6 +9,8 @@ Conventions for contributors and agents: [docs/contributing.md](./docs/contribut
 
 ## [Unreleased]
 
+## [2.0.0] - 2026-12-06
+
 ### Changed
 
 - **Breaking:** Upgrading from 1.x is documented in
