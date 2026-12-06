@@ -3,7 +3,7 @@
 > Install Outpost, send your first message in-memory, then wire up Postgres + Resend and run a worker.
 
 `@tgoliveira/outpost` is a transactional email outbox: it persists every message
-before dispatch, sends it through a separate idempotent worker, tracks its
+before dispatch, sends it through a separate worker, tracks its
 lifecycle via provider webhooks, and keeps an audit trail. This guide takes you
 from `npm i` to a working production setup.
 
@@ -13,6 +13,8 @@ from `npm i` to a working production setup.
   `Request`/`Response` (no SDK polyfills).
 - A **Postgres** database for production (the Drizzle adapter). Tests and
   prototypes can run fully in memory with no database.
+- Published types use Node's `Buffer`. A TypeScript consumer needs
+  `@types/node`.
 
 ## Install
 
@@ -48,6 +50,10 @@ Outpost ships as subpath exports so you only pull in what you import:
 | `@tgoliveira/outpost/adapters` | Providers, encryptors, HMAC hasher, rate limiters, logger, telemetry, template renderer |
 | `@tgoliveira/outpost/drizzle` | `outpostSchema`, the Drizzle repositories, `OutpostDb` type |
 | `@tgoliveira/outpost/next` | `OutpostRouter` — Fetch-based HTTP handlers |
+| `@tgoliveira/outpost/admin` | Admin route handlers and services |
+| `@tgoliveira/outpost/react` | Admin UI pages |
+| `@tgoliveira/outpost/react/client` | Client entry for the admin UI |
+| `@tgoliveira/outpost/styles.css` | Admin UI stylesheet |
 | `@tgoliveira/outpost/workers` | `SendWorker`, `RetentionWorker` |
 | `@tgoliveira/outpost/testing` | `inMemoryRepositories`, `FakeEmailProvider`, `FakeClock` |
 
@@ -80,7 +86,8 @@ await outpost.tickSend();
 
 > `send()` only persists the message. A worker (loop or `tickSend()`) is what
 > actually dispatches it. `recipientHmacKey` is required even with encryption off
-> — it backs suppression matching. It must be ≥16 bytes and stable.
+> — it backs suppression matching. The constructor requires a key at least 16
+> bytes long. It does not measure entropy. The key must stay stable.
 
 > Never use `FakeEmailProvider` or `inMemoryRepositories()` in production — they
 > hold everything in RAM and verify nothing.
@@ -210,8 +217,10 @@ await outpost.tickSend();
 // Open http://localhost:8025 to see the captured message.
 ```
 
-> SMTP has **no delivery webhooks** — lifecycle stops at `sent`. There is no
-> `delivered`/`bounced`/`complained` over plain SMTP. Use Resend/SES/SendGrid for
+> SMTP has **no delivery webhooks**. An accepted message stops at `sent`. A
+> permanent rejection (response code 500 or higher) moves the row to `failed`
+> and does not add a suppression. There is no `delivered`, `bounced`, or
+> `complained` from SMTP. Use Resend/SES/SendGrid for
 > delivery tracking. See [providers.md](./providers.md).
 
 ## Verify it works

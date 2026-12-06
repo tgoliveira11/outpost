@@ -31,7 +31,7 @@ Base path in docs: `/api/outpost` (host app chooses the prefix).
 |---|---|---|---|
 | `POST` | `/messages` | `messages:send` | Enqueue (202 / 200 deduped) |
 | `GET` | `/messages` | `messages:read` | List with filters |
-| `GET` | `/messages/:id` | `messages:read` | Single message view (PII-free) |
+| `GET` | `/messages/:id` | `messages:read` | Single message view. Body and recipient address are omitted. Subject, metadata, and last error stay in the clear. |
 | `POST` | `/messages/:id/replay` | `messages:replay` | DLQ replay |
 | `POST` | `/suppressions` | `suppressions:write` | Add suppression |
 | `GET` | `/suppressions/:hash` | `suppressions:read` | Check by recipient HMAC |
@@ -79,7 +79,7 @@ See [workers.md](./workers.md).
 | Provider | Webhooks | Notes |
 |---|---|---|
 | Resend | Yes | Production default; provenance-friendly |
-| SMTP / Mailpit | No | Lifecycle stops at `sent` |
+| SMTP / Mailpit | No | An accepted message stops at `sent`. A permanent rejection moves the row to `failed` and does not add a suppression. |
 | Fake | No | Tests only — never in production |
 
 ## Database (Drizzle)

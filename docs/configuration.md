@@ -15,7 +15,7 @@ resolves config defaults, wires the adapters, and returns the `Outpost` client.
 | `repositories` | `{ outbox, suppressions, audit, apiKeys, webhookEvents }` | — (required) | The five persistence ports. Build from Drizzle (`@tgoliveira/outpost/drizzle`) or use `inMemoryRepositories()` from `@tgoliveira/outpost/testing`. |
 | `providers` | `EmailProvider[]` | — (required, ≥1) | Transport adapters. The first is the default unless `defaultProvider` is set. Empty array throws. |
 | `defaultProvider` | `string` | first provider's `name` | Which provider name to use when a message doesn't specify one. Must be present in `providers` or `createOutpost` throws. |
-| `recipientHmacKey` | `string \| Buffer` | — (required) | Key for the deterministic recipient HMAC. Backs suppression matching and recipient-keyed lookups even with encryption off. **Must be ≥16 bytes** of entropy and live outside the DB; otherwise the `HmacRecipientHasher` constructor throws. |
+| `recipientHmacKey` | `string \| Buffer` | — (required) | Key for the deterministic recipient HMAC. Backs suppression matching and recipient-keyed lookups even with encryption off. The constructor requires at least 16 bytes and does not measure entropy. Keep it outside the DB. |
 | `encryption` | `EncryptionOptions` | `{ mode: "none" }` | Encryption-at-rest posture (see below). |
 | `rateLimits` | `RateLimitConfig` | `{}` (unlimited) | Layered rate-limit budgets (see below). |
 | `templates` | `TemplateRenderer` | `undefined` | Template renderer (e.g. `InMemoryTemplateRenderer`). Required only if you send with `template`. |

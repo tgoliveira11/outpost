@@ -1,7 +1,7 @@
 # Outpost
 
 **A transactional outbox with pluggable transport for Next.js.**
-Durable, at-most-once, fully auditable transactional email — with the sending
+Durable, fully auditable transactional email — with the sending
 provider as a swappable detail.
 
 [![provenance](https://img.shields.io/badge/npm-provenance-blue)](https://docs.npmjs.com/generating-provenance-statements)
@@ -17,8 +17,9 @@ await outpost.send({
 ```
 
 Outpost is **not an email client**. Libraries already send email. Outpost
-guarantees a message is **never lost, delivered at-most-once, fully auditable,
-and provider-independent**. It persists every message before dispatch, processes
+guarantees a message is **never lost, fully auditable, and
+provider-independent**. Enqueue is deduplicated on the idempotency key. A lost
+send lease can still call the provider again, and SMTP has no idempotency key. It persists every message before dispatch, processes
 it through a controlled pipeline (sanitization, rate limiting, domain
 validation, encryption-at-rest), tracks its lifecycle via provider webhooks,
 enforces a suppression list, and redacts/retains data per policy.
@@ -28,22 +29,22 @@ enforces a suppression list, and redacts/retains data per policy.
 
 ## Why
 
-A naive `await resend.send(...)` in a request handler can: send twice on retry,
-lose the message if the process dies, keep mailing addresses that hard-bounced
-(burning your sender reputation), and leave no audit trail. Outpost fixes all
-four by making the **database the source of truth** and the **send a separate,
-idempotent, observable step**.
+A naive `await resend.send(...)` in a request handler can lose the message if
+the process dies, keep mailing an address after a hard bounce, and leave no
+audit trail. Outpost persists the row first and keeps an audit trail. Enqueue
+dedupe stops a repeated idempotency key. A lost send lease can still call the
+provider again.
 
 ## Features (v1)
 
 - ✅ **Durable outbox** — persist-before-dispatch; survives crashes.
-- ✅ **At-most-once** — idempotency key required at ingestion, re-checked at dispatch.
+- ✅ **Deduplicated enqueue** — idempotency key required. A lost send lease can still call the provider again. SMTP has no idempotency key.
 - ✅ **Pluggable transport** — Resend, generic SMTP/Mailpit, in-memory fake; one `EmailProvider` interface.
-- ✅ **Lifecycle tracking** — `queued → sending → sent → delivered | bounced | complained | failed` via verified webhooks.
+- ✅ **Lifecycle tracking** — verified webhooks can move `sent` to `delivered`, `bounced`, or `complained`. A permanent provider error moves the row to `failed` with no webhook.
 - ✅ **Suppression list** — hard bounces & complaints auto-suppress; matched by keyed HMAC.
 - ✅ **Retry + Dead Letter Queue** — exponential backoff with jitter; inspect & replay failures.
 - ✅ **Encryption at rest** — optional AES-256-GCM (symmetric) or RSA-hybrid (asymmetric, least-privilege split). Keys live in KMS, not the DB.
-- ✅ **Append-only audit trail + OpenTelemetry** — on by default.
+- ✅ **Append-only audit trail** — on. OpenTelemetry stays off unless a telemetry adapter is passed.
 - ✅ **Configurable retention** — redact terminal outbox PII, keep audit; delete aged webhook rows.
 - ✅ **Authenticated API** — opaque keys with scopes, expiry, and immediate revocation.
 - ✅ **Clean Architecture + SOLID** — testable core, swappable everything.

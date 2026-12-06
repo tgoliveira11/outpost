@@ -16,10 +16,11 @@ override per-send with `provider`.
 | `SmtpEmailProvider` | `@tgoliveira/outpost/adapters` | `SmtpProviderOptions` | ❌ **no** — `verifyWebhook` always rejects |
 | `FakeEmailProvider` | `@tgoliveira/outpost/adapters` and `@tgoliveira/outpost/testing` | constructor `name?` | ✅ test-only (unsigned JSON) |
 
-> **SMTP has no delivery webhooks.** With `SmtpEmailProvider` the lifecycle stops
-> at `sent` — there is no `delivered`/`bounced`/`complained`. Use a
-> webhook-capable provider (Resend, and Phase 2: SES/SendGrid/Postmark) for
-> delivery tracking and automatic suppression.
+> **SMTP has no delivery webhooks.** An accepted message stops at `sent`. A
+> permanent SMTP rejection (response code 500 or higher) moves the row to
+> `failed` and does not add a suppression. There is no `delivered`, `bounced`,
+> or `complained` state from SMTP. Use a webhook-capable provider (Resend, and
+> Phase 2: SES/SendGrid/Postmark) for delivery tracking and automatic suppression.
 
 ### Resend
 

@@ -88,7 +88,7 @@ the config page.
 | Capability | Client method | HTTP endpoint | Scope |
 |---|---|---|---|
 | Search / list messages | `outpost.list(query)` | `GET /api/outpost/messages` | `messages:read` |
-| Inspect a message (PII-free) | `outpost.get(id)` | `GET /api/outpost/messages/:id` | `messages:read` |
+| Inspect a message (no body or address) | `outpost.get(id)` | `GET /api/outpost/messages/:id` | `messages:read` |
 | Inspect DLQ (failed) | `outpost.list({ state: "failed" })` | `GET /api/outpost/messages?state=failed` | `messages:read` |
 | Replay from DLQ | `outpost.replay(id)` | `POST /api/outpost/messages/:id/replay` | `messages:replay` |
 | View suppression list | `outpost.suppression.list()` | — | `suppressions:read` |

@@ -27,10 +27,10 @@ export type DispatchOutcome =
  * DispatchMessage — processes ONE message already claimed (state `sending`) by
  * the send worker. Implements the outbound pipeline (TDR §3.2):
  *
- *   1. Idempotency / state guard  (no double-send under concurrency)
+ *   1. Claim fence                (still `sending` at the claimed `updatedAt`)
  *   2. Suppression check          (stored HMAC, before decrypt)
  *   3. Decrypt PII                (READ-side encryptor, only here)
- *   4. Re-sanitize decrypted data (defense in depth)
+ *   4. Recipient, subject, size   (HTML sanitization already ran at enqueue)
  *   5. Domain validation          (syntax + cached MX)
  *   6. Rate limiting              (global / provider / domain)
  *   7. Dispatch                   (provider.send)
@@ -94,7 +94,7 @@ export class DispatchMessage {
           });
           const body = JSON.parse(bodyJson) as MessageBody;
 
-          // 4. Re-sanitize decrypted values --------------------------------
+          // 4. Recipient, subject, and body size --------------------------
           const cleanTo = sanitizeRecipient(to, deps.config.sanitize);
           const cleanSubject = sanitizeSubject(fresh.subject, deps.config.sanitize);
           assertBodyWithinLimits(body, deps.config.sanitize);
@@ -321,10 +321,8 @@ export class DispatchMessage {
     return results.some((ok) => ok === false);
   }
 
-  /** List-Unsubscribe and other always-on headers (TDR §3.11). */
+  /** No headers are added. List-Unsubscribe is not set. */
   private buildHeaders(): Record<string, string> {
-    // Transactional messages still benefit from List-Unsubscribe hygiene.
-    // Consumers can extend via provider config; kept minimal here.
     return {};
   }
 }

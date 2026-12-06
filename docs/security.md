@@ -1,8 +1,7 @@
 # Security
 
 > How Outpost protects message content, authenticates callers and webhooks, and
-> minimizes PII. Security and privacy are first-class and on by default where
-> the brand demands it. This page is the operator's reference; the rationale for
+> minimizes PII. This page is the operator's reference; the rationale for
 > each decision lives in the [ADRs](./adr/).
 
 ## Threat model at a glance
@@ -11,7 +10,7 @@
 |---|---|
 | Leaked DB dump / stolen backup / curious DBA / SQLi reading the table | Encryption at rest (bodies + recipients sealed); keys held outside the DB |
 | Web tier compromise reading historical bodies | Asymmetric split — web tier holds only the public key, cannot decrypt |
-| Duplicate transactional sends under retry | Idempotency guard at ingestion + dispatch; provider idempotency key |
+| Duplicate transactional sends under retry | Enqueue dedupes on the idempotency key. Dispatch does not look that key up again. Resend receives the message id as `Idempotency-Key`. SMTP has no such key. A lost send lease can call the provider again. |
 | Sender-reputation damage | Suppression list + bounce/complaint feedback + layered rate limiting |
 | Header injection / spoofing (`\r\nBcc:`) | CRLF rejected in To/Subject/headers before dispatch |
 | XSS in rendered bodies | HTML sanitization (pluggable strong sanitizer; built-in fallback) |
@@ -92,7 +91,7 @@ rows sealed before this binding stay readable, including if they are copied.
 A keyed HMAC-SHA256 of the recipient address. It is **mandatory** even with
 encryption off, because suppression matching and recipient lookups depend on it.
 
-- Must be **≥ 16 bytes** of entropy. `openssl rand -base64 32`.
+- The constructor requires a key at least **16 bytes** long. It does not measure entropy. Generate one with `openssl rand -base64 32`.
 - Must live **outside the DB** (a leaked dump + the key would let an attacker
   confirm whether a known address is present).
 - Must be **stable forever.** Changing it orphans every existing suppression
@@ -135,8 +134,8 @@ Implementing a custom provider? `verifyWebhook(raw)` must throw
 
 ## Input sanitization
 
-Applied at ingestion and re-applied to decrypted data before dispatch (defense
-in depth):
+Header checks run before dispatch. HTML sanitization runs at enqueue. It is
+not run again on the decrypted body at dispatch:
 
 - **Header-injection prevention** — CRLF / control characters rejected in `To`,
   `Subject`, and custom headers. This is the primary spam/spoofing defense.

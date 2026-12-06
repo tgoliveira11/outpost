@@ -28,7 +28,7 @@ updated to point at it). Numbers are stable.
 |---|---|---|
 | [0001](./0001-persist-before-dispatch.md) | Persist-before-dispatch (transactional outbox) — `send()` writes a durable row before anything is sent. | `EnqueueMessage` use case, `OutboxRepository.insert` |
 | [0002](./0002-send-worker-polls-outbox.md) | The send worker polls the outbox; ingestion never dual-writes to a queue. | `SendWorker` + `OutboxRepository.claimBatchForSending` |
-| [0003](./0003-idempotency-key-required.md) | Idempotency key required at ingestion and re-checked at dispatch. | `findByIdempotencyKey`, dispatch idempotency guard |
+| [0003](./0003-idempotency-key-required.md) | Idempotency key required at ingestion. Dispatch does not look the key up again. | `findByIdempotencyKey` |
 | [0004](./0004-domain-validation-syntax-mx.md) | Domain validation = syntax + MX only; no mailbox probing. | Domain-validation pipeline stage, `MxResolver` |
 | [0005](./0005-encryption-at-rest-not-e2e.md) | Encryption-at-rest (not E2E); keys in KMS; asymmetric least-privilege split. | `HybridSealEncryptor` / `HybridOpenEncryptor`, `AesGcmEncryptor` |
 | [0006](./0006-recipient-encrypted-plus-hmac.md) | Recipient stored as encrypted value + searchable keyed HMAC. | `HmacRecipientHasher`, `recipient_hmac` column |

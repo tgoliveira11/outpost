@@ -10,7 +10,7 @@
 Outpost is a **transactional outbox with a pluggable transport layer**. Email is
 the only transport in v1. It is **not** an email client and **not** a marketing
 platform. Its job is to guarantee a message is **persisted before it is sent**,
-**deduplicated** (at-most-once), **auditable**, **lifecycle-tracked** via provider
+**deduplicated on the idempotency key**, **auditable**, **lifecycle-tracked** via provider
 webhooks, **reputation-safe** (suppression list), and **provider-agnostic**
 (swap Resend ↔ SMTP ↔ SES without touching your code).
 
@@ -39,8 +39,8 @@ Three rules that explain almost every design choice:
    sent synchronously. A separate worker sends it later by polling. (No queue is
    written at ingestion — that would risk a dual-write inconsistency.)
 2. **The DB is the source of truth.** State lives in Postgres. Workers are
-   stateless loops over it. You can run many workers; row claiming prevents
-   double-send.
+   stateless loops over it. You can run many workers. Row claiming keeps one
+   worker on a live row. A stale lease can still call the provider again.
 3. **PII is encrypted at rest and matched by HMAC.** The recipient and body are
    sealed; suppression/idempotency-by-recipient use a keyed HMAC of the address,
    never plaintext.
@@ -65,6 +65,10 @@ Requires Node ≥ 18.17 (uses global `fetch` and the Web `Request`/`Response`).
 | `@tgoliveira/outpost/adapters` | Providers (Resend/SMTP/Fake), encryptors, HMAC hasher, rate limiters, logger, telemetry, template renderer |
 | `@tgoliveira/outpost/drizzle` | `outpostSchema`, `DrizzleOutboxRepository` & friends, `OutpostDb` type |
 | `@tgoliveira/outpost/next` | `OutpostRouter` — Fetch-based HTTP handlers for the Next.js App Router |
+| `@tgoliveira/outpost/admin` | Admin route handlers and services |
+| `@tgoliveira/outpost/react` | Admin UI pages |
+| `@tgoliveira/outpost/react/client` | Client entry for the admin UI |
+| `@tgoliveira/outpost/styles.css` | Admin UI stylesheet |
 | `@tgoliveira/outpost/workers` | `SendWorker`, `RetentionWorker` |
 | `@tgoliveira/outpost/testing` | In-memory repos, `FakeEmailProvider`, `FakeClock`, `inMemoryRepositories()` |
 
@@ -218,9 +222,10 @@ See `docs/security.md`. Quick reference:
   business event (`order-1234-receipt`), not a random UUID, or retries duplicate.
 - **`send()` does not send.** It enqueues. A worker must be running (loop or
   cron) or nothing leaves the building.
-- **SMTP has no webhooks.** With the SMTP/Mailpit provider, lifecycle stops at
-  `sent` — no `delivered`/`bounced`/`complained`. Use Resend/SES/SendGrid for
-  delivery tracking.
+- **SMTP has no webhooks.** An accepted message stops at `sent`. A permanent
+  SMTP rejection moves the row to `failed` and does not add a suppression.
+  There is no `delivered`, `bounced`, or `complained` from SMTP. Use
+  Resend/SES/SendGrid for delivery tracking.
 - **`recipientHmacKey` is mandatory and must be stable.** Changing it orphans
   every existing suppression entry and breaks recipient lookups. Keep it in a
   secret manager, never in the DB.
