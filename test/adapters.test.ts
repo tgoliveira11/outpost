@@ -297,6 +297,72 @@ describe("InMemoryRateLimiter", () => {
 
   it("UnlimitedRateLimiter always allows", async () => {
     expect(await new UnlimitedRateLimiter().acquire({ kind: "global" })).toBe(true);
+    expect(await new UnlimitedRateLimiter().acquireAll([{ kind: "global" }])).toBe(true);
+  });
+
+  it("debits every configured scope only when all of them pass", async () => {
+    const scopes = [
+      { kind: "global" as const },
+      { kind: "provider" as const, key: "resend" },
+      { kind: "recipientDomain" as const, key: "example.com" },
+    ];
+    const limiter = new InMemoryRateLimiter(
+      {
+        global: { max: 5, windowMs: 60_000 },
+        perProvider: { max: 5, windowMs: 60_000 },
+        perRecipientDomain: { max: 1, windowMs: 60_000 },
+      },
+      fixedClock(0),
+    );
+    expect(await limiter.acquireAll(scopes)).toBe(true);
+    expect(await limiter.acquireAll(scopes)).toBe(false);
+    for (let i = 0; i < 4; i += 1) {
+      expect(await limiter.acquire({ kind: "global" })).toBe(true);
+      expect(await limiter.acquire({ kind: "provider", key: "resend" })).toBe(true);
+    }
+    expect(await limiter.acquire({ kind: "global" })).toBe(false);
+    expect(await limiter.acquire({ kind: "provider", key: "resend" })).toBe(false);
+  });
+
+  it("does not debit a later scope when an earlier scope is empty", async () => {
+    const limiter = new InMemoryRateLimiter(
+      {
+        global: { max: 0, windowMs: 60_000 },
+        perProvider: { max: 2, windowMs: 60_000 },
+      },
+      fixedClock(0),
+    );
+    expect(
+      await limiter.acquireAll([
+        { kind: "global" },
+        { kind: "provider", key: "resend" },
+      ]),
+    ).toBe(false);
+    expect(await limiter.acquire({ kind: "provider", key: "resend" })).toBe(true);
+    expect(await limiter.acquire({ kind: "provider", key: "resend" })).toBe(true);
+    expect(await limiter.acquire({ kind: "provider", key: "resend" })).toBe(false);
+  });
+
+  it("leaves an unconfigured scope unlimited after a successful combined acquire", async () => {
+    const limiter = new InMemoryRateLimiter(
+      { global: { max: 1, windowMs: 60_000 } },
+      fixedClock(0),
+    );
+    expect(
+      await limiter.acquireAll([
+        { kind: "global" },
+        { kind: "provider", key: "resend" },
+        { kind: "recipientDomain", key: "example.com" },
+      ]),
+    ).toBe(true);
+    expect(
+      await limiter.acquireAll([
+        { kind: "global" },
+        { kind: "provider", key: "resend" },
+      ]),
+    ).toBe(false);
+    expect(await limiter.acquire({ kind: "provider", key: "resend" })).toBe(true);
+    expect(await limiter.acquire({ kind: "provider", key: "resend" })).toBe(true);
   });
 });
 

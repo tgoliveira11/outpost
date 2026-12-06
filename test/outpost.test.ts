@@ -579,6 +579,64 @@ describe("dispatch pipeline", () => {
     expect(calls).toBe(2);
   });
 
+  it("requeues a rate-limited send without counting an attempt or calling the provider", async () => {
+    const clock = new FakeClock(new Date("2026-01-01T00:00:00.000Z"));
+    const repos = inMemoryRepositories(clock);
+    const provider = new FakeEmailProvider();
+    const outpost = createOutpost({
+      repositories: repos,
+      providers: [provider],
+      recipientHmacKey: HMAC_KEY,
+      clock,
+      random: () => 0.5,
+      rateLimits: {
+        global: { max: 5, windowMs: 60_000 },
+        perRecipientDomain: { max: 0, windowMs: 60_000 },
+      },
+    });
+    const { id } = await outpost.send({
+      idempotencyKey: "rate-1",
+      to: "person@example.com",
+      subject: "S",
+      text: "t",
+    });
+    const tick = await outpost.tickSend();
+    expect(tick.outcomes[0]?.kind).toBe("rate_limited");
+    const msg = await outpost.get(id);
+    expect(msg.state).toBe("queued");
+    expect(msg.attempts).toBe(0);
+    expect(provider.sent).toHaveLength(0);
+  });
+
+  it("still sends through a limiter that only implements acquire", async () => {
+    const clock = new FakeClock(new Date("2026-01-01T00:00:00.000Z"));
+    const repos = inMemoryRepositories(clock);
+    const provider = new FakeEmailProvider();
+    let calls = 0;
+    const outpost = createOutpost({
+      repositories: repos,
+      providers: [provider],
+      recipientHmacKey: HMAC_KEY,
+      clock,
+      rateLimiter: {
+        async acquire() {
+          calls += 1;
+          return true;
+        },
+      },
+    });
+    await outpost.send({
+      idempotencyKey: "rate-acquire-only",
+      to: "person@example.com",
+      subject: "S",
+      text: "t",
+    });
+    const tick = await outpost.tickSend();
+    expect(tick.outcomes[0]?.kind).toBe("sent");
+    expect(calls).toBe(3);
+    expect(provider.sent).toHaveLength(1);
+  });
+
   it("dead-letters a permanent failure immediately", async () => {
     const { outpost } = setup({ failNext: "permanent" });
     const { id } = await outpost.send({ idempotencyKey: "p1", to: "e@example.com", subject: "S", text: "t" });

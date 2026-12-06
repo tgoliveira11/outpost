@@ -24,25 +24,47 @@ export class InMemoryRateLimiter implements RateLimiter {
     const budget = this.budgetFor(scope);
     if (!budget) return true; // unlimited when no budget configured
 
-    const key = `${scope.kind}:${scope.key ?? ""}`;
-    const now = this.clock.now().getTime();
-    const refillRate = budget.max / budget.windowMs; // tokens per ms
-
-    let bucket = this.buckets.get(key);
-    if (!bucket) {
-      bucket = { tokens: budget.max, lastRefill: now };
-      this.buckets.set(key, bucket);
-    } else {
-      const elapsed = now - bucket.lastRefill;
-      bucket.tokens = Math.min(budget.max, bucket.tokens + elapsed * refillRate);
-      bucket.lastRefill = now;
-    }
+    const bucket = this.refill(`${scope.kind}:${scope.key ?? ""}`, budget, this.clock.now().getTime());
 
     if (bucket.tokens >= 1) {
       bucket.tokens -= 1;
       return true;
     }
     return false;
+  }
+
+  async acquireAll(scopes: readonly RateLimitScope[]): Promise<boolean> {
+    const now = this.clock.now().getTime();
+    const ready = new Map<string, { tokens: number; lastRefill: number }>();
+    let allowed = true;
+    for (const scope of scopes) {
+      const budget = this.budgetFor(scope);
+      if (!budget) continue;
+      const key = `${scope.kind}:${scope.key ?? ""}`;
+      const bucket = this.refill(key, budget, now);
+      if (bucket.tokens < 1) allowed = false;
+      else ready.set(key, bucket);
+    }
+    if (!allowed) return false;
+    for (const bucket of ready.values()) bucket.tokens -= 1;
+    return true;
+  }
+
+  private refill(
+    key: string,
+    budget: RateBudget,
+    now: number,
+  ): { tokens: number; lastRefill: number } {
+    let bucket = this.buckets.get(key);
+    if (!bucket) {
+      bucket = { tokens: budget.max, lastRefill: now };
+      this.buckets.set(key, bucket);
+      return bucket;
+    }
+    const elapsed = now - bucket.lastRefill;
+    bucket.tokens = Math.min(budget.max, bucket.tokens + elapsed * (budget.max / budget.windowMs));
+    bucket.lastRefill = now;
+    return bucket;
   }
 
   private budgetFor(scope: RateLimitScope): RateBudget | undefined {
@@ -60,6 +82,10 @@ export class InMemoryRateLimiter implements RateLimiter {
 /** Always allows. Used when no rate limits are configured. */
 export class UnlimitedRateLimiter implements RateLimiter {
   async acquire(): Promise<boolean> {
+    return true;
+  }
+
+  async acquireAll(): Promise<boolean> {
     return true;
   }
 }

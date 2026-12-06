@@ -82,7 +82,9 @@ interface RateLimitConfig {
 
 When a layer is over budget at dispatch, the message is **re-queued with a short
 1–5s jittered backoff** — it is never dropped, and the attempt is not counted
-against the retry budget. The default `InMemoryRateLimiter` is correct for a
+against the retry budget. A refused attempt does not consume a token from a
+scope that still had budget. A custom limiter that only implements `acquire`
+can still debit each scope separately. The default `InMemoryRateLimiter` is correct for a
 single process; for multiple send workers implement the `RateLimiter` port
 against Redis (shared counters).
 

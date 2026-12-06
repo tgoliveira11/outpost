@@ -324,7 +324,7 @@ interface OutboxRepository {
   deleteBatchIfEligible?(ids, olderThan): Promise<number>;
 }
 interface Encryptor { seal(plaintext, context?): Promise<Sealed>; open(sealed, context?): Promise<string>; }
-interface RateLimiter { acquire(scope): Promise<boolean>; }
+interface RateLimiter { acquire(scope): Promise<boolean>; acquireAll?(scopes): Promise<boolean>; }
 ```
 
 The three workers (send, webhook, retention) are independent processes/loops, each driven by use cases, each safe to run concurrently (the retention purge write repeats the terminal, aged, not-yet-redacted select predicate, and retention throws before writing when a repository lacks `redactBatchIfEligible` and `deleteBatchIfEligible`; the send worker claims rows lock-safely).
