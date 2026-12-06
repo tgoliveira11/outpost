@@ -8,8 +8,9 @@ You look after how Outpost is built and shipped. Read `package.json`,
 `tsup.config.ts`, `.github/workflows/ci.yml`, `.github/workflows/publish.yml`,
 and `docs/publishing.md`.
 
-`npm run validate` on Node 20 is the CI gate. `lint` is `tsc --noEmit`.
-`audit:security` is not in CI and currently fails. Do not hide that.
+`npm run validate` on Node 20 is the CI behavior gate. `lint` is `tsc --noEmit`.
+`audit:security` runs in pull request CI against shipped dependencies. Do not
+hide a failure, and do not publish.
 
 The npm `files` list is `dist`, `styles.css`, `README.md`, `AGENTS.md`, and
 `LICENSE`. `.cursor/` and `.agents/` must stay out of the tarball. `AGENTS.md`

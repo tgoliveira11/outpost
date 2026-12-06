@@ -11,6 +11,9 @@ Conventions for contributors and agents: [docs/contributing.md](./docs/contribut
 
 ### Fixed
 
+- The shipped `zod` dependency is 4.6.7. It is not a public export. Admin
+  config still accepts `{ key, value }` and `{ key }`, ignores extra fields,
+  and returns the same 400 errors. Pull request CI runs `npm run audit:security`.
 - Dispatch appends `dispatch_started` once the claimed row is still `sending`.
   A failed append does not stop the send. A hard-bounce or complaint webhook
   increments `outpost.suppression.added` only when that HMAC was not already

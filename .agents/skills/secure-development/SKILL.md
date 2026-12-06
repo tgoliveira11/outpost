@@ -13,6 +13,6 @@ API keys are shown once. Only a hash is stored. Admin routes depend on the host 
 
 Webhook trust is the provider signature. Do not add a bearer token and call that the trust boundary. Do not log raw bodies or secrets.
 
-`npm run audit:security` fails on the locked zod advisory. Current config schemas do not use `z.array()`. Report the gate. Do not upgrade zod in an unrelated task. Do not paste exploit input into the repo.
+`npm run audit:security` checks shipped dependencies and is part of pull request CI. The shipped `zod` dependency is 4.6.7. Do not paste exploit input into the repo. Do not downgrade it below that release in an unrelated change.
 
 Keep discovery evidence and credentials outside git. References: `docs/security.md`, `docs/adr/0005-encryption-at-rest-not-e2e.md`, `docs/adr/0006-recipient-encrypted-plus-hmac.md`, `docs/adr/0007-retention-redact-keep-audit.md`.

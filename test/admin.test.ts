@@ -250,6 +250,43 @@ describe("Outpost admin", () => {
     expect(await repo.get("encryption.symmetricKey")).toBeNull();
   });
 
+  it("keeps the admin config JSON errors when extra fields are present", async () => {
+    const extra = await admin.routes.adminConfig.POST(
+      new Request("http://localhost/admin/config", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ key: "sendBatchSize", value: 7, extra: true }),
+      }),
+    );
+    expect(extra.status).toBe(200);
+    const listed = await admin.routes.adminConfig.GET(new Request("http://localhost/admin/config"));
+    const body = await listed.json();
+    expect(body.keys.find((k: { key: string }) => k.key === "sendBatchSize")).toMatchObject({
+      source: "admin",
+      value: 7,
+    });
+
+    const missingValue = await admin.routes.adminConfig.POST(
+      new Request("http://localhost/admin/config", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ key: "sendBatchSize" }),
+      }),
+    );
+    expect(missingValue.status).toBe(400);
+    expect(await missingValue.json()).toEqual({ error: "key and value required" });
+
+    const missingKey = await admin.routes.adminConfig.DELETE(
+      new Request("http://localhost/admin/config", {
+        method: "DELETE",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({}),
+      }),
+    );
+    expect(missingKey.status).toBe(400);
+    expect(await missingKey.json()).toEqual({ error: "key required" });
+  });
+
   it("admin config POST rejects unknown keys", async () => {
     const res = await admin.routes.adminConfig.POST(
       new Request("http://localhost/admin/config", {

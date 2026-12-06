@@ -22,7 +22,7 @@ before relying on that SHA.
 | Rate limits | In-process buckets when configured. Not shared across processes. | Distributed limits and per-key limits are separate. |
 | Telemetry | Default is no-op unless a telemetry adapter is passed. | Docs that say otherwise are drift, not a silent default change. |
 | Admin | Host `requireAdmin`. Public router has no admin routes. Secret keys are refused. Non-secret overrides persist and do not drive the worker. | Whether non-secret settings are applied. |
-| Audit gate | `npm run audit:security` fails on the locked `zod` advisory. Current schemas are objects, not arrays. CI does not run the audit. | Release-gate policy. Do not treat the advisory as a demonstrated product exploit. |
+| Audit gate | Pull request and `main` CI run `npm run audit:security` after `validate`. The shipped `zod` dependency is 4.6.7 and is not a public export. Admin config schemas remain two objects. | Dev-tree `npm audit` is separate and is not the PR gate. |
 | Package types | Published declarations use `Buffer`. A consumer typecheck needs `@types/node`. | Whether the public types should avoid `Buffer`. |
 
 Phase 2 items in `docs/tdr.md` that are still absent: provider fallback, SES, SendGrid, Postmark, template editor, SPF/DKIM/DMARC tooling, a second transport, cold storage. SMTP and `scheduled_for` already exist. The design record is stale on those two.

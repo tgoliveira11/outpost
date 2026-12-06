@@ -16,4 +16,4 @@ When behavior depends on which file the caller imports:
 
 Do not `npm publish`. A consumer `tsc` that mentions `Buffer` needs `@types/node`. That is a known typecheck gap, not a failed runtime import.
 
-`npm run audit:security` is expected to fail until the zod advisory is accepted or the dependency changes. Report the exit code. Do not treat a failed audit as a pass.
+`npm run audit:security` must exit 0. It checks high and critical findings in shipped dependencies. Do not treat a failed audit as a pass.
