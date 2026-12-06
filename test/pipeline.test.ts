@@ -113,11 +113,74 @@ describe("domain validation", () => {
     await expect(validateRecipient("a@x.com", DEFAULT_DOMAIN_VALIDATION, { nowMs: 0 })).resolves.toBeUndefined();
   });
 
-  it("treats a resolver throw as no MX", async () => {
-    const resolver = { resolveMx: async () => { throw new Error("dns down"); } };
+  it("does not cache a resolver rejection and retries the lookup", async () => {
+    const failure = new Error("dns down");
+    let calls = 0;
+    const resolver = {
+      resolveMx: async () => {
+        calls += 1;
+        if (calls === 1) throw failure;
+        return ["mx.x.com"];
+      },
+    };
+    const cache = new MxCache(3_600_000);
+    const config = { syntax: true, mx: true, mailboxProbe: false } as const;
     await expect(
-      validateRecipient("a@x.com", { syntax: true, mx: true, mailboxProbe: false }, { mxResolver: resolver, mxCache: new MxCache(1000), nowMs: 0 }),
+      validateRecipient("a@x.com", config, { mxResolver: resolver, mxCache: cache, nowMs: 0 }),
+    ).rejects.toBe(failure);
+    expect(cache.get("x.com", 1_000)).toBeUndefined();
+
+    await expect(
+      validateRecipient("a@x.com", config, { mxResolver: resolver, mxCache: cache, nowMs: 1_000 }),
+    ).resolves.toBeUndefined();
+    expect(calls).toBe(2);
+  });
+
+  it("caches a fulfilled empty MX list and a fulfilled host list", async () => {
+    let emptyCalls = 0;
+    const empty = {
+      resolveMx: async () => {
+        emptyCalls += 1;
+        return [];
+      },
+    };
+    const emptyCache = new MxCache(3_600_000);
+    const config = { syntax: true, mx: true, mailboxProbe: false } as const;
+    await expect(
+      validateRecipient("a@none.com", config, { mxResolver: empty, mxCache: emptyCache, nowMs: 0 }),
     ).rejects.toThrow(/no MX/);
+    await expect(
+      validateRecipient("a@none.com", config, { mxResolver: empty, mxCache: emptyCache, nowMs: 1_000 }),
+    ).rejects.toThrow(/no MX/);
+    expect(emptyCalls).toBe(1);
+
+    let hostCalls = 0;
+    const hosts = {
+      resolveMx: async () => {
+        hostCalls += 1;
+        return ["mx.good.com"];
+      },
+    };
+    const hostCache = new MxCache(3_600_000);
+    await validateRecipient("a@good.com", config, { mxResolver: hosts, mxCache: hostCache, nowMs: 0 });
+    await validateRecipient("a@good.com", config, { mxResolver: hosts, mxCache: hostCache, nowMs: 1_000 });
+    expect(hostCalls).toBe(1);
+  });
+
+  it("does not look up MX when the default config leaves it off", async () => {
+    let calls = 0;
+    const resolver = {
+      resolveMx: async () => {
+        calls += 1;
+        throw new Error("dns down");
+      },
+    };
+    const cache = new MxCache(3_600_000);
+    await expect(
+      validateRecipient("a@x.com", DEFAULT_DOMAIN_VALIDATION, { mxResolver: resolver, mxCache: cache, nowMs: 0 }),
+    ).resolves.toBeUndefined();
+    expect(calls).toBe(0);
+    expect(cache.get("x.com", 0)).toBeUndefined();
   });
 });
 

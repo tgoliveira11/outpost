@@ -537,6 +537,48 @@ describe("dispatch pipeline", () => {
     expect(provider.sent).toHaveLength(1);
   });
 
+  it("sends after an MX lookup failure when the next lookup succeeds", async () => {
+    const clock = new FakeClock(new Date("2026-01-01T00:00:00.000Z"));
+    const repos = inMemoryRepositories(clock);
+    const provider = new FakeEmailProvider();
+    let calls = 0;
+    const outpost = createOutpost({
+      repositories: repos,
+      providers: [provider],
+      recipientHmacKey: HMAC_KEY,
+      clock,
+      random: () => 0.5,
+      retry: { maxAttempts: 3, baseDelayMs: 1000, maxDelayMs: 10000 },
+      domainValidation: { mx: true },
+      mxResolver: {
+        async resolveMx() {
+          calls += 1;
+          if (calls === 1) throw new Error("dns down");
+          return ["mx.example.com"];
+        },
+      },
+    });
+    const { id } = await outpost.send({
+      idempotencyKey: "mx-retry",
+      to: "person@example.com",
+      subject: "S",
+      text: "t",
+    });
+
+    await outpost.tickSend();
+    let msg = await outpost.get(id);
+    expect(msg.state).toBe("queued");
+    expect(msg.attempts).toBe(1);
+    expect(provider.sent).toHaveLength(0);
+
+    clock.advance(60_000);
+    await outpost.tickSend();
+    msg = await outpost.get(id);
+    expect(msg.state).toBe("sent");
+    expect(provider.sent).toHaveLength(1);
+    expect(calls).toBe(2);
+  });
+
   it("dead-letters a permanent failure immediately", async () => {
     const { outpost } = setup({ failNext: "permanent" });
     const { id } = await outpost.send({ idempotencyKey: "p1", to: "e@example.com", subject: "S", text: "t" });
