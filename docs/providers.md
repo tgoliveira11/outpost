@@ -33,7 +33,7 @@ with Resend's Svix signature scheme before being trusted.
 |---|---|---|
 | `apiKey` | `string` | Resend API key. |
 | `from` | `string` | Default From (verified Resend domain), e.g. `"Acme <no-reply@acme.com>"`. |
-| `webhookSecret?` | `string` | Svix signing secret (`whsec_…`). Required to ingest delivery/bounce/complaint webhooks. |
+| `webhookSecret?` | `string` | Svix signing secret (`whsec_…`). Required to ingest delivery/bounce/complaint webhooks. A value that decodes to zero bytes after the prefix is rejected before the HMAC. An empty string is still "not configured". |
 | `name?` | `string` | Provider key. Default `"resend"`. |
 | `baseUrl?` | `string` | Override the API base (testing). |
 
