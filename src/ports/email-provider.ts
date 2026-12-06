@@ -40,9 +40,10 @@ export interface EmailProvider {
 
   /**
    * Verify a raw inbound webhook and normalize it. Throws
-   * `WebhookVerificationError` if the signature is invalid. Returning a
+   * `WebhookVerificationError` if the signature is invalid. `null` means the
+   * signature was valid and the event has no lifecycle effect. Returning a
    * uniform `WebhookEvent` is what enables provider fallback and one ingestion
    * path for all providers.
    */
-  verifyWebhook(req: RawWebhook): Promise<WebhookEvent>;
+  verifyWebhook(req: RawWebhook): Promise<WebhookEvent | null>;
 }

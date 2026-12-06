@@ -166,8 +166,9 @@ inspecting provider-specific errors:
   retries) goes to `failed`.
 - **`verifyWebhook()` MUST verify the signature over the raw body** and throw
   `WebhookVerificationError` on any mismatch, then normalize the native payload
-  into the uniform `WebhookEvent`. Returning a uniform event is what gives Outpost
-  one ingestion path for all providers.
+  into the uniform `WebhookEvent`. Return `null` when the signature is valid and
+  the event has no lifecycle effect. Returning a uniform event is what gives
+  Outpost one ingestion path for all providers.
 - A `ProviderReceipt` means the provider *accepted* the message, not that it was
   delivered — delivery is confirmed asynchronously via the webhook.
 

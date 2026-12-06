@@ -115,7 +115,7 @@ A worker polls the outbox for messages in a non-terminal, ready state and proces
 
 - A dedicated endpoint/worker ingests provider webhooks (delivered, bounced, complained, opened).
 - Webhook payloads are verified (signature/secret per provider) before being trusted.
-- A verified event updates lifecycle state and appends an audit event when that transition is allowed. A repeated event does not apply again. An event that arrives before the provider message id exists is applied once when that id is stored. A timestamp more than five minutes from the clock is rejected and not stored.
+- A verified event updates lifecycle state and appends an audit event when that transition is allowed. A repeated event does not apply again. An event that arrives before the provider message id exists is applied once when that id is stored. A signed event with no lifecycle effect is acknowledged and not stored. A lifecycle timestamp more than five minutes from the clock is rejected and not stored.
 - Hard bounces and complaints write to the suppression list when that transition is written.
 
 ### 3.6 Suppression list
@@ -312,7 +312,7 @@ Key ports (interfaces):
 ```ts
 interface EmailProvider {
   send(msg: DispatchableMessage): Promise<ProviderReceipt>;
-  verifyWebhook(req: RawWebhook): Promise<WebhookEvent>;  // enables fallback + uniform ingestion
+  verifyWebhook(req: RawWebhook): Promise<WebhookEvent | null>;  // null: signed, no lifecycle effect
 }
 interface OutboxRepository {
   insert(msg): Promise<Message>;

@@ -75,7 +75,7 @@ export class ResendEmailProvider implements EmailProvider {
     });
   }
 
-  async verifyWebhook(req: RawWebhook): Promise<WebhookEvent> {
+  async verifyWebhook(req: RawWebhook): Promise<WebhookEvent | null> {
     if (!this.opts.webhookSecret) {
       throw new WebhookVerificationError("Resend webhookSecret is not configured");
     }
@@ -87,6 +87,7 @@ export class ResendEmailProvider implements EmailProvider {
       created_at?: string;
       data?: { email_id?: string; id?: string; to?: string[]; bounce?: { type?: string } };
     };
+    if (isIgnoredResendEvent(payload.type)) return null;
     const type = mapResendEvent(payload.type);
     if (!type) throw new WebhookVerificationError(`Unhandled Resend event "${payload.type}"`);
 
@@ -107,6 +108,10 @@ export class ResendEmailProvider implements EmailProvider {
       raw: payload,
     };
   }
+}
+
+function isIgnoredResendEvent(type: string): boolean {
+  return type === "email.sent" || type === "email.clicked" || type === "email.delivery_delayed";
 }
 
 function mapResendEvent(type: string): WebhookEventType | null {

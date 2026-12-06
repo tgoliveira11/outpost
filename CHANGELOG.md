@@ -11,6 +11,10 @@ Conventions for contributors and agents: [docs/contributing.md](./docs/contribut
 
 ### Fixed
 
+- Signed Resend events `email.sent`, `email.clicked`, and `email.delivery_delayed`
+  return HTTP 200 with `note: "ignored"`. They do not change state, store a
+  webhook row, or append a lifecycle audit. A bad signature is still 401.
+  Any other unmapped event name is still rejected.
 - SMTP with `auth` requires `secure: true`. Mailpit without `auth` can still
   omit TLS. `transportOptions` cannot replace `host`, `port`, `secure`, or
   `auth`, and cannot set `tls.rejectUnauthorized` to false or pass a truthy
@@ -68,8 +72,8 @@ Conventions for contributors and agents: [docs/contributing.md](./docs/contribut
   work. Follow-up scheduling always uses `setTimeout` (including `intervalMs`
   0). See [workers.md](./docs/workers.md).
 - Replay and requeue clear the provider message id. `queued` no longer moves
-  to `failed`. Verified webhooks outside five minutes are rejected and not
-  stored. A repeated provider event does not change state or audit twice. An
+  to `failed`. Verified lifecycle webhooks outside five minutes are rejected
+  and not stored. A repeated provider event does not change state or audit twice. An
   event that arrives before the provider message id is applied once when that
   id is stored. Suppression runs only with the bounce or complaint transition.
 

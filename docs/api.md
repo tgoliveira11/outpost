@@ -131,8 +131,11 @@ unsuppress(address: string, opts?: { actor?: string }): Promise<boolean>
 ### `webhook(provider, raw)`
 
 Ingest a provider webhook (used by the HTTP webhook sink). Verifies the
-signature first. A timestamp more than five minutes from the clock is rejected
-and not stored. A repeated provider event does not change state or audit again.
+signature first. A signed event with no lifecycle effect returns
+`{ accepted: true, messageId: null, note: "ignored" }` and is not stored. A
+lifecycle event whose timestamp is more than five minutes from the clock is
+rejected and not stored. A repeated provider event does not change state or
+audit again.
 A matching transition is applied once; a rejected transition does not change
 state, suppress, or audit. Hard bounce and complaint feed suppression only when
 that transition is written. An event that arrives before the provider message
@@ -142,7 +145,7 @@ id exists is applied once when that id is stored.
 webhook(provider: string, raw: { headers: Record<string, string | string[] | undefined>; rawBody: string }): Promise<IngestWebhookResult>
 ```
 
-`IngestWebhookResult`: `{ accepted, eventType, messageId, note? }`.
+`IngestWebhookResult`: `{ accepted, eventType?, messageId, note? }`. `eventType` is absent when a signed provider event has no lifecycle effect (`note: "ignored"`).
 
 ### `tickSend()` / `tickRetention()`
 
