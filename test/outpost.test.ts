@@ -1455,11 +1455,14 @@ describe("retention", () => {
   }
 
   it("waits after each full retention batch before the next claim", async () => {
-    const { claimedAt, processed } = await ageTwoFailed(25);
+    const pause = 25;
+    const { claimedAt, processed } = await ageTwoFailed(pause);
     expect(processed).toBe(2);
     expect(claimedAt.length).toBe(3);
-    expect(claimedAt[1]! - claimedAt[0]!).toBeGreaterThanOrEqual(25);
-    expect(claimedAt[2]! - claimedAt[1]!).toBeGreaterThanOrEqual(25);
+    // setTimeout can resolve a few milliseconds before the nominal delay.
+    const earliest = pause - 5;
+    expect(claimedAt[1]! - claimedAt[0]!).toBeGreaterThanOrEqual(earliest);
+    expect(claimedAt[2]! - claimedAt[1]!).toBeGreaterThanOrEqual(earliest);
   });
 
   it("does not wait after a short batch or when the pause is not a positive duration", async () => {
