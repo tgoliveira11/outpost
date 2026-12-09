@@ -301,6 +301,13 @@ Bodies and recipients are PII; logs and the audit trail must not become a
 permanent plaintext PII store. The retention worker (ADR
 [0007](./adr/0007-retention-redact-keep-audit.md)):
 
+- Inbox writes require a real encryptor. `{ mode: "none" }` still applies to
+  email and is rejected before an inbox row is stored. The envelope is bound
+  to the inbox id, tenant, and recipient. `readInbox` opens only after those
+  checks, expiry, and a committed action. Open failures omit the body. The
+  retention worker redacts `body_sealed` after `expires_at` (default 30 days)
+  and keeps the row. A backup from before that redaction can still hold the
+  envelope.
 - Acts on rows that are still terminal, with `updatedAt` strictly before the
   cycle cutoff (operational TTL and webhook window), and whose body is not
   already redacted. The purge write repeats that select predicate. `sent` is

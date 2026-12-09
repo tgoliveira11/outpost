@@ -26,6 +26,7 @@ export const OUTPOST_CONFIG_KEYS: readonly ConfigKeyMeta[] = [
   { key: "retry.baseDelayMs", defaultValue: DEFAULT_RETRY.baseDelayMs },
   { key: "retry.maxDelayMs", defaultValue: DEFAULT_RETRY.maxDelayMs },
   { key: "retention.operationalTtlDays", defaultValue: DEFAULT_RETENTION.operationalTtlDays },
+  { key: "retention.inboxTtlDays", defaultValue: DEFAULT_RETENTION.inboxTtlDays },
   { key: "retention.auditTtlDays", defaultValue: DEFAULT_RETENTION.auditTtlDays },
   { key: "retention.redactOnPurge", defaultValue: DEFAULT_RETENTION.redactOnPurge },
   { key: "retention.webhookWindowHours", defaultValue: DEFAULT_RETENTION.webhookWindowHours },

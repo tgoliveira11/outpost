@@ -20,23 +20,38 @@ export interface RetentionPolicy {
    * Purging earlier would break bounce/complaint handling.
    */
   readonly webhookWindowHours: number;
+  /**
+   * Age (days) after which an inbox body is unreadable and may be redacted.
+   * Independent of the email webhook window. The default is 30 days.
+   */
+  readonly inboxTtlDays: number;
   /** Rows deleted/redacted per batch, to avoid long table locks. */
   readonly batchSize: number;
   /**
-   * Milliseconds to wait after a full batch before the next one.
-   * A short batch does not wait. A non-finite or non-positive value does not wait.
+   * Milliseconds to wait after a full outbox, inbox, or audit batch.
+   * An empty batch ends that loop. A short batch does not wait.
+   * A non-finite or non-positive value does not wait.
    */
   readonly batchPauseMs: number;
 }
 
 export const DEFAULT_RETENTION: RetentionPolicy = {
   operationalTtlDays: 30,
+  inboxTtlDays: 30,
   auditTtlDays: 365,
   redactOnPurge: true,
   webhookWindowHours: 72,
   batchSize: 1000,
   batchPauseMs: 50,
 };
+
+/** Inbox retention must be a positive finite number of days. */
+export function assertInboxTtlDays(days: number): number {
+  if (!Number.isFinite(days) || days <= 0) {
+    throw new Error("inboxTtlDays must be a positive finite number");
+  }
+  return days;
+}
 
 /** Pause used between full retention batches. Non-finite and non-positive values wait 0ms. */
 export function normalizeBatchPauseMs(ms: number): number {

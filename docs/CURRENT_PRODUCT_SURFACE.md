@@ -10,16 +10,16 @@ Package: `@tgoliveira/outpost` · current version in [`package.json`](../package
 
 | Import | Purpose |
 |---|---|
-| `@tgoliveira/outpost` | `createOutpost`, `Outpost` client, domain types, use cases |
+| `@tgoliveira/outpost` | `createOutpost`, `Outpost` client, domain types, use cases, `createAgentActionFacade` |
 | `@tgoliveira/outpost/adapters` | Email providers (Resend, SMTP/Mailpit, Fake), encryptors, HMAC, rate limiters, logger, telemetry, template renderer |
-| `@tgoliveira/outpost/drizzle` | `outpostSchema`, Drizzle repositories, `OutpostDb` |
+| `@tgoliveira/outpost/drizzle` | `outpostSchema`, Drizzle repositories, `createDrizzleSendScope`, `createDrizzleAgentScope`, `OutpostDb` |
 | `@tgoliveira/outpost/next` | `OutpostRouter` — Fetch-based HTTP handlers for App Router |
 | `@tgoliveira/outpost/admin` | `createOutpostAdmin()` — lazy admin route handlers |
 | `@tgoliveira/outpost/react` | Admin UI pages (`AdminPanelPage`, `AdminQueuePage`, `AdminConfigPage`, `AdminObservabilityPage`) |
 | `@tgoliveira/outpost/react/client` | Client-only React entry (islands) |
 | `@tgoliveira/outpost/styles.css` | Tailwind v4 scan target for admin UI |
 | `@tgoliveira/outpost/workers` | `SendWorker`, `RetentionWorker` |
-| `@tgoliveira/outpost/testing` | In-memory repos, `FakeEmailProvider`, `FakeClock`, test helpers |
+| `@tgoliveira/outpost/testing` | In-memory repos, `InMemoryAgentActionRepository`, `FakeEmailProvider`, `FakeClock`, test helpers |
 
 Published tarball includes: `dist/`, `styles.css`, `README.md`, `AGENTS.md`, `LICENSE`.
 
@@ -69,7 +69,7 @@ Protected by host-provided `requireAdmin`. See [admin.md](./admin.md).
 | Worker | Role |
 |---|---|
 | `SendWorker` | Poll outbox, claim rows, dispatch via `EmailProvider` |
-| `RetentionWorker` | Redact PII on terminal rows past retention window, and delete webhook rows older than that cutoff |
+| `RetentionWorker` | Redact PII on terminal email rows past the retention window, delete webhook rows older than that cutoff, and redact expired inbox envelopes when an agent repository is configured. |
 
 Host runs long-lived loops (`send_worker.start()`) or cron ticks (`tickSend()`).
 See [workers.md](./workers.md).
@@ -87,8 +87,15 @@ See [workers.md](./workers.md).
 Tables via `outpostSchema`: outbox messages, suppressions, audit log, API keys,
 webhook events (nullable `provider_event_id`, nullable `verified_at`, nullable
 `disposition`, and a non-unique index on `(provider, provider_event_id)` from
-the `0002` migration), admin config overrides (`0001` migration). See
+the `0002` migration), admin config overrides (`0001` migration), optional
+`outpost_agent_actions` and `outpost_inbox_messages` (`0003` migration). Inbox
+`body_sealed` is an authenticated envelope with `expires_at`. See
 [database.md](./database.md).
+
+`private/agent-mcp` is a repo-local stdio process (`private: true`, not an npm
+export). It requires a trusted host. The model cannot pass tenant, recipient,
+or body. Connecting that host is described in
+[`private/agent-mcp/README.md`](../private/agent-mcp/README.md).
 
 ## Programmatic client highlights
 

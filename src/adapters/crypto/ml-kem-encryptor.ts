@@ -280,21 +280,23 @@ function deriveAesKey(sharedSecret: Uint8Array, keyId: string): Buffer {
 }
 
 function aadBytes(keyId: string, context: SealContext): Uint8Array {
-  return encodePqSegments([
+  const parts = [
     "aad",
     String(ML_KEM_768_PQ_VERSION),
     ML_KEM_768_SUITE,
     keyId,
     context.messageId,
     context.column,
-  ]);
+  ];
+  if (context.column === "inbox") parts.push(context.tenantId ?? "", context.recipientRef ?? "");
+  return encodePqSegments(parts);
 }
 
 function requireContext(context: SealContext | undefined): SealContext {
-  if (!context || context.messageId.length === 0 || (context.column !== "recipient" && context.column !== "body")) {
-    throw new Error(SEAL_FAILED);
-  }
-  return context;
+  if (!context || context.messageId.length === 0) throw new Error(SEAL_FAILED);
+  if (context.column === "recipient" || context.column === "body") return context;
+  if (context.column === "inbox" && context.tenantId && context.recipientRef) return context;
+  throw new Error(SEAL_FAILED);
 }
 
 /** Holds only the encapsulation (public) key. `open` does not decapsulate. */
@@ -386,7 +388,10 @@ export class MlKem768OpenEncryptor implements Encryptor {
       if (sealed.alg !== ML_KEM_768_SUITE) throw new Error(OPEN_FAILED);
       if (sealed.pqVersion !== ML_KEM_768_PQ_VERSION) throw new Error(OPEN_FAILED);
       if (sealed.bound !== true) throw new Error(OPEN_FAILED);
-      if (!context || context.messageId.length === 0 || (context.column !== "recipient" && context.column !== "body")) {
+      let boundContext: SealContext;
+      try {
+        boundContext = requireContext(context);
+      } catch {
         throw new Error(OPEN_FAILED);
       }
       const keyId = sealed.keyId;
@@ -404,7 +409,7 @@ export class MlKem768OpenEncryptor implements Encryptor {
         shared.fill(0);
       }
       const decipher = createDecipheriv(AES_ALG, aesKey, iv);
-      decipher.setAAD(Buffer.from(aadBytes(keyId, context)));
+      decipher.setAAD(Buffer.from(aadBytes(keyId, boundContext)));
       decipher.setAuthTag(tag);
       const plaintext = Buffer.concat([decipher.update(ciphertext), decipher.final()]);
       return plaintext.toString("utf8");

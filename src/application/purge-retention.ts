@@ -4,6 +4,8 @@ import { normalizeBatchPauseMs, purgeCutoff, waitForBatchPause } from "../domain
 export interface PurgeReport {
   /** Outbox rows whose PII was redacted (or deleted if redactOnPurge=false). */
   readonly operationalProcessed: number;
+  /** Inbox envelopes replaced with a redacted seal. */
+  readonly inboxRedacted: number;
   /** Audit rows deleted. */
   readonly auditDeleted: number;
   readonly redacted: boolean;
@@ -19,8 +21,8 @@ export interface PurgeReport {
  *   - Calls `redactBatchIfEligible` or `deleteBatchIfEligible`. A repository
  *     that does not implement both throws here, before any id-only write.
  *   - Default action is REDACTION (wipe PII, keep audit metadata), not deletion.
-   *   - Works in batches. After a full batch it waits `batchPauseMs` before the
-   *     next claim. A short batch does not wait.
+   *   - Works in batches. After a full outbox, inbox, or audit batch it waits
+   *     `batchPauseMs`. An empty batch ends the loop. A short batch does not wait.
  *   - Logs counts per cycle so operators can detect "stopped cleaning" and
  *     "cleaning too much".
  */
@@ -40,6 +42,12 @@ export class PurgeRetention {
       if (typeof redactEligible !== "function" || typeof deleteEligible !== "function") {
         throw new Error(
           "OutboxRepository must implement redactBatchIfEligible and deleteBatchIfEligible. Retention throws before it writes and does not call redactBatch or deleteBatch.",
+        );
+      }
+      const inboxRepository = deps.agentActions?.repository;
+      if (inboxRepository && typeof inboxRepository.redactExpiredInbox !== "function") {
+        throw new Error(
+          "AgentActionRepository must implement redactExpiredInbox. Retention throws before it writes.",
         );
       }
 
@@ -73,20 +81,34 @@ export class PurgeRetention {
           ? await deleteWebhooks.call(deps.webhookEvents, cutoff)
           : 0;
 
-      // 3. Audit data: independent, longer TTL.
+      // 3. Inbox envelopes whose stored expiry has passed. The row remains.
+      let inboxRedacted = 0;
+      if (inboxRepository) {
+        for (;;) {
+          const count = await inboxRepository.redactExpiredInbox(now, policy.batchSize);
+          if (count === 0) break;
+          inboxRedacted += count;
+          if (count < policy.batchSize) break;
+          await waitForBatchPause(pauseMs);
+        }
+      }
+
+      // 4. Audit data: independent, longer TTL.
       const auditCutoff = new Date(now.getTime() - policy.auditTtlDays * 24 * 60 * 60 * 1000);
       const auditDeleted = await deps.audit.purgeOlderThan(auditCutoff, policy.batchSize, pauseMs);
 
       deps.telemetry.gauge("outpost.retention.operational_processed", operationalProcessed);
+      deps.telemetry.gauge("outpost.retention.inbox_redacted", inboxRedacted);
       deps.telemetry.gauge("outpost.retention.audit_deleted", auditDeleted);
       deps.logger.log("info", "retention cycle complete", {
         operationalProcessed,
+        inboxRedacted,
         auditDeleted,
         webhooksDeleted,
         redacted: policy.redactOnPurge,
       });
 
-      return { operationalProcessed, auditDeleted, redacted: policy.redactOnPurge };
+      return { operationalProcessed, inboxRedacted, auditDeleted, redacted: policy.redactOnPurge };
     });
   }
 }

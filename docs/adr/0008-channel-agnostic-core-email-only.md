@@ -34,6 +34,14 @@ provider fallback, but those are not built until a real second transport
   reads as email-centric (`subject`, `EmailProvider`). Accepted — better to
   refactor against a real second case than to guess now.
 
+## Amendment (2026-12-09)
+
+Optional agent actions may store an in-app inbox. That store is not a provider
+transport and does not add a second `EmailProvider`. v1 still ships email only
+on the provider port. The inbox body uses the existing seal and open encryptors,
+including ML-KEM where that mode is configured. `{ mode: "none" }` remains the
+email default and is rejected for an inbox write.
+
 ## Alternatives considered
 
 - **Full multi-channel abstraction in v1.** Maximum future flexibility, but the

@@ -10,7 +10,7 @@ import {
   ReplayMessage,
   type MessageView,
 } from "../application/message-queries.js";
-import type { ListMessagesQuery } from "../ports/repositories.js";
+import type { EnqueuePersistenceScope, ListMessagesQuery } from "../ports/repositories.js";
 import type { SuppressionReason, SuppressionEntry } from "../domain/suppression.js";
 import type { RawWebhook } from "../ports/email-provider.js";
 import { SendWorker } from "../workers/send-worker.js";
@@ -62,6 +62,30 @@ export class Outpost {
   /** Enqueue a message (persist-then-queue). Idempotent on `idempotencyKey`. */
   send(input: EnqueueInput, opts?: { actor?: string }): Promise<EnqueueResult> {
     return this.enqueueMessage.execute(input, opts?.actor ?? this.defaultActor);
+  }
+
+  /**
+   * Same enqueue as `send`, on caller-supplied persistence ports only.
+   * Clock, encryptor, hasher, rate limiter, templates, and config stay on
+   * this client. No provider I/O and no worker is bound to `scope`.
+   */
+  sendWithin(
+    input: EnqueueInput,
+    scope: EnqueuePersistenceScope,
+    opts?: { actor?: string; managedActionId?: string },
+  ): Promise<EnqueueResult> {
+    const outbox = scope?.outbox;
+    const suppressions = scope?.suppressions;
+    const audit = scope?.audit;
+    if (!outbox || !suppressions || !audit) {
+      throw new Error("sendWithin requires outbox, suppressions, and audit on the explicit scope");
+    }
+    const enqueue = new EnqueueMessage({ ...this.deps, outbox, suppressions, audit });
+    const actor = opts?.actor ?? this.defaultActor;
+    if (opts?.managedActionId !== undefined) {
+      return enqueue.executeForManagedAction(input, actor, opts.managedActionId);
+    }
+    return enqueue.execute(input, actor);
   }
 
   /** Fetch lifecycle and metadata. The body and recipient address are omitted. */

@@ -15,6 +15,7 @@ export * from "./purge-retention.js";
 export * from "./manage-api-key.js";
 export * from "./authenticate.js";
 export * from "./message-queries.js";
+export * from "./agent-actions.js";
 
 export * from "./pipeline/sanitize.js";
 export * from "./pipeline/domain-validation.js";

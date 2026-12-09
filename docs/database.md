@@ -1,6 +1,6 @@
 # Database
 
-> The five-table Postgres schema, the indexes and why each exists, and how to generate and run migrations with drizzle-kit.
+> The Postgres schema, the indexes and why each exists, and how to generate and run migrations with drizzle-kit.
 
 Outpost is database-of-record: the outbox table is the source of truth, and the
 workers are stateless loops over it. Persistence ships as a Drizzle/Postgres
@@ -10,7 +10,7 @@ SQL from it with drizzle-kit and apply it.
 
 ## Schema overview
 
-Five tables (all prefixed `outpost_`), defined in
+Tables (all prefixed `outpost_`), defined in
 `src/adapters/drizzle/schema.ts`:
 
 | Table | Purpose |
@@ -20,6 +20,8 @@ Five tables (all prefixed `outpost_`), defined in
 | `outpost_suppressions` | Reputation guardrail, keyed by recipient HMAC. |
 | `outpost_webhook_events` | Raw verified provider webhooks. |
 | `outpost_api_keys` | Authenticated API keys (hashes only). |
+| `outpost_agent_actions` | Optional private agent actions. No email body. `canonical_key` is unique and null for refusals. |
+| `outpost_inbox_messages` | Optional in-app inbox. `body_sealed` is an authenticated envelope. `expires_at` closes the body before the retention sweep. |
 
 Two Postgres enums back the typed columns: `outpost_lifecycle_state` and
 `outpost_suppression_reason`.
@@ -165,6 +167,26 @@ The migration adds nullable `provider_event_id` (text), `verified_at`
 non-unique btree index `outpost_webhook_provider_event_id_idx` on
 `(provider, provider_event_id)`. Each clause is `IF NOT EXISTS`. It does not
 rewrite outbox rows, sealed payloads, or suppression HMACs.
+
+Agent actions add
+[`drizzle/0003_agent_actions.sql`](../drizzle/0003_agent_actions.sql) after
+[`drizzle/0002_webhook_event_identity.sql`](../drizzle/0002_webhook_event_identity.sql).
+The Drizzle snapshot [`drizzle/meta/0003_snapshot.json`](../drizzle/meta/0003_snapshot.json)
+follows [`drizzle/meta/0002_snapshot.json`](../drizzle/meta/0002_snapshot.json).
+The SQL creates `outpost_agent_actions` and `outpost_inbox_messages` with
+`body_sealed` jsonb and `expires_at`. It does not rewrite outbox rows. Apply
+it once on a database that has `0002` and does not already have these tables.
+`createAgentActionFacade` then writes sealed inbox rows. Give it
+`outpost.deps.config.retention`. `inboxTtlDays` (default 30) is stored on
+`expires_at` for that insert only. `tickRetention` redacts expired envelopes and keeps the row.
+A backup, WAL, or replica copied before that redaction can still hold the
+envelope. Keys used to open it must stay outside that backup.
+
+An unpublished experimental `0003` that stored inbox `body` as text was never
+part of the public schema. Do not `ALTER` that column into `body_sealed`.
+Drop `outpost_inbox_messages` and `outpost_agent_actions` only when losing
+those experimental rows is acceptable, then apply this `0003`. If the plaintext
+column is still present, inbox reads fail closed and do not return that body.
 
 `disposition` holds `pending`, `applied`, `rejected`, or other text. Rows
 from before the column existed stay null, and a null disposition is not

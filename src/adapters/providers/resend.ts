@@ -23,8 +23,17 @@ export interface ResendProviderOptions {
  * global `fetch` (Node 18+) — no SDK dependency. Webhooks are verified with
  * Resend's Svix signature scheme before being trusted (TDR §5.2).
  */
+/**
+ * Resend documents that `Idempotency-Key` is honored for 24 hours.
+ * One hour of margin keeps a replay inside that guarantee.
+ */
+export const RESEND_IDEMPOTENCY_WINDOW_MS = 23 * 60 * 60 * 1000;
+
 export class ResendEmailProvider implements EmailProvider {
   readonly name: string;
+  /** Resend receives the message id as `Idempotency-Key`. */
+  readonly idempotentAcceptance = true;
+  readonly idempotencyWindowMs = RESEND_IDEMPOTENCY_WINDOW_MS;
   private readonly baseUrl: string;
 
   constructor(private readonly opts: ResendProviderOptions) {

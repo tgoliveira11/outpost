@@ -23,6 +23,10 @@ export interface SentRecord {
  */
 export class FakeEmailProvider implements EmailProvider {
   readonly name: string;
+  /** Tests opt in. Absent or false means managed acceptance is uncertain. */
+  idempotentAcceptance = false;
+  /** When set with `idempotentAcceptance`, replay stays inside this window. */
+  idempotencyWindowMs?: number;
   readonly sent: SentRecord[] = [];
   private failures: Array<"transient" | "permanent"> = [];
   private counter = 0;

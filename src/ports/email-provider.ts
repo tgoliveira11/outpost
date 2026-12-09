@@ -35,6 +35,22 @@ export interface EmailProvider {
   /** Stable key used in config and persisted on the message (e.g. "resend"). */
   readonly name: string;
 
+  /**
+   * True only when a repeated send of the same message id is safe at the
+   * provider. Managed agent email treats a missing or false value as
+   * uncertain acceptance and does not retry after the attempt fence.
+   * Unmanaged dispatch ignores this field.
+   */
+  readonly idempotentAcceptance?: boolean;
+
+  /**
+   * Maximum age of the first persisted attempt for which a replay of an
+   * uncertain accept is still safe. Resend's documented Idempotency-Key
+   * lifetime is 24h; the shipped provider uses 23h. Absent means a managed
+   * row is not replayed after that first attempt.
+   */
+  readonly idempotencyWindowMs?: number;
+
   /** Hand a fully-resolved, decrypted message to the provider. */
   send(msg: DispatchableMessage): Promise<ProviderReceipt>;
 

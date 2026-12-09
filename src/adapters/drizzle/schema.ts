@@ -156,6 +156,62 @@ export const adminConfigOverrides = pgTable("outpost_admin_config_overrides", {
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
 });
 
+/**
+ * Private agent actions. Nullable `canonical_key` is unique for authorized
+ * occurrences. Refusal and unavailable rows leave it null. No email body.
+ */
+export const agentActions = pgTable(
+  "outpost_agent_actions",
+  {
+    id: uuid("id").primaryKey(),
+    tenantId: text("tenant_id").notNull(),
+    canonicalKey: text("canonical_key"),
+    actorId: text("actor_id").notNull(),
+    action: text("action").notNull(),
+    reference: text("reference").notNull(),
+    occurrenceId: text("occurrence_id"),
+    channel: text("channel"),
+    state: text("state").notNull(),
+    messageId: uuid("message_id"),
+    inboxMessageId: uuid("inbox_message_id"),
+    attemptFence: integer("attempt_fence").notNull().default(0),
+    /** First managed provider attempt. Replay of an uncertain accept is measured from here. */
+    firstAttemptAt: timestamp("first_attempt_at", { withTimezone: true }),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => ({
+    canonicalKeyUq: uniqueIndex("outpost_agent_actions_canonical_key_uq").on(t.canonicalKey),
+    tenantActorIdx: index("outpost_agent_actions_tenant_actor_idx").on(t.tenantId, t.actorId),
+  }),
+);
+
+/**
+ * In-app inbox, separate from the email outbox.
+ * `body_sealed` is an authenticated envelope. There is no plaintext body column.
+ * `expires_at` makes the body unreadable before the retention sweep runs.
+ */
+export const inboxMessages = pgTable(
+  "outpost_inbox_messages",
+  {
+    id: uuid("id").primaryKey(),
+    tenantId: text("tenant_id").notNull(),
+    recipientRef: text("recipient_ref").notNull(),
+    actionId: uuid("action_id").notNull(),
+    bodySealed: jsonb("body_sealed").notNull().$type<Sealed>(),
+    expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => ({
+    tenantRecipientIdx: index("outpost_inbox_tenant_recipient_idx").on(
+      t.tenantId,
+      t.recipientRef,
+      t.createdAt,
+    ),
+    expiresIdx: index("outpost_inbox_expires_idx").on(t.expiresAt),
+  }),
+);
+
 /** The full schema object — pass to `drizzle(client, { schema })`. */
 export const outpostSchema = {
   outbox,
@@ -164,6 +220,8 @@ export const outpostSchema = {
   webhookEvents,
   apiKeys,
   adminConfigOverrides,
+  agentActions,
+  inboxMessages,
   lifecycleStateEnum,
   suppressionReasonEnum,
 };
@@ -174,3 +232,5 @@ export type SuppressionRow = typeof suppressions.$inferSelect;
 export type WebhookRow = typeof webhookEvents.$inferSelect;
 export type ApiKeyRow = typeof apiKeys.$inferSelect;
 export type AdminConfigOverrideRow = typeof adminConfigOverrides.$inferSelect;
+export type AgentActionRow = typeof agentActions.$inferSelect;
+export type InboxMessageRow = typeof inboxMessages.$inferSelect;

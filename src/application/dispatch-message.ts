@@ -2,11 +2,30 @@ import type { CoreDeps } from "./context.js";
 import type { Message, MessageBody, DispatchableMessage } from "../domain/message.js";
 import { ML_KEM_768_SUITE } from "../domain/post-quantum.js";
 import type { MessageStatePatch, SendingClaim } from "../ports/repositories.js";
+import type { AgentActionDispatchGuard } from "../ports/agent-actions.js";
 import { classifyProviderFailure } from "../domain/provider-failure.js";
+import {
+  MANAGED_EMAIL_METADATA_KEY,
+  isCanonicalManagedEmailBinding,
+  readManagedEmailActionId,
+} from "../domain/agent-action.js";
+import { evaluateManagedEmailDispatch, type ManagedEmailEffect } from "./agent-actions.js";
 import { IngestWebhook } from "./ingest-webhook.js";
 import { isExhausted, backoffMs } from "./pipeline/retry-policy.js";
 import { validateRecipient, MxCache, extractDomain } from "./pipeline/domain-validation.js";
 import { sanitizeRecipient, sanitizeSubject, assertBodyWithinLimits } from "./pipeline/sanitize.js";
+
+function isUncertainProceed(
+  decision: ManagedEmailEffect | undefined,
+): decision is { readonly effect: "proceed"; readonly uncertain: true } {
+  return decision !== undefined && decision.effect === "proceed" && decision.uncertain;
+}
+
+function isCertainProceed(
+  decision: ManagedEmailEffect | undefined,
+): decision is { readonly effect: "proceed"; readonly uncertain: false } {
+  return decision !== undefined && decision.effect === "proceed" && !decision.uncertain;
+}
 
 /** Provider text when the thrown value carries a string `message`; otherwise `String(err)`. */
 function failureReason(err: unknown): string {
@@ -105,11 +124,36 @@ export class DispatchMessage {
         if (listed) return this.suppressListed(fresh, claim);
 
         const provider = deps.providers.get(fresh.provider);
+        const managedMarker = fresh.metadata[MANAGED_EMAIL_METADATA_KEY];
+        const managedActionId = readManagedEmailActionId(fresh.metadata);
+        if (managedMarker !== undefined && !managedActionId) {
+          return this.fail(fresh, claim, "managed email dispatch is not configured");
+        }
+        let boundActionId: string | null = null;
+        let boundGuard: AgentActionDispatchGuard | null = null;
+        if (managedActionId) {
+          const repository = deps.agentActions?.repository;
+          const bound = repository ? await repository.findById(managedActionId) : null;
+          if (!bound?.canonicalKey || !isCanonicalManagedEmailBinding(bound, fresh.id)) {
+            return this.fail(fresh, claim, "managed email is not bound");
+          }
+          boundActionId = bound.id;
+          boundGuard = {
+            messageId: fresh.id,
+            canonicalKey: bound.canonicalKey,
+            states: ["queued", "unavailable"],
+          };
+        }
+        if (boundActionId && boundGuard && !provider) {
+          await this.markManaged(boundActionId, "refused", boundGuard);
+          return this.fail(fresh, claim, "managed email dispatch is not configured");
+        }
         if (!provider) {
           return this.fail(fresh, claim, `No provider registered for "${fresh.provider}"`);
         }
 
         let receipt: { providerMessageId: string };
+        let managedDecision: ManagedEmailEffect | undefined;
         try {
           // 3. Decrypt (read-side) -----------------------------------------
           const to = await deps.openEncryptor.open(fresh.recipientSealed, {
@@ -140,6 +184,24 @@ export class DispatchMessage {
             return this.requeueRateLimited(fresh, claim);
           }
 
+          if (boundActionId) {
+            managedDecision = await evaluateManagedEmailDispatch({
+              repository: deps.agentActions?.repository,
+              reauthorize: deps.agentActions?.reauthorize,
+              idempotentAcceptance: provider.idempotentAcceptance === true,
+              idempotencyWindowMs: provider.idempotencyWindowMs,
+              now: deps.clock.now(),
+              outboxMessageId: fresh.id,
+              actionId: boundActionId,
+            });
+            if (managedDecision.effect === "unbound") {
+              return this.fail(fresh, claim, "managed email is not bound");
+            }
+            if (managedDecision.effect !== "proceed") {
+              return this.finishManaged(fresh, claim, managedDecision);
+            }
+          }
+
           // 7. Dispatch -----------------------------------------------------
           const dispatchable: DispatchableMessage = {
             id: fresh.id,
@@ -151,7 +213,22 @@ export class DispatchMessage {
           };
           receipt = await provider.send(dispatchable);
         } catch (err) {
-          return this.handleError(fresh, claim, err);
+          if (boundActionId && isUncertainProceed(managedDecision)) {
+            return this.fail(fresh, claim, "acceptance_ambiguous");
+          }
+          if (boundActionId && boundGuard && !managedDecision) {
+            await this.markManaged(boundActionId, "unavailable", boundGuard);
+            return this.handleError(fresh, claim, err);
+          }
+          const outcome = await this.handleError(fresh, claim, err);
+          if (boundActionId && boundGuard && isCertainProceed(managedDecision) && outcome.kind !== "skipped") {
+            await this.markManaged(
+              boundActionId,
+              outcome.kind === "failed" ? "failed" : "unavailable",
+              boundGuard,
+            );
+          }
+          return outcome;
         }
 
         // 8. Transition to `sent`. A lost claim or a later audit failure
@@ -168,6 +245,9 @@ export class DispatchMessage {
           true,
         );
         if (!wrote) return { kind: "skipped", reason: "claim lost" };
+        if (boundActionId && boundGuard) {
+          await this.markManaged(boundActionId, "accepted", boundGuard);
+        }
 
         try {
           await deps.audit.append({
@@ -188,6 +268,42 @@ export class DispatchMessage {
         return { kind: "sent", providerMessageId: receipt.providerMessageId };
       },
     );
+  }
+
+  /** Outbox transition for a managed decision that must not call the provider. */
+  private finishManaged(
+    message: Message,
+    claim: SendingClaim,
+    decision: ManagedEmailEffect,
+  ): Promise<DispatchOutcome> {
+    if (decision.effect === "unbound") {
+      return this.fail(message, claim, "managed email is not bound");
+    }
+    if (decision.effect === "unavailable") {
+      return this.handleError(message, claim, new Error("agent_action_unavailable"));
+    }
+    if (decision.effect === "stop") {
+      return this.fail(message, claim, decision.reason);
+    }
+    return this.fail(message, claim, "agent_action_refused");
+  }
+
+  private async markManaged(
+    actionId: string,
+    state: "refused" | "unavailable" | "failed" | "accepted",
+    guard: AgentActionDispatchGuard,
+  ): Promise<void> {
+    const repository = this.deps.agentActions?.repository;
+    if (!repository) return;
+    const states =
+      state === "accepted"
+        ? (["queued", "unavailable", "ambiguous"] as const)
+        : (["queued", "unavailable"] as const);
+    try {
+      await repository.update(actionId, { state }, { ...guard, states });
+    } catch (err) {
+      this.logWrite("managed email action status was not updated", actionId, err);
+    }
   }
 
   /**

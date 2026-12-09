@@ -11,6 +11,36 @@ Conventions for contributors and agents: [docs/contributing.md](./docs/contribut
 
 ### Added
 
+- Optional private agent actions. `createAgentActionFacade` on the primary
+  entry accepts `requestAction({ action, reference })` and
+  `getActionStatus({ id })` without an MCP SDK. The host binds principal,
+  tenant, and policy. Authorized actors share one canonical key. Refusal does
+  not disclose that row. Status omits recipient and body. Inbox rows live in
+  `outpost_inbox_messages`. Managed email is enqueued with `sendWithin` and
+  re-authorized on dispatch. `refuse` and `unavailable` do not call the
+  provider. A worker without the managed gate fails that mail closed.
+  Uncertain providers record `ambiguous` before send and are not retried
+  blindly. `send()` and `sendWithin` reject metadata `outpostManagedEmail`
+  and every idempotency key in the `opact1.` namespace. The host passes the
+  action id as `sendWithin` `managedActionId`. Managed enqueue uses that
+  namespace and returns an existing row only when the row is the same class
+  and names the same action. The action stores that message id only when it
+  does not already name another message. Dispatch state changes require the
+  bound message, the canonical occurrence, and the expected state in the same
+  write. Inbox `body_sealed` is an authenticated envelope bound to the inbox
+  message, tenant, and recipient. `send()` with `{ mode: "none" }` is unchanged.
+  An inbox write without a real encryptor fails closed and stores nothing.
+  `readInbox` opens only after tenant, recipient, expiry, and committed state
+  checks. A stdio write/status session does not receive the open key. Expired
+  inbox bodies are unreadable immediately. `tickRetention` redacts them in
+  batches and keeps the row. `createOutpost` resolves `retention.inboxTtlDays`
+  (default 30). The facade copies that value into `expires_at` for new rows
+  only. Backups taken
+  before redaction can still hold the previous envelope. A stdio MCP process
+  is a trusted host. Migration `drizzle/0003_agent_actions.sql` follows `0002`,
+  with snapshot `drizzle/meta/0003_snapshot.json`. It is additive. An
+  unpublished experimental inbox table that stored plaintext `body` is not
+  upgraded in place. Unmarked mail is unchanged.
 - Opt-in `encryption.mode: "ml-kem-768"` (ADR 0010). The default stays
   `{ mode: "none" }`, and `alg: "plain"` remains base64 of the UTF-8 body.
   The suite is `ml-kem-768-hkdf-sha256-aes-256-gcm`: ML-KEM-768 via

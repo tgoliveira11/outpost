@@ -1,0 +1,27 @@
+{
+  "name": "outpost-agent-mcp-private",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Opt-in stdio MCP for a trusted Outpost host. It does not send mail or open a network port.",
+  "engines": {
+    "node": ">=20"
+  },
+  "bin": {
+    "outpost-agent-mcp": "./src/cli.mjs"
+  },
+  "exports": {
+    ".": "./src/server.mjs"
+  },
+  "scripts": {
+    "test": "node --test test/*.test.mjs",
+    "test:outpost": "node --test test/outpost.e2e.mjs"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/server": "2.4.0",
+    "zod": "4.6.7"
+  },
+  "devDependencies": {
+    "@modelcontextprotocol/client": "2.4.0"
+  }
+}

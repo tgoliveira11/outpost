@@ -13,6 +13,7 @@ import type { Encryptor } from "./ports/crypto.js";
 import type { Clock, IdGenerator, Logger, Telemetry, RateLimiter } from "./ports/services.js";
 import type { TemplateRenderer } from "./ports/template.js";
 import type { MxResolver } from "./application/pipeline/domain-validation.js";
+import type { AgentActionRepository, AgentReauthorize } from "./ports/agent-actions.js";
 
 import { HmacRecipientHasher } from "./adapters/crypto/recipient-hasher.js";
 import {
@@ -113,6 +114,16 @@ export interface OutpostOptions extends ConfigOverrides {
   random?: () => number;
   /** Default audit actor for programmatic calls. Default "programmatic". */
   defaultActor?: string;
+
+  /**
+   * Managed-email dispatch gate. Pass the repository and `reauthorize` on the
+   * worker that holds the open encryptor. A managed row without this gate
+   * is not sent. Unmanaged mail ignores it.
+   */
+  agentActions?: {
+    repository?: AgentActionRepository;
+    reauthorize?: AgentReauthorize;
+  };
 }
 
 /**
@@ -175,6 +186,7 @@ export function createOutpost(options: OutpostOptions): Outpost {
       options.mxResolver ?? (config.domainValidation.mx ? new DnsMxResolver() : undefined),
     sanitizeHtml: options.sanitizeHtml,
     random: options.random ?? Math.random,
+    agentActions: options.agentActions,
   };
 
   return new Outpost(deps, options.defaultActor);

@@ -9,7 +9,7 @@ import {
   DEFAULT_DOMAIN_VALIDATION,
   type DomainValidationConfig,
 } from "./pipeline/domain-validation.js";
-import { DEFAULT_RETENTION, type RetentionPolicy } from "../domain/retention.js";
+import { assertInboxTtlDays, DEFAULT_RETENTION, type RetentionPolicy } from "../domain/retention.js";
 
 /**
  * Layered rate-limit budgets (TDR §3.2 step 4). Each is a token-bucket-style
@@ -62,7 +62,7 @@ export interface ConfigOverrides {
 export function resolveConfig(overrides: ConfigOverrides = {}): ResolvedConfig {
   return {
     retry: { ...DEFAULT_RETRY, ...overrides.retry },
-    retention: { ...DEFAULT_RETENTION, ...overrides.retention },
+    retention: normalizeRetention({ ...DEFAULT_RETENTION, ...overrides.retention }),
     sanitize: { ...DEFAULT_SANITIZE_LIMITS, ...overrides.sanitize },
     attachments: { ...DEFAULT_ATTACHMENT_POLICY, ...overrides.attachments },
     domainValidation: {
@@ -74,4 +74,9 @@ export function resolveConfig(overrides: ConfigOverrides = {}): ResolvedConfig {
     sendBatchSize: overrides.sendBatchSize ?? 50,
     staleSendingLeaseMs: overrides.staleSendingLeaseMs ?? 5 * 60 * 1000,
   };
+}
+
+function normalizeRetention(policy: RetentionPolicy): RetentionPolicy {
+  assertInboxTtlDays(policy.inboxTtlDays);
+  return policy;
 }
