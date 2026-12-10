@@ -1,6 +1,6 @@
 {
   "name": "@tgoliveira/outpost",
-  "version": "2.1.0",
+  "version": "2.1.1",
   "description": "A transactional outbox with pluggable transport for Next.js. Durable, auditable transactional email.",
   "keywords": [
     "outbox",

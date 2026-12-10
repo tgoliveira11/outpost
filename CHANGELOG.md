@@ -9,6 +9,8 @@ Conventions for contributors and agents: [docs/contributing.md](./docs/contribut
 
 ## [Unreleased]
 
+## [2.1.1] - 2026-12-10
+
 ### Changed
 
 - Document a synthetic ML-KEM-768 reproduction for the outbox, the inbox, and
