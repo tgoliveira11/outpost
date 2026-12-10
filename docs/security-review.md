@@ -10,7 +10,7 @@
 |---|---|
 | Code review (injection, DoS, authz, crypto, secrets) | **2 issues found and fixed** |
 | Runtime dependencies (`nodemailer`, `drizzle-orm`) | Historical peer bumps only. The core gate does not install optional peers. Current scope is [Dependency audit](#dependency-audit) below. |
-| Dev-tooling dependencies (vitest → vite dev server) | **Reviewed — non-exploitable, accepted** |
+| Dev-tooling dependencies (vitest → vite) | **Upgraded.** The earlier acceptance of the Vite dev-server advisories is retired. See [Dev-tooling dependencies](#dev-tooling-dependencies). |
 | Published artifact (`dist/`) | Production closure of the tarball is the shipped `zod` pin. Optional peers are not in that closure. |
 
 The 2026-06-29 review treated `npm audit --omit=dev` as the whole runtime
@@ -94,26 +94,19 @@ that script. Each application lockfile selects production versions.
   the profile are `@opentelemetry/api`, `react`, and `react-dom`, at the
   exact lockfile versions.
 
-### Dev-tooling dependencies — reviewed, non-exploitable
+### Dev-tooling dependencies
 
-After an `esbuild` override (`^0.25.0`) cleared the esbuild advisories, the
-findings left in this repository's own dev tree were in the **vitest → vite**
-chain. That triage is the dev tree, not the optional-peer profile:
-
-- `vite` ≤ 6.4.2: `server.fs.deny` bypass and `launch-editor` NTLMv2 disclosure.
-
-These are **not exploitable here** because:
-
-1. They affect the **Vite dev server**; this project never runs one — tests run
-   headless via `vitest run`, and the package is bundled with `tsup`/esbuild
-   (no `serve`).
-2. They are **Windows-specific**; CI runs on Linux.
-3. `vitest`/`vite` are **devDependencies** — the published package ships only
-   `dist/` (see `files` in `package.json`), so consumers never install them.
-
-Forcing the fix requires a `vitest` v4 major upgrade, which would risk the
-coverage configuration for no real security benefit. These are therefore
-accepted and tracked. Re-evaluate when upgrading the test toolchain.
+The 2026-06-29 review left the repository's own dev-tree findings in the
+vitest → vite chain and accepted them rather than take a Vitest 4 major. That
+acceptance is retired. `vitest` and `@vitest/coverage-v8` are pinned at
+4.1.12. The lockfile resolves `vite` at 8.4.2, inside Vitest 4's declared
+range. Coverage stays on the V8 provider, the same include and exclude lists,
+and the 90% thresholds. The `esbuild` override remains `^0.25.0`.
+`baseline-browser-mapping` is overridden to 2.11.43, which is inside the range
+`next@16.5.0` already allows. A full `npm audit` of this lockfile, including
+the dev tree, reports no known findings. These packages stay
+`devDependencies`; the published tarball still ships `dist/` and does not
+install them for consumers.
 
 > Core gate, exit code only: `npm audit --omit=dev --audit-level=high`.
 > `high` does not drop lower severities from the report. Count with

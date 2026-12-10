@@ -876,6 +876,15 @@ describe("webhook lifecycle + suppression feedback", () => {
     expect(await outpost.isSuppressed("j@example.com")).toBe(false);
   });
 
+  it("does not audit an unsuppress when the address was never listed", async () => {
+    const { outpost, repos } = setup();
+    expect(await outpost.unsuppress("absent@example.com")).toBe(false);
+    expect(repos.audit.events.some((event) => event.eventType === "unsuppressed")).toBe(false);
+    await outpost.suppress("listed@example.com", "manual", { note: "operator note", actor: "admin:test" });
+    expect(await outpost.unsuppress("listed@example.com", { actor: "admin:test" })).toBe(true);
+    expect(await outpost.unsuppress("listed@example.com")).toBe(false);
+  });
+
   it("records dispatch_started and still sends when that audit fails", async () => {
     const { outpost, repos } = setup();
     const { id } = await outpost.send({
@@ -1198,6 +1207,33 @@ describe("encryption at rest", () => {
     expect(repos.outbox.messages.get(id)!.bodySealed.alg).toBe("hybrid-rsa-aes-256-gcm");
     await outpost.tickSend();
     expect(provider.sent[0]!.message.body.text).toBe("hybrid secret");
+  });
+
+  it("asymmetric without a private key seals and refuses to open", async () => {
+    const { generateKeyPairSync } = await import("node:crypto");
+    const { publicKey } = generateKeyPairSync("rsa", {
+      modulusLength: 2048,
+      publicKeyEncoding: { type: "spki", format: "pem" },
+      privateKeyEncoding: { type: "pkcs8", format: "pem" },
+    });
+    const repos = inMemoryRepositories();
+    const provider = new FakeEmailProvider();
+    const outpost = createOutpost({
+      repositories: repos,
+      providers: [provider],
+      recipientHmacKey: HMAC_KEY,
+      encryption: { mode: "asymmetric", publicKey, keyId: "web-only" },
+    });
+    const { id } = await outpost.send({
+      idempotencyKey: "enc-web",
+      to: "web@example.com",
+      subject: "S",
+      text: "sealed only",
+    });
+    expect(repos.outbox.messages.get(id)!.bodySealed.alg).toBe("hybrid-rsa-aes-256-gcm");
+    await outpost.tickSend();
+    expect(provider.sent).toHaveLength(0);
+    expect((await outpost.get(id)).state).not.toBe("sent");
   });
 });
 

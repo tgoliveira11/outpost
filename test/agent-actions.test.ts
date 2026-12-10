@@ -514,6 +514,52 @@ describe("agent actions", () => {
     expect(store.inbox.size).toBe(0);
   });
 
+  it("rejects managed email fields that are not strings", async () => {
+    const store = new InMemoryAgentActionRepository();
+    const invalid: Array<Record<string, unknown>> = [
+      { to: "  " },
+      { to: 1 },
+      { subject: 1 },
+      { html: 1 },
+      { text: 1 },
+      { provider: 1 },
+      { idempotencyKey: 1 },
+    ];
+    for (const [index, patch] of invalid.entries()) {
+      const facade = sealedFacade(store, {
+        principalId: "actor-a",
+        tenantId: "tenant-1",
+        resolve: async () => ({
+          decision: "allow",
+          occurrenceId: `occ-bad-mail-${index}`,
+          channel: "email",
+          email: { ...emailInput(), ...patch } as EnqueueInput,
+        }),
+        authorize: async () => "allow",
+        authorizeInbox: async () => "allow",
+        enqueueEmail: async () => {
+          throw new Error("enqueue should not run");
+        },
+      });
+      await expect(facade.requestAction({ action: "notify", reference: "order-1" })).rejects.toThrow(
+        /managed email/,
+      );
+    }
+  });
+
+  it("treats a missing action repository as an unbound managed send", async () => {
+    await expect(
+      evaluateManagedEmailDispatch({
+        repository: undefined,
+        reauthorize: undefined,
+        idempotentAcceptance: false,
+        now: new Date("2026-01-01T00:00:00.000Z"),
+        outboxMessageId: "11111111-1111-4111-8111-111111111111",
+        actionId: "22222222-2222-4222-8222-222222222222",
+      }),
+    ).resolves.toEqual({ effect: "unbound" });
+  });
+
   it("withholds status and inbox rows when authorization is temporarily unavailable", async () => {
     const store = new InMemoryAgentActionRepository();
     let inboxQueries = 0;
