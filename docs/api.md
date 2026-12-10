@@ -515,3 +515,12 @@ for new rows. `drizzle/0003_agent_actions.sql` is in the git tag and is not
 inside the npm tarball. Generate the same tables from the published
 `@tgoliveira/outpost/drizzle` schema, or apply that SQL after `0002`. An
 existing email database does not need `0003` until it uses agent actions.
+
+A git checkout can run the synthetic split in
+[examples/ml-kem-mcp](./examples/ml-kem-mcp/README.md). The stdio host seals
+the outbox with `encryption.mode: "ml-kem-768"` and no decapsulation key.
+The worker holds the matching private key. The inbox uses
+`MlKem768SealEncryptor` and `MlKem768OpenEncryptor` with a different key id.
+The inbox private key is only on the authorized reader. That directory is
+not in the npm tarball. Node.js 24.7 or newer is required for the native KEM.
+The launcher itself still starts on Node.js 20.

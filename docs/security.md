@@ -138,6 +138,14 @@ do not include the body or key bytes. Decapsulation of a wrong ciphertext
 of the right length returns a different shared secret and does not throw.
 The GCM tag is the check.
 
+The stdio host and the inbox use separate pairs. The host passes only the
+email encapsulation key to `createOutpost`. The worker passes
+`decapsulationKeys` for that same `activeKeyId`. Inbox `inboxSeal` is a
+`MlKem768SealEncryptor` with another key id, and `inboxOpen` is a
+`MlKem768OpenEncryptor` held by the authorized reader. A short reproduction
+is [examples/ml-kem-mcp](./examples/ml-kem-mcp/README.md). It is not in the
+npm tarball.
+
 ### Explicit transition
 
 `migrateSeals` is the only reseal. `send` and `tickSend` do not rewrite

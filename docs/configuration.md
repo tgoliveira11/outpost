@@ -134,6 +134,10 @@ Subject, metadata, `lastError`, state, timestamps, provider, the
 idempotency key, and the recipient HMAC stay in the clear in every mode.
 The provider still receives the address and the body in the clear. A
 backup from before a row is resealed is not covered by the new suite.
+A synthetic stdio split, with a separate inbox pair, is
+[examples/ml-kem-mcp](./examples/ml-kem-mcp/README.md). That directory is not
+in the npm tarball. Its short `inboxTtlDays` applies only to rows that process
+inserts. The default remains 30.
 
 ## Rate limits (`RateLimitConfig`)
 

@@ -9,6 +9,14 @@ Conventions for contributors and agents: [docs/contributing.md](./docs/contribut
 
 ## [Unreleased]
 
+### Changed
+
+- Document a synthetic ML-KEM-768 reproduction for the outbox, the inbox, and
+  the stdio host in `docs/examples/ml-kem-mcp`. That directory is not part of
+  the npm tarball. The product default `inboxTtlDays` stays 30. The example
+  sets a short positive value so the retention order can be observed without
+  waiting for the production age.
+
 ## [2.1.0] - 2026-12-10
 
 ### Added
