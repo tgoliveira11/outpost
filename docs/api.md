@@ -31,7 +31,7 @@ send(input: EnqueueInput, opts?: { actor?: string }): Promise<EnqueueResult>
 | `subject?` | `string` | Overrides a template's subject if both are present. |
 | `html?` / `text?` | `string` | Raw body (at least one of html/text non-empty). |
 | `provider?` | `string` | Override the default provider for this message. |
-| `metadata?` | `Record<string, unknown>` | Clear, queryable. **Never put PII here.** |
+| `metadata?` | `Record<string, unknown>` | Clear, queryable. **Never put PII here.** `outpostManagedEmail` is reserved. `send()` and HTTP `POST /messages` reject it. |
 | `scheduledFor?` | `Date` | Phase 2 scheduling; the worker won't claim it until then. |
 
 `EnqueueResult`: `{ id, state, idempotencyKey, deduplicated }`. `deduplicated` is
@@ -46,6 +46,80 @@ const r = await outpost.send({
   html: "<p>Thanks!</p>",
 });
 // { id: "…", state: "queued", idempotencyKey: "order-1234-receipt", deduplicated: false }
+```
+
+### `sendWithin(input, scope, opts?)`
+
+Same enqueue as `send`: persist `queued`, return `EnqueueResult`, do not call
+the provider. `createOutpost` and `send` are unchanged. Clock, encryptor,
+hasher, rate limiter, templates, and the rest of the client config stay on
+this instance. The worker (`tickSend` or the poll loop) stays outside the
+host transaction and runs after commit.
+
+```ts
+sendWithin(
+  input: EnqueueInput,
+  scope: EnqueuePersistenceScope,
+  opts?: { actor?: string; managedActionId?: string },
+): Promise<EnqueueResult>
+```
+
+`opts.managedActionId` is the host binding for one agent action the caller just
+created. It is the only way to store `metadata.outpostManagedEmail`. A reserved
+key already present on `input.metadata` is still rejected. `send()` and
+`sendWithin` also reject an idempotency key in the `opact1.` namespace.
+`send()` has no `managedActionId` option. Dispatch updates that action only
+when the same write still sees this outbox id, the canonical occurrence, and a
+state that this transition allows.
+
+`EnqueuePersistenceScope` is exported from `@tgoliveira/outpost`:
+
+```ts
+interface EnqueuePersistenceScope {
+  readonly outbox: OutboxRepository;
+  readonly suppressions: SuppressionRepository;
+  readonly audit: AuditRepository;
+}
+```
+
+`scope` is required. All three ports are required. There is no fallback to
+the repositories on the root client. A missing port throws
+`sendWithin requires outbox, suppressions, and audit on the explicit scope`
+before enqueue. The caller builds only `DrizzleOutboxRepository`,
+`DrizzleSuppressionRepository`, and `DrizzleAuditRepository` on the host
+transaction handle and passes them in.
+
+Atomicity is the host transaction only when those three ports share that
+handle. A nested Drizzle `db.transaction()` on that handle is a savepoint.
+Outpost still only enqueues. It does not promise synchronous effects outside
+that transaction, and it does not roll back application quota or other
+caller-side side effects. A custom adapter or other integration must give
+the three ports the same consistency the caller needs. Ports on different
+handles are not one commit.
+
+```ts
+import {
+  DrizzleAuditRepository,
+  DrizzleOutboxRepository,
+  DrizzleSuppressionRepository,
+} from "@tgoliveira/outpost/drizzle";
+
+await db.transaction(async (tx) => {
+  await tx.update(tickets).set({ state: "closed" }).where(eq(tickets.id, ticketId));
+  await outpost.sendWithin(
+    {
+      idempotencyKey: `support-agent:ticket-confirmation:1:${ticketId}`,
+      to: "agent-notify@example.test",
+      template: { id: "ticket-confirmation", version: 1, vars: { ticketId } },
+    },
+    {
+      outbox: new DrizzleOutboxRepository(tx),
+      suppressions: new DrizzleSuppressionRepository(tx),
+      audit: new DrizzleAuditRepository(tx),
+    },
+  );
+});
+await outpost.tickSend();
 ```
 
 ### `get(id)`
@@ -261,6 +335,71 @@ const { secret } = await outpost.keys.create({ label: "ci", scopes: ["messages:s
 // `secret` (opk_…) is shown ONCE — store it now; only a hash is persisted.
 await outpost.keys.revoke(keyId); // takes effect immediately
 ```
+
+### Agent actions
+
+`createAgentActionFacade` is exported from `@tgoliveira/outpost`. It does not
+load an MCP SDK. The trusted host binds `principalId`, `tenantId`, `resolve`,
+`authorize`, and `authorizeInbox`. The model-facing calls are
+`requestAction({ action, reference })` and `getActionStatus({ id })`.
+
+`resolve` returns `refuse`, `unavailable`, or `allow` with an occurrence id
+and either an inbox body or email fields taken from trusted data. The
+canonical key is `tenantId`, action, and occurrence id, so authorized actors
+share one row. A refusal does not look up that key and does not return its id.
+Status is `{ id?, state, channel? }` with no recipient, subject, or body.
+
+The action row, the sealed inbox row, and the committed state are written
+before `requestAction` returns. There is no cancel API after that commit.
+Pass `outpost.deps.config.retention`, the policy `createOutpost` resolved.
+That object's `inboxTtlDays` is the only inbox age. It is copied into
+`expires_at` for the new row. A later change does not move a deadline already
+stored. `readInbox` checks
+`authorizeInbox` before it queries, then filters by the bound tenant and the
+recipient ref. Inbox storage is `body_sealed`, an authenticated envelope from
+the host `inboxSeal` encryptor, bound to the inbox id, tenant, and recipient.
+`alg: "plain"` and a missing encryptor fail closed before any inbox row is
+written. Email `{ mode: "none" }` is unchanged. `inboxOpen` is required to
+read. A stdio write/status session omits it. `readInbox` opens only when the
+action is `committed` for that tenant and recipient and `expiresAt` is still
+in the future. A wrong key, a rotated key that is no longer on the ring, or a
+mismatched context returns no body and no error detail. `createOutpost`
+defaults `inboxTtlDays` to 30. At the stored `expires_at` the body is unreadable, before
+`tickRetention` replaces the envelope with `{ alg: "redacted", ciphertext: "" }`.
+The row stays, so a repeated action does not write a new body. A backup, WAL,
+or replica from before that redaction can still contain the previous envelope.
+Keep encryption keys outside that backup.
+
+Email uses `enqueueEmail(input, { actionId })`. The host passes `actionId` to
+`sendWithin(..., { managedActionId })` on `createDrizzleSendScope(tx)`, with
+`createDrizzleAgentScope(tx)` from `@tgoliveira/outpost/drizzle` on that same
+handle. Do not put `outpostManagedEmail` on `input.metadata`; `send()` and
+`sendWithin` reject that key. Rollback of the handle removes the action, the
+inbox row, and the outbox row. `sendWithin` still does not call the provider.
+
+The occurrence key joins base64url encodings of `tenantId`, the action, and
+the occurrence id. Managed enqueue stores `opact1.` plus that key as the
+outbox idempotency key. `send()` and `sendWithin` reject every key in that
+namespace. A repeated managed enqueue returns the existing message only when
+that row already uses this reserved key and names this action. Any other row
+is left unchanged, the new action is marked `failed`, and its `messageId`
+stays null. A successful enqueue sets `messageId` only when it is still null
+or already that message id.
+
+On dispatch, the worker loads the action named by
+`outpostManagedEmail: { actionId }` and continues only when that row's
+`messageId` is this outbox id and `canonicalKey` is the occurrence key. Until
+that match, it does not call `reauthorize` and it does not change any action.
+A match re-runs `agentActions.reauthorize`. `refuse` and `unavailable` do not
+call the provider. `unavailable` retries until the normal attempt cap. A
+missing `reauthorize` on a matched row refuses that action and fails the
+outbox closed. Resend sets `idempotentAcceptance`. Other providers are
+uncertain: the action moves to `ambiguous` before send, a later claim does not
+send, and a provider error leaves `ambiguous` instead of a blind retry. That
+is not exactly-once. Unmarked mail ignores the gate.
+
+The stdio MCP process, when used, is a trusted host. It is not a network
+service and it does not accept tenant, recipient, or body from the model.
 
 ---
 

@@ -52,7 +52,7 @@ class DeferredRetentionWorker extends RetentionWorker {
     }
     if (this.blocking) await this.hold;
     if (err) throw err;
-    return { operationalProcessed: 0, auditDeleted: 0, redacted: true };
+    return { operationalProcessed: 0, inboxRedacted: 0, auditDeleted: 0, redacted: true };
   }
 }
 

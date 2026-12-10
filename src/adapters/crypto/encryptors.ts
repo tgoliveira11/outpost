@@ -30,6 +30,15 @@ import type { Sealed } from "../../domain/message.js";
 const PLAIN_ALG = "plain";
 
 function aadBytes(context: SealContext): Buffer {
+  if (context.column === "inbox") {
+    if (!context.messageId || !context.tenantId || !context.recipientRef) {
+      throw new Error("inbox seal context is required");
+    }
+    return Buffer.from(
+      `inbox:${context.messageId}:${encodeURIComponent(context.tenantId)}:${encodeURIComponent(context.recipientRef)}`,
+      "utf8",
+    );
+  }
   return Buffer.from(`${context.messageId}:${context.column}`, "utf8");
 }
 

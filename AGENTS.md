@@ -8,7 +8,12 @@
 ## What Outpost is (and is not)
 
 Outpost is a **transactional outbox with a pluggable transport layer**. Email is
-the only transport in v1. It is **not** an email client and **not** a marketing
+the only provider transport in v1. Optional agent actions may also store an
+in-app inbox. That inbox body is an authenticated envelope from the existing
+encryptors. `{ mode: "none" }` still sends email and is rejected for an inbox
+write. Inbox retention defaults to 30 days. A stdio MCP process is a trusted
+host, does not receive the inbox open key, and is not a published npm export.
+It is **not** an email client and **not** a marketing
 platform. Its job is to guarantee a message is **persisted before it is sent**,
 **deduplicated on the idempotency key**, **auditable**, **lifecycle-tracked** via provider
 webhooks, **reputation-safe** (suppression list), and **provider-agnostic**

@@ -227,6 +227,18 @@ export interface SuppressionRepository {
   list(limit: number, offset: number): Promise<SuppressionEntry[]>;
 }
 
+/**
+ * Persistence ports `EnqueueMessage` reads and writes. Pass repositories
+ * built on the host Drizzle handle (`OutpostDb`, including a transaction).
+ * Nested `db.transaction()` in the Drizzle outbox is a savepoint on that
+ * handle. `sendWithin` does not fill a missing port from the root client.
+ */
+export interface EnqueuePersistenceScope {
+  readonly outbox: OutboxRepository;
+  readonly suppressions: SuppressionRepository;
+  readonly audit: AuditRepository;
+}
+
 export interface AuditRepository {
   append(event: NewAuditEvent): Promise<AuditEvent>;
   listForMessage(messageId: string): Promise<AuditEvent[]>;

@@ -51,6 +51,18 @@ statement.
 - Cost: redacted rows still occupy storage (audit metadata is retained for its
   own, longer TTL); true deletion requires opting out of `redactOnPurge`.
 
+## Amendment (2026-12-09)
+
+Inbox bodies join this worker. `createOutpost` resolves `retention.inboxTtlDays`
+(default 30). The facade copies that resolved value into `expires_at` for the
+new row only. That deadline does not wait for the email webhook window.
+Changing the policy later does not move deadlines already stored.
+The body is unreadable at the stored `expires_at`
+even before the sweep. The sweep replaces `body_sealed` with
+`{ alg: "redacted", ciphertext: "" }` and keeps the row so the action can still
+deduplicate. A backup, WAL, or replica from before that write can still hold
+the previous envelope. Encryption keys stay outside that backup.
+
 ## Alternatives considered
 
 - **Hard-delete on expiry.** Loses the audit trail and risks purging before the

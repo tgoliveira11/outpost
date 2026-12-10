@@ -8,5 +8,7 @@
 export * from "./schema.js";
 export * from "./db.js";
 export * from "./repositories.js";
+export * from "./send-scope.js";
+export * from "./agent-actions.js";
 export * from "./config-override-repository.js";
 export * from "./mappers.js";

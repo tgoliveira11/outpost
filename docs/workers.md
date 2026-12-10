@@ -130,9 +130,19 @@ conservative:
   and the recipient HMAC survive — satisfying data minimization without
   destroying the audit trail. Set `redactOnPurge: false` to hard-delete.
 - Redaction is idempotent (already-redacted rows are skipped) and runs in
-  batches of `batchSize` to keep table locks short. After a full batch the
-  worker waits `batchPauseMs` (default 50) before the next claim. A short
-  batch does not wait.
+  batches of `batchSize` to keep table locks short. After a full outbox, inbox,
+  or audit batch the worker waits `batchPauseMs` (default 50). An empty batch
+  ends that loop, including when `batchSize` is not a positive finite number
+  and the call returns no rows. A short batch does not wait.
+- When `agentActions.repository` is set, the same cycle redacts inbox rows
+  whose `expires_at` is at or before the clock. The body becomes unreadable at
+  that instant even if this sweep has not run. Redaction keeps the row.
+  The facade copies `inboxTtlDays` from `createOutpost`'s resolved retention
+  policy into `expires_at` for that insert. The default is 30. A later policy
+  change applies only to new rows. The age does not use the webhook window.
+  The inbox loop uses the same empty-batch stop as the outbox loop. A
+  repository without `redactExpiredInbox` makes the cycle throw before it
+  writes. A backup taken before redaction can still hold the envelope.
 - Audit events have an independent, longer TTL (`auditTtlDays`, default 365).
   The shipped audit repositories wait the same `batchPauseMs` after a full
   delete batch. A custom repository may ignore that optional argument. Webhook

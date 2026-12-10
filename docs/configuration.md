@@ -193,11 +193,12 @@ then full-jitter (random in `[0, that]`).
 | Field | Default | Description |
 |---|---|---|
 | `operationalTtlDays` | `30` | Age after which a terminal outbox row's PII may be purged. |
+| `inboxTtlDays` | `30` | Resolved by `createOutpost` and passed to the facade as `deps.config.retention`. The value is copied into `expires_at` for rows inserted after that. A later edit does not move deadlines already stored. The body is unreadable at the stored instant. The worker redacts from `expires_at`. It does not use the webhook window. A non-positive value is rejected. |
 | `auditTtlDays` | `365` | Age after which audit events may be deleted. |
 | `redactOnPurge` | `true` | When true, purge **redacts** PII (keeps the row + metadata + HMAC); when false it deletes the row. |
 | `webhookWindowHours` | `72` | Grace window after a terminal state during which an outbox row is NOT purged, so late delivery/bounce webhooks can still arrive. The same cutoff deletes webhook rows of every disposition. |
 | `batchSize` | `1000` | Rows redacted/deleted per batch, to avoid long table locks. |
-| `batchPauseMs` | `50` | Wait after a full outbox or audit batch before the next one. A short batch does not wait. A non-finite or non-positive value does not wait. |
+| `batchPauseMs` | `50` | Wait after a full outbox, inbox, or audit batch before the next one. A short batch does not wait. A non-finite or non-positive value does not wait. |
 
 ### Sanitize limits
 

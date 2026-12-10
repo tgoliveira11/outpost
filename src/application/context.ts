@@ -17,6 +17,7 @@ import type {
 import type { TemplateRenderer } from "../ports/template.js";
 import type { MxResolver } from "./pipeline/domain-validation.js";
 import type { ResolvedConfig } from "./config.js";
+import type { AgentActionRepository, AgentReauthorize } from "../ports/agent-actions.js";
 
 /**
  * The dependency container the use cases receive (composed at the edge by
@@ -65,4 +66,13 @@ export interface CoreDeps {
   readonly sanitizeHtml?: (html: string) => string;
   /** Random sample in [0,1) for retry jitter. Injected for testability. */
   readonly random: () => number;
+
+  /**
+   * Worker-only reauthorization for managed email. Omit on a process that
+   * must not dispatch those rows. Absence fails closed before the provider.
+   */
+  readonly agentActions?: {
+    readonly repository?: AgentActionRepository;
+    readonly reauthorize?: AgentReauthorize;
+  };
 }

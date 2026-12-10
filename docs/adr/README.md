@@ -33,6 +33,6 @@ updated to point at it). Numbers are stable.
 | [0005](./0005-encryption-at-rest-not-e2e.md) | Encryption-at-rest (not E2E); keys in KMS; asymmetric least-privilege split. | `HybridSealEncryptor` / `HybridOpenEncryptor`, `AesGcmEncryptor` |
 | [0010](./0010-ml-kem-768-at-rest.md) | Opt-in ML-KEM-768 at rest. Default stays `none`. No new SQL. Strict opener. Explicit seal migration. | `mode: "ml-kem-768"`, `migrateSeals`, ADR 0010 |
 | [0006](./0006-recipient-encrypted-plus-hmac.md) | Recipient stored as encrypted value + searchable keyed HMAC. | `HmacRecipientHasher`, `recipient_hmac` column |
-| [0007](./0007-retention-redact-keep-audit.md) | Retention = redact PII, keep audit; act on terminal + aged rows only. | `RetentionPolicy`, `RetentionWorker`, `claimTerminalForPurge` |
-| [0008](./0008-channel-agnostic-core-email-only.md) | Channel-agnostic core, email-only in v1. | `EmailProvider` port, channel-agnostic domain |
+| [0007](./0007-retention-redact-keep-audit.md) | Retention = redact PII, keep audit; act on terminal + aged rows only. New inbox `expires_at` is copied from the resolved `retention.inboxTtlDays`. | `RetentionPolicy`, `RetentionWorker`, `redactExpiredInbox` |
+| [0008](./0008-channel-agnostic-core-email-only.md) | Channel-agnostic core, email-only provider in v1. Optional inbox is not a second transport. | `EmailProvider` port, sealed inbox store |
 | [0009](./0009-trusted-publishing-provenance.md) | Trusted publishing (OIDC) + provenance for npm releases. | `publishConfig.provenance`, GitHub Actions OIDC |

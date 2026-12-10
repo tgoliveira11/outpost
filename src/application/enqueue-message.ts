@@ -2,6 +2,15 @@ import type { CoreDeps } from "./context.js";
 import type { Message, MessageBody } from "../domain/message.js";
 import { ValidationError } from "../domain/errors.js";
 import {
+  AGENT_EMAIL_IDEMPOTENCY_PREFIX,
+  MANAGED_EMAIL_METADATA_KEY,
+  assertManagedActionId,
+  assertPublicIdempotencyKey,
+  assertPublicMetadata,
+  isReservedAgentIdempotencyKey,
+  readManagedEmailActionId,
+} from "../domain/agent-action.js";
+import {
   sanitizeSubject,
   sanitizeRecipient,
   assertBodyWithinLimits,
@@ -60,6 +69,54 @@ export class EnqueueMessage {
   constructor(private readonly deps: CoreDeps) {}
 
   async execute(input: EnqueueInput, actor: string): Promise<EnqueueResult> {
+    assertPublicMetadata(input.metadata);
+    assertPublicIdempotencyKey(input.idempotencyKey);
+    return this.persist(input, actor);
+  }
+
+  /**
+   * Host path for one managed action. Caller metadata still cannot carry the
+   * reserved key. This method writes `{ actionId }` itself. Dispatch ignores
+   * that marker until the action row names this message and its occurrence.
+   */
+  async executeForManagedAction(
+    input: EnqueueInput,
+    actor: string,
+    actionId: string,
+  ): Promise<EnqueueResult> {
+    assertPublicMetadata(input.metadata);
+    const boundId = assertManagedActionId(actionId);
+    if (
+      typeof input.idempotencyKey !== "string" ||
+      input.idempotencyKey !== input.idempotencyKey.trim() ||
+      !input.idempotencyKey.startsWith(AGENT_EMAIL_IDEMPOTENCY_PREFIX)
+    ) {
+      throw new ValidationError("managed email idempotency key is required");
+    }
+    const written = await this.persist(
+      {
+        ...input,
+        metadata: {
+          ...(input.metadata ?? {}),
+          [MANAGED_EMAIL_METADATA_KEY]: { actionId: boundId },
+        },
+      },
+      actor,
+    );
+    if (!written.deduplicated) return written;
+    const existing = await this.deps.outbox.findById(written.id);
+    const sameAction = existing !== null && readManagedEmailActionId(existing.metadata) === boundId;
+    const sameClass =
+      existing !== null &&
+      existing.idempotencyKey === input.idempotencyKey &&
+      isReservedAgentIdempotencyKey(existing.idempotencyKey);
+    if (!sameAction || !sameClass) {
+      throw new ValidationError("managed email idempotency key is already in use");
+    }
+    return written;
+  }
+
+  private async persist(input: EnqueueInput, actor: string): Promise<EnqueueResult> {
     const { deps } = this;
     return deps.telemetry.span("outpost.enqueue", { idempotencyKey: input.idempotencyKey }, async () => {
       if (!input.idempotencyKey || input.idempotencyKey.trim() === "") {

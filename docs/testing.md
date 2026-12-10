@@ -151,7 +151,12 @@ describe("send → tick → webhook", () => {
   does not report those commands as run.
 - **Retention:** use a `FakeClock`, set short TTLs
   (`retention: { operationalTtlDays: 1, webhookWindowHours: 1, … }`),
-  `clock.advance(...)`, then `tickRetention()`.
+  `clock.advance(...)`, then `tickRetention()`. Inbox expiry uses the same
+  clock. Pass `outpost.deps.config.retention` into the facade. Advance to one
+  millisecond before `expiresAt`, then to that instant. A second
+  `createOutpost({ retention: { inboxTtlDays } })` changes only rows inserted
+  afterward. Advance to `expiresAt` before the sweep and the
+  body is already unreadable. The sweep then redacts `body_sealed`.
 
 Run the suite with:
 

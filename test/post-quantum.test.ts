@@ -427,6 +427,36 @@ describe("post-quantum envelope with an injected kem", () => {
     }
     expect(rejected).toBe(true);
   });
+
+  it("binds an injected inbox envelope to the tenant and recipient", async () => {
+    const { seal, open } = pair();
+    const context = {
+      messageId: "inbox-1",
+      column: "inbox" as const,
+      tenantId: "tenant-1",
+      recipientRef: "user-1",
+    };
+    const sealed = await seal.seal("inbox notice", context);
+    expect(sealed.bound).toBe(true);
+    expect(JSON.stringify(sealed)).not.toContain("inbox notice");
+    expect(await open.open(sealed, context)).toBe("inbox notice");
+    await rejectsExact(
+      () => open.open(sealed, { ...context, recipientRef: "user-2" }),
+      "ml-kem-768 open failed",
+    );
+    await rejectsExact(
+      () => open.open(sealed, { messageId: "inbox-1", column: "body" }),
+      "ml-kem-768 open failed",
+    );
+    await rejectsExact(
+      () => seal.seal("inbox notice", { messageId: "inbox-1", column: "inbox", tenantId: "tenant-1" }),
+      "ml-kem-768 seal failed",
+    );
+    await rejectsExact(
+      () => seal.seal("inbox notice", { messageId: "", column: "inbox", tenantId: "tenant-1", recipientRef: "user-1" }),
+      "ml-kem-768 seal failed",
+    );
+  });
 });
 
 describe("legacy algorithm reader", () => {
@@ -1204,5 +1234,26 @@ describe.skipIf(!nativeMlKem)("native ML-KEM-768", () => {
     expect(provider.sent).toHaveLength(0);
     expect((await web.get(id)).lastError).toBe("ml-kem-768 seal encryptor cannot open");
     expect((await web.deps.outbox.findById(id))!.bodySealed.alg).toBe(SUITE);
+  });
+
+  it("binds an inbox envelope to the tenant and recipient", async () => {
+    const { publicKey, privateKey } = generated();
+    const seal = new MlKem768SealEncryptor(publicKey, ACTIVE);
+    const open = new MlKem768OpenEncryptor([{ keyId: ACTIVE, privateKey }]);
+    const context = {
+      messageId: "inbox-1",
+      column: "inbox" as const,
+      tenantId: "tenant-1",
+      recipientRef: "user-1",
+    };
+    const sealed = await seal.seal("inbox notice", context);
+    expect(sealed.alg).toBe(SUITE);
+    expect(sealed.bound).toBe(true);
+    expect(JSON.stringify(sealed)).not.toContain("inbox notice");
+    expect(await open.open(sealed, context)).toBe("inbox notice");
+    await expect(open.open(sealed, { ...context, recipientRef: "user-2" })).rejects.toThrow();
+    await expect(open.open(sealed, { messageId: "inbox-1", column: "body" })).rejects.toThrow();
+    const rotated = new MlKem768OpenEncryptor([{ keyId: "other-key", privateKey }]);
+    await expect(rotated.open(sealed, context)).rejects.toThrow();
   });
 });

@@ -9,16 +9,23 @@ import type { Sealed } from "../domain/message.js";
  * the open-capable one (private key). Compromising the web API therefore can
  * never read plaintext bodies back.
  */
-/** Column a sealed value is bound to. The address and the body are not part of this. */
-export type SealColumn = "recipient" | "body";
+/**
+ * Column a sealed value is bound to. The address and the body are not part of this.
+ * `inbox` is a separate column from the email recipient and body.
+ */
+export type SealColumn = "recipient" | "body" | "inbox";
 
 /**
- * Binds a new ciphertext to one outbox row and one column.
- * Omit it and seal/open keep the previous behavior, so an older envelope still opens.
+ * Binds a new ciphertext to one row and one column.
+ * Omit it and an email seal/open keeps the previous behavior, so an older
+ * envelope still opens. An inbox seal requires `tenantId` and `recipientRef`.
+ * Those fields are not part of an email envelope.
  */
 export interface SealContext {
   readonly messageId: string;
   readonly column: SealColumn;
+  readonly tenantId?: string;
+  readonly recipientRef?: string;
 }
 
 export interface Encryptor {
