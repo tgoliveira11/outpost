@@ -106,6 +106,43 @@ describe("Resend webhook verification (Svix)", () => {
 
     expect((await verifySigned({ type: "email.complained", data: { email_id: "e3" } }))?.type).toBe("complained");
     expect((await verifySigned({ type: "email.opened", data: { email_id: "e4" } }))?.type).toBe("opened");
+    const failed = await verifySigned({
+      type: "email.failed",
+      created_at: "2026-01-01T00:00:00.000Z",
+      data: { email_id: "e7" },
+    });
+    expect(failed?.type).toBe("failed");
+    expect(failed?.occurredAt?.toISOString()).toBe("2026-01-01T00:00:00.000Z");
+    expect(failed?.recipient).toBeUndefined();
+  });
+
+  it("accepts a bare signature token and reads headers supplied as arrays", async () => {
+    const body = JSON.stringify({ type: "email.delivered", data: { email_id: "e8", to: ["x@y.com"] } });
+    const id = "msg_plain";
+    const ts = "1700000000";
+    const signature = sign(SECRET, id, ts, body).replace(/^v1,/, "");
+    const bare = await provider.verifyWebhook({
+      headers: { "svix-id": id, "svix-timestamp": ts, "svix-signature": signature },
+      rawBody: body,
+    });
+    expect(bare?.providerMessageId).toBe("e8");
+    await expect(
+      provider.verifyWebhook({
+        headers: { "svix-id": id, "svix-timestamp": ts, "svix-signature": "not-a-signature" },
+        rawBody: body,
+      }),
+    ).rejects.toThrow(/signature mismatch/i);
+    await expect(
+      provider.verifyWebhook({
+        headers: { "svix-id": [], "svix-timestamp": ts, "svix-signature": `v1,${signature}` },
+        rawBody: body,
+      }),
+    ).rejects.toThrow(/Missing Svix/);
+    const event = await provider.verifyWebhook({
+      headers: { "svix-id": [id], "svix-timestamp": [ts], "svix-signature": [sign(SECRET, id, ts, body)] },
+      rawBody: body,
+    });
+    expect(event?.providerMessageId).toBe("e8");
   });
 
   it("returns null for ignored event names and still rejects other unmapped names", async () => {

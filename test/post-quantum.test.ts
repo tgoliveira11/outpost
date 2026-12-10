@@ -457,6 +457,136 @@ describe("post-quantum envelope with an injected kem", () => {
       "ml-kem-768 seal failed",
     );
   });
+
+  it("rejects key material and kem failures without echoing the input", async () => {
+    const kem = recordingKem();
+    const { publicKey, privateKey } = generateKeyPairSync("rsa", { modulusLength: 2048 });
+    const publicPem = publicKey.export({ type: "spki", format: "pem" }).toString();
+    const privatePem = privateKey.export({ type: "pkcs8", format: "pem" }).toString();
+    const publicDer = publicKey.export({ type: "spki", format: "der" }) as Buffer;
+    const privateDer = privateKey.export({ type: "pkcs8", format: "der" }) as Buffer;
+    const rejectedSeal = [
+      () => new MlKem768SealEncryptor(Buffer.from("not-spki"), ACTIVE, kem),
+      () => new MlKem768SealEncryptor({ der: publicDer, encoding: "pkcs8" }, ACTIVE, kem),
+      () => new MlKem768SealEncryptor({ der: "nope" as unknown as Buffer, encoding: "spki" }, ACTIVE, kem),
+      () => new MlKem768SealEncryptor({ encoding: "spki" } as never, ACTIVE, kem),
+      () => new MlKem768SealEncryptor(publicPem, ACTIVE, kem),
+      () => new MlKem768SealEncryptor(publicDer, ACTIVE, kem),
+      () => new MlKem768SealEncryptor(7 as never, ACTIVE, kem),
+      () => new MlKem768SealEncryptor({ type: "public" } as never, ACTIVE, kem),
+    ];
+    for (const attempt of rejectedSeal) {
+      await rejectsExact(attempt, "ml-kem-768 key was rejected");
+    }
+    const rejectedOpen = [
+      () => new MlKem768OpenEncryptor(undefined as never, kem),
+      () => new MlKem768OpenEncryptor([undefined as never], kem),
+      () => new MlKem768OpenEncryptor([{ keyId: " ", privateKey: structuralKey("private") }], kem),
+      () => new MlKem768OpenEncryptor([{ keyId: ACTIVE, privateKey: undefined as never }], kem),
+      () => new MlKem768OpenEncryptor([{ keyId: ACTIVE, privateKey: privatePem }], kem),
+      () => new MlKem768OpenEncryptor([{ keyId: ACTIVE, privateKey: privateDer }], kem),
+      () => new MlKem768OpenEncryptor([{ keyId: ACTIVE, privateKey: { der: privateDer, encoding: "spki" } }], kem),
+      () => new MlKem768OpenEncryptor([{ keyId: ACTIVE, privateKey: { der: "x" as unknown as Buffer, encoding: "pkcs8" } }], kem),
+    ];
+    for (const attempt of rejectedOpen) {
+      await rejectsExact(attempt, "ml-kem-768 key was rejected");
+    }
+    expect(publicPem).not.toContain("ml-kem");
+
+    const failing = recordingKem();
+    failing.encapsulate = () => {
+      throw new Error("kem down");
+    };
+    const failingSeal = new MlKem768SealEncryptor(structuralKey("public"), ACTIVE, failing);
+    await rejectsExact(
+      () => failingSeal.seal(FIXTURE_BODY, { messageId: "msg-1", column: "body" }),
+      "ml-kem-768 seal failed",
+    );
+    const short = recordingKem();
+    short.encapsulate = () => ({ sharedKey: randomBytes(16), ciphertext: randomBytes(1088) });
+    await rejectsExact(
+      () => new MlKem768SealEncryptor(structuralKey("public"), ACTIVE, short).seal(FIXTURE_BODY, { messageId: "msg-1", column: "body" }),
+      "ml-kem-768 seal failed",
+    );
+    const shortCipher = recordingKem();
+    shortCipher.encapsulate = () => ({ sharedKey: randomBytes(32), ciphertext: randomBytes(8) });
+    await rejectsExact(
+      () => new MlKem768SealEncryptor(structuralKey("public"), ACTIVE, shortCipher).seal(FIXTURE_BODY, { messageId: "msg-1", column: "body" }),
+      "ml-kem-768 seal failed",
+    );
+
+    const { seal, open } = pair();
+    const sealed = await seal.seal(FIXTURE_BODY, { messageId: "msg-1", column: "body" });
+    const brokenOpen = new MlKem768OpenEncryptor([{ keyId: ACTIVE, privateKey: structuralKey("private") }], {
+      encapsulate: () => {
+        throw new Error("unused");
+      },
+      decapsulate: () => {
+        throw new Error("kem down");
+      },
+    });
+    await rejectsExact(() => brokenOpen.open(sealed, { messageId: "msg-1", column: "body" }), "ml-kem-768 open failed");
+    await rejectsExact(
+      () => open.open({ ...sealed, iv: "not canonical base64!!!" }, { messageId: "msg-1", column: "body" }),
+      "ml-kem-768 open failed",
+    );
+    await rejectsExact(
+      () => open.open({ ...sealed, iv: randomBytes(4).toString("base64") }, { messageId: "msg-1", column: "body" }),
+      "ml-kem-768 open failed",
+    );
+    await rejectsExact(
+      () => open.open({ ...sealed, iv: undefined }, { messageId: "msg-1", column: "body" }),
+      "ml-kem-768 open failed",
+    );
+    await rejectsExact(
+      () => open.open({ ...sealed, keyId: "  " }, { messageId: "msg-1", column: "body" }),
+      "ml-kem-768 open failed",
+    );
+    await rejectsExact(
+      () => seal.seal(FIXTURE_BODY, { messageId: "msg-1", column: "inbox", tenantId: "", recipientRef: "user-1" }),
+      "ml-kem-768 seal failed",
+    );
+    await rejectsExact(
+      () => seal.seal(FIXTURE_BODY, { messageId: "msg-1", column: "subject" as "body" }),
+      "ml-kem-768 seal failed",
+    );
+
+    expect(() =>
+      createOutpost({
+        repositories: inMemoryRepositories(),
+        providers: [new FakeEmailProvider()],
+        recipientHmacKey: HMAC_KEY,
+        encryption: mlKemEncryption({
+          activeKeyId: ACTIVE,
+          encapsulationKey: null,
+        }),
+      }),
+    ).toThrow(/ml-kem-768 encapsulation key is required/);
+    expect(() =>
+      createOutpost({
+        repositories: inMemoryRepositories(),
+        providers: [new FakeEmailProvider()],
+        recipientHmacKey: HMAC_KEY,
+        encryption: mlKemEncryption({
+          activeKeyId: ACTIVE,
+          encapsulationKey: structuralKey("public"),
+          decapsulationKeys: [],
+        }),
+      }),
+    ).toThrow(/ml-kem-768/);
+    expect(() =>
+      createOutpost({
+        repositories: inMemoryRepositories(),
+        providers: [new FakeEmailProvider()],
+        recipientHmacKey: HMAC_KEY,
+        encryption: mlKemEncryption({
+          activeKeyId: " ",
+          encapsulationKey: structuralKey("public"),
+          decapsulationKeys: [{ keyId: ACTIVE, privateKey: structuralKey("private") }],
+        }),
+      }),
+    ).toThrow(/ml-kem-768/);
+  });
 });
 
 describe("legacy algorithm reader", () => {

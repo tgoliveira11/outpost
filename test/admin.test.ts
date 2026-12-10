@@ -330,4 +330,79 @@ describe("Outpost admin", () => {
     const res = await gated.routes.adminQueue.GET(new Request("http://localhost/admin/queue"));
     expect(res.status).toBe(403);
   });
+
+  it("maps disabled, forbidden, and unexpected failures on each admin route", async () => {
+    const { AdminForbiddenError } = await import("../src/modules/admin/lib/require-admin.js");
+    const calls = [
+      (routes: ReturnType<typeof createOutpostAdmin>["routes"], request: Request) =>
+        routes.adminQueue.GET(request),
+      (routes: ReturnType<typeof createOutpostAdmin>["routes"], request: Request) =>
+        routes.adminWorkerSend.POST(request),
+      (routes: ReturnType<typeof createOutpostAdmin>["routes"], request: Request) =>
+        routes.adminConfig.GET(request),
+      (routes: ReturnType<typeof createOutpostAdmin>["routes"], request: Request) =>
+        routes.adminConfig.POST(request),
+      (routes: ReturnType<typeof createOutpostAdmin>["routes"], request: Request) =>
+        routes.adminConfig.DELETE(request),
+      (routes: ReturnType<typeof createOutpostAdmin>["routes"], request: Request) =>
+        routes.adminObservability.GET(request),
+      (routes: ReturnType<typeof createOutpostAdmin>["routes"], request: Request) =>
+        routes.adminAudit.GET(request),
+    ];
+    const disabled = createOutpostAdmin({
+      outpost,
+      configOverrideRepository: new InMemoryConfigOverrideRepository(),
+      requireAdmin: async () => ({ actor: "admin:test" }),
+      admin: { enabled: false },
+    });
+    for (const call of calls) {
+      const res = await call(disabled.routes, new Request("http://localhost/admin"));
+      expect(res.status).toBe(404);
+      expect(await res.json()).toEqual({ error: "not_found" });
+    }
+
+    const forbidden = createOutpostAdmin({
+      outpost,
+      configOverrideRepository: new InMemoryConfigOverrideRepository(),
+      requireAdmin: async () => {
+        throw new AdminForbiddenError("no");
+      },
+    });
+    for (const call of calls) {
+      const res = await call(forbidden.routes, new Request("http://localhost/admin"));
+      expect(res.status).toBe(403);
+      expect(await res.json()).toEqual({ error: "forbidden", message: "no" });
+    }
+
+    const broken = createOutpostAdmin({
+      outpost,
+      configOverrideRepository: new InMemoryConfigOverrideRepository(),
+      requireAdmin: async () => {
+        throw new Error("store down");
+      },
+    });
+    const errors: unknown[] = [];
+    const original = console.error;
+    console.error = (...args: unknown[]) => {
+      errors.push(args[0]);
+    };
+    try {
+      for (const call of calls) {
+        const res = await call(broken.routes, new Request("http://localhost/admin"));
+        expect(res.status).toBe(500);
+        expect(await res.json()).toEqual({ error: "internal_error" });
+      }
+    } finally {
+      console.error = original;
+    }
+    expect(errors).toEqual([
+      "GET /api/outpost/admin/queue",
+      "POST /api/outpost/admin/worker/send",
+      "GET /api/outpost/admin/config",
+      "POST /api/outpost/admin/config",
+      "DELETE /api/outpost/admin/config",
+      "GET /api/outpost/admin/observability",
+      "GET /api/outpost/admin/audit",
+    ]);
+  });
 });
