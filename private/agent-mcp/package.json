@@ -8,10 +8,10 @@
     "node": ">=20"
   },
   "bin": {
-    "outpost-agent-mcp": "./src/cli.mjs"
+    "outpost-agent-mcp": "../../agent-mcp/cli.mjs"
   },
   "exports": {
-    ".": "./src/server.mjs"
+    ".": "../../agent-mcp/server.mjs"
   },
   "scripts": {
     "test": "node --test test/*.test.mjs",

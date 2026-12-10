@@ -380,7 +380,9 @@ inbox row, and the outbox row. `sendWithin` still does not call the provider.
 The occurrence key joins base64url encodings of `tenantId`, the action, and
 the occurrence id. Managed enqueue stores `opact1.` plus that key as the
 outbox idempotency key. `send()` and `sendWithin` reject every key in that
-namespace. A repeated managed enqueue returns the existing message only when
+namespace. Version 2.0.0 accepted a caller-supplied idempotency key with that
+prefix and a metadata field named `outpostManagedEmail`. 2.1.0 rejects both.
+Documented enqueue examples that do not use those strings are unchanged. A repeated managed enqueue returns the existing message only when
 that row already uses this reserved key and names this action. Any other row
 is left unchanged, the new action is marked `failed`, and its `messageId`
 stays null. A successful enqueue sets `messageId` only when it is still null
@@ -489,3 +491,27 @@ Example error body:
 ```json
 { "error": "forbidden", "message": "API key lacks the required scope" }
 ```
+
+## Opt-in stdio MCP
+
+The package root stays on Node.js >=18.17.0 and does not load the MCP SDK.
+Activating the launcher is a second install and Node.js 20 or newer:
+
+```bash
+npm i @tgoliveira/outpost @modelcontextprotocol/server@2.4.0
+outpost-agent-mcp --host-module "$PWD/host.mjs"
+```
+
+`--host-module` is required, absolute, and read only from the process
+arguments. The file default-exports an async factory that returns
+`requestAction` and `getActionStatus`. This process speaks stdio only. It
+does not open a port, send mail, or receive the inbox open key. The import
+`@tgoliveira/outpost/agent-mcp` exposes `createAgentServer` for that same
+trusted host. Without the optional peer, the bin exits non-zero and names
+`@modelcontextprotocol/server@2.4.0`.
+
+Inbox rows use `body_sealed` and `expires_at`. `inboxTtlDays` defaults to 30
+for new rows. `drizzle/0003_agent_actions.sql` is in the git tag and is not
+inside the npm tarball. Generate the same tables from the published
+`@tgoliveira/outpost/drizzle` schema, or apply that SQL after `0002`. An
+existing email database does not need `0003` until it uses agent actions.

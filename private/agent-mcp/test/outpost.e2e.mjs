@@ -13,7 +13,7 @@ import { openSession } from "./fixtures/synthetic-database.mjs";
 import { readTrustedInbox } from "./fixtures/synthetic-app-host.mjs";
 import { createWorkerProvider } from "./fixtures/synthetic-worker.mjs";
 
-const cli = new URL("../src/cli.mjs", import.meta.url).pathname;
+const cli = new URL("../../../agent-mcp/cli.mjs", import.meta.url).pathname;
 const host = new URL("./fixtures/synthetic-app-host.mjs", import.meta.url).pathname;
 const worker = new URL("./fixtures/synthetic-worker.mjs", import.meta.url).pathname;
 const missingId = "99999999-9999-4999-8999-999999999999";

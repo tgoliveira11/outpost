@@ -10,7 +10,7 @@ description: Validates the built and packed Outpost package, not only Vitest. Us
 When behavior depends on which file the caller imports:
 
 1. Run `fnm exec --using=20 -- npm run validate` when fnm is available. Otherwise say which Node ran.
-2. Run `npm pack --dry-run --ignore-scripts` and confirm the file list. The allowlist is `dist`, `styles.css`, `README.md`, `AGENTS.md`, and `LICENSE`. `.cursor/`, `.agents/`, and `docs/` must not appear.
+2. Run `npm pack --dry-run --ignore-scripts` and confirm the file list. The allowlist is `dist`, `styles.css`, `README.md`, `AGENTS.md`, `LICENSE`, and the three opt-in MCP sources `agent-mcp/cli.mjs`, `server.mjs`, and `contract.mjs`. `.cursor/`, `.agents/`, `docs/`, MCP tests, and fixtures must not appear.
 3. Install that tarball in a disposable directory outside the repo and import `@tgoliveira/outpost` and `@tgoliveira/outpost/adapters` from that install. A direct import of `dist/` is a build check, not an install check.
 4. For a permanent provider error, compare the source test with the installed package. Record `instanceof` across the two entries and the resulting outbox state.
 

@@ -20,8 +20,9 @@ Package: `@tgoliveira/outpost` · current version in [`package.json`](../package
 | `@tgoliveira/outpost/styles.css` | Tailwind v4 scan target for admin UI |
 | `@tgoliveira/outpost/workers` | `SendWorker`, `RetentionWorker` |
 | `@tgoliveira/outpost/testing` | In-memory repos, `InMemoryAgentActionRepository`, `FakeEmailProvider`, `FakeClock`, test helpers |
+| `@tgoliveira/outpost/agent-mcp` | `createAgentServer` for a trusted stdio host. Import only. Requires the optional peer `@modelcontextprotocol/server@2.4.0` and Node.js 20 or newer. |
 
-Published tarball includes: `dist/`, `styles.css`, `README.md`, `AGENTS.md`, `LICENSE`.
+Published tarball includes: `dist/`, `styles.css`, `README.md`, `AGENTS.md`, `LICENSE`, `agent-mcp/cli.mjs`, `agent-mcp/server.mjs`, `agent-mcp/contract.mjs`. The bin is `outpost-agent-mcp` (`agent-mcp/cli.mjs`).
 
 ## HTTP API (`OutpostRouter` / `@tgoliveira/outpost/next`)
 
@@ -88,13 +89,28 @@ Tables via `outpostSchema`: outbox messages, suppressions, audit log, API keys,
 webhook events (nullable `provider_event_id`, nullable `verified_at`, nullable
 `disposition`, and a non-unique index on `(provider, provider_event_id)` from
 the `0002` migration), admin config overrides (`0001` migration), optional
-`outpost_agent_actions` and `outpost_inbox_messages` (`0003` migration). Inbox
-`body_sealed` is an authenticated envelope with `expires_at`. See
+`outpost_agent_actions` and `outpost_inbox_messages`. Inbox `body_sealed` is
+an authenticated envelope with `expires_at`. `drizzle/0003_agent_actions.sql`
+and `drizzle/meta/0003_snapshot.json` are in the git tag. They are not in the
+npm tarball. Generate the tables from the published
+`@tgoliveira/outpost/drizzle` schema, or apply that SQL after `0002`. An
+existing email database does not need `0003` until it uses agent actions. See
 [database.md](./database.md).
 
-`private/agent-mcp` is a repo-local stdio process (`private: true`, not an npm
-export). It requires a trusted host. The model cannot pass tenant, recipient,
-or body. Connecting that host is described in
+The published package includes the stdio launcher as the `outpost-agent-mcp`
+bin and the `@tgoliveira/outpost/agent-mcp` import. Those files are
+`agent-mcp/cli.mjs`, `server.mjs`, and `contract.mjs`. Tests, fixtures, and
+the private package manifest are not published. A normal install does not
+include the SDK:
+
+```bash
+npm i @tgoliveira/outpost @modelcontextprotocol/server@2.4.0
+outpost-agent-mcp --host-module "$PWD/host.mjs"
+```
+
+`@modelcontextprotocol/server@2.4.0` is an optional peer. The launcher
+requires Node.js 20 or newer and a trusted host. The model cannot pass
+tenant, recipient, or body. Repo-local details remain in
 [`private/agent-mcp/README.md`](../private/agent-mcp/README.md).
 
 ## Programmatic client highlights
@@ -123,6 +139,6 @@ claim the quality session or a release.
 |---|---|
 | `npm run validate` | Pre-PR and pre-publish gate |
 | `npm run audit:security` | Core gate: `npm audit --omit=dev --audit-level=high`. `high` is the exit threshold and does not filter the report. PR and `main` CI run it on Node 20 after `validate`. The production dependency is `zod` 4.6.7, which is not a package export. |
-| `npm run audit:security:integrations` | Node 24 profile. Temporary lock of `zod` plus the six optional peers at the exact versions in `package-lock.json`, audited with `--package-lock-only`. Does not materialize `node_modules`. |
+| `npm run audit:security:integrations` | Node 24 profile. Temporary lock of `zod` plus the seven optional peers at the exact versions in `package-lock.json`, including `@modelcontextprotocol/server@2.4.0`, audited with `--package-lock-only`. Does not materialize `node_modules`. |
 | `.github/workflows/ci.yml` | PR + push to `main` validation |
 | `.github/workflows/publish.yml` | **Manual** npm publish + tag + GitHub Release |

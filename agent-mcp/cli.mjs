@@ -2,8 +2,8 @@
 import { realpath } from "node:fs/promises";
 import { pathToFileURL } from "node:url";
 import { isAbsolute } from "node:path";
-import { serveStdio } from "@modelcontextprotocol/server/stdio";
-import { createAgentServer } from "./server.mjs";
+
+const PEER_INSTALL = "npm install @modelcontextprotocol/server@2.4.0";
 
 /**
  * @param {string} message
@@ -11,6 +11,19 @@ import { createAgentServer } from "./server.mjs";
 function fail(message) {
   process.stderr.write(`${message}\n`);
   process.exitCode = 1;
+}
+
+/**
+ * The root package stays on Node.js >=18.17.0. This launcher does not.
+ * @param {string} [version]
+ * @returns {string | null}
+ */
+export function mcpNodeRequirementError(version = process.versions.node) {
+  const major = Number(String(version).replace(/^v/, "").split(".")[0]);
+  if (!Number.isInteger(major) || major < 20) {
+    return `outpost-agent-mcp requires Node.js 20 or newer (this process is ${version}). The @tgoliveira/outpost package still supports Node.js >=18.17.0.`;
+  }
+  return null;
 }
 
 /**
@@ -60,13 +73,47 @@ export async function loadTrustedHost(hostModule) {
   return host;
 }
 
+async function loadMcpRuntime() {
+  try {
+    const sdk = await import("@modelcontextprotocol/server/stdio");
+    const local = await import("./server.mjs");
+    if (typeof sdk.serveStdio !== "function" || typeof local.createAgentServer !== "function") {
+      throw new Error("outpost-agent-mcp: @modelcontextprotocol/server@2.4.0 does not export serveStdio");
+    }
+    return { serveStdio: sdk.serveStdio, createAgentServer: local.createAgentServer };
+  } catch (err) {
+    const code = err && typeof err === "object" && "code" in err ? err.code : undefined;
+    const text = err instanceof Error ? err.message : String(err);
+    if (code === "ERR_MODULE_NOT_FOUND" || text.includes("@modelcontextprotocol/server")) {
+      const missing = new Error(
+        `outpost-agent-mcp requires the optional peer @modelcontextprotocol/server@2.4.0. A normal install of @tgoliveira/outpost does not include it. Install it beside this package: ${PEER_INSTALL}`,
+      );
+      missing.code = "ERR_MODULE_NOT_FOUND";
+      throw missing;
+    }
+    throw err;
+  }
+}
+
 /**
  * @param {string[]} argv
  */
 export async function main(argv = process.argv.slice(2)) {
+  const nodeError = mcpNodeRequirementError();
+  if (nodeError) {
+    fail(nodeError);
+    return;
+  }
   const parsed = readHostModuleArgument(argv);
   if (parsed.error) {
     fail(parsed.error);
+    return;
+  }
+  let runtime;
+  try {
+    runtime = await loadMcpRuntime();
+  } catch (err) {
+    fail(err instanceof Error ? err.message : "outpost-agent-mcp could not load its optional peer");
     return;
   }
   let host;
@@ -76,7 +123,7 @@ export async function main(argv = process.argv.slice(2)) {
     fail("host module could not be loaded");
     return;
   }
-  const handle = serveStdio(() => createAgentServer(host));
+  const handle = runtime.serveStdio(() => runtime.createAgentServer(host));
   await new Promise((resolve) => {
     process.stdin.once("end", resolve);
     process.stdin.once("close", resolve);

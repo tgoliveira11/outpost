@@ -12,7 +12,11 @@ the only provider transport in v1. Optional agent actions may also store an
 in-app inbox. That inbox body is an authenticated envelope from the existing
 encryptors. `{ mode: "none" }` still sends email and is rejected for an inbox
 write. Inbox retention defaults to 30 days. A stdio MCP process is a trusted
-host, does not receive the inbox open key, and is not a published npm export.
+host and does not receive the inbox open key. It is an opt-in bin,
+`outpost-agent-mcp`, plus the `@tgoliveira/outpost/agent-mcp` import. A normal
+install does not include `@modelcontextprotocol/server`. The launcher requires
+Node.js 20 or newer and a trusted host module. The package itself stays on
+Node.js >=18.17.0.
 It is **not** an email client and **not** a marketing
 platform. Its job is to guarantee a message is **persisted before it is sent**,
 **deduplicated on the idempotency key**, **auditable**, **lifecycle-tracked** via provider
@@ -58,9 +62,24 @@ npm i @tgoliveira/outpost
 npm i drizzle-orm                      # if using the Postgres adapter
 npm i nodemailer                       # if using the SMTP/Mailpit provider
 npm i @opentelemetry/api               # only if enabling OTel telemetry
+npm i @modelcontextprotocol/server@2.4.0  # only for the opt-in stdio MCP launcher
 ```
 
 Requires Node ≥ 18.17 (uses global `fetch` and the Web `Request`/`Response`).
+The MCP launcher requires Node ≥ 20 and a trusted host. It does not open a
+port. Install the SDK only when you launch it:
+
+```bash
+npm i @tgoliveira/outpost @modelcontextprotocol/server@2.4.0
+outpost-agent-mcp --host-module "$PWD/host.mjs"
+```
+
+`host.mjs` must be an absolute path and default-export the host factory. The
+model cannot pass tenant, recipient, or body. Migration `0003` is not in the
+tarball. Generate it from the published Drizzle schema, or apply the copy in
+the git tag at `drizzle/0003_agent_actions.sql`. See
+[docs/database.md](./docs/database.md#upgrading-an-existing-database) and
+[docs/api.md](./docs/api.md#opt-in-stdio-mcp).
 
 ## Entry points (subpath exports)
 
@@ -76,6 +95,7 @@ Requires Node ≥ 18.17 (uses global `fetch` and the Web `Request`/`Response`).
 | `@tgoliveira/outpost/styles.css` | Admin UI stylesheet |
 | `@tgoliveira/outpost/workers` | `SendWorker`, `RetentionWorker` |
 | `@tgoliveira/outpost/testing` | In-memory repos, `FakeEmailProvider`, `FakeClock`, `inMemoryRepositories()` |
+| `@tgoliveira/outpost/agent-mcp` | Opt-in stdio server factory. Needs Node ≥ 20, a trusted host, and optional peer `@modelcontextprotocol/server@2.4.0`. The bin is `outpost-agent-mcp`. |
 
 ## Minimal working example (zero infra — for tests / prototypes)
 

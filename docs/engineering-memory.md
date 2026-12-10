@@ -32,7 +32,7 @@ paths, or exploit steps.
    (`npm audit --omit=dev --audit-level=high`). `high` is the exit threshold
    for the shipped production dependency (`zod`). Node 24 also runs
    `npm run audit:security:integrations`, which audits a temporary lock of
-   `zod` and the six optional peers at the lockfile's exact versions with
+   `zod` and the seven optional peers at the lockfile's exact versions with
    `--package-lock-only` and does not materialize `node_modules`. `lint` is a
    second typecheck. Neither `npm run validate` nor `npm run audit:security`
    installs the packed tarball.

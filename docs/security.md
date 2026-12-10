@@ -354,9 +354,10 @@ not installed by that command, so the same check does not speak for them.
 
 `npm run audit:security:integrations` is the supplementary profile. Pull
 request CI runs it on Node 24. It generates a temporary lock of `zod` and
-these six optional peers at the exact versions in this repository's
+these seven optional peers at the exact versions in this repository's
 `package-lock.json`: `@opentelemetry/api`, `drizzle-orm`, `next`,
-`nodemailer`, `react`, and `react-dom`. The audit of that lock passes
+`nodemailer`, `react`, `react-dom`, and `@modelcontextprotocol/server`
+at `2.4.0`. The audit of that lock passes
 `--package-lock-only` and does not materialize `node_modules`.
 
 The audited reference baseline is `next@16.5.0` and `nodemailer@10.6.3`.
@@ -367,7 +368,8 @@ every `metadata.vulnerabilities` category, including `postcss@8.5.23` and
 
 Published ranges stay `next` `>=14.0.0`, `nodemailer` `>=9.0.1`,
 `drizzle-orm` `>=0.45.2`, `@opentelemetry/api` `^1.9.0`, `react` `>=18.0.0`,
-and `react-dom` `>=18.0.0`. Before that baseline, a production-style install
+and `react-dom` `>=18.0.0`. `@modelcontextprotocol/server` is the exact
+optional peer `2.4.0`. Before that baseline, a production-style install
 of the six peers at the previous lock pins reported `next@16.2.9` (critical),
 `nodemailer@9.0.1` (high), and `postcss` and `sharp` (high, via Next). The
 lockfile of each application is what selects the versions in that

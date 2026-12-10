@@ -43,7 +43,8 @@ Before opening a pull request (or when the user asks you to prepare one):
    Optional peers are outside that command.
    `npm run audit:security:integrations` is the supplementary profile. Pull
    request CI runs it on Node 24. It writes a temporary lock of `zod` and the
-   six optional peers at the exact versions in `package-lock.json`, then
+   seven optional peers at the exact versions in `package-lock.json`
+   (including `@modelcontextprotocol/server@2.4.0`), then
    audits that lock with `--package-lock-only`. It does not materialize
    `node_modules`. The audited reference baseline is `next@16.5.0` and
    `nodemailer@10.6.3`.
