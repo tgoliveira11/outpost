@@ -79,7 +79,12 @@ model cannot pass tenant, recipient, or body. Migration `0003` is not in the
 tarball. Generate it from the published Drizzle schema, or apply the copy in
 the git tag at `drizzle/0003_agent_actions.sql`. See
 [docs/database.md](./docs/database.md#upgrading-an-existing-database) and
-[docs/api.md](./docs/api.md#opt-in-stdio-mcp).
+[docs/api.md](./docs/api.md#opt-in-stdio-mcp). The git checkout includes a
+synthetic reproduction at [docs/examples/ml-kem-mcp](./docs/examples/ml-kem-mcp/README.md).
+It is not in the published tarball. It uses two ML-KEM-768 key pairs: the
+outbox public key on the stdio host and the matching private key only on the
+worker, and a different inbox pair whose private key stays on the authorized
+reader.
 
 ## Entry points (subpath exports)
 

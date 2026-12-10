@@ -1,0 +1,21 @@
+{
+  "name": "outpost-ml-kem-mcp-example",
+  "private": true,
+  "type": "module",
+  "description": "Synthetic ML-KEM-768 reproduction for the outbox, the inbox, and the stdio host. Not published.",
+  "scripts": {
+    "check": "node src/run.mjs"
+  },
+  "engines": {
+    "node": ">=24.7.0"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/client": "2.4.0",
+    "@modelcontextprotocol/server": "2.4.0",
+    "@tgoliveira/outpost": "2.1.0",
+    "drizzle-orm": "0.45.2",
+    "embedded-postgres": "19.0.0-beta.20",
+    "nodemailer": "10.6.3",
+    "pg": "8.16.3"
+  }
+}

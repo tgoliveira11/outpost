@@ -44,7 +44,7 @@ provider again.
 - ✅ **Suppression list** — hard bounces & complaints auto-suppress; matched by keyed HMAC.
 - ✅ **Retry + Dead Letter Queue** — exponential backoff with jitter; inspect & replay failures.
 - ✅ **Encryption at rest** — optional and off by default. `alg: "plain"` is base64, not a cipher. AES-256-GCM (symmetric) or RSA-hybrid (asymmetric, least-privilege split). Keys live outside the DB. The provider still receives readable content.
-- **Opt-in ML-KEM-768** (local, not a release claim) — `mode: "ml-kem-768"`, Node.js 24.7.0+ `encapsulate` / `decapsulate`, no new crypto dependency, no new SQL. A backup from before a row is resealed is not the new envelope. See [docs/security.md](./docs/security.md) and [ADR 0010](./docs/adr/0010-ml-kem-768-at-rest.md). Acceptance criteria are not marked passed here.
+- **Opt-in ML-KEM-768** — `mode: "ml-kem-768"` in 2.1.0. Node.js 24.7.0+ `encapsulate` / `decapsulate`, no new crypto dependency, no new SQL. A backup from before a row is resealed is not the new envelope. See [docs/security.md](./docs/security.md), [ADR 0010](./docs/adr/0010-ml-kem-768-at-rest.md), and the git-only example [docs/examples/ml-kem-mcp](./docs/examples/ml-kem-mcp/README.md).
 - ✅ **Append-only audit trail** — on. OpenTelemetry stays off unless a telemetry adapter is passed.
 - ✅ **Configurable retention** — redact terminal outbox PII, keep audit; delete aged webhook rows.
 - ✅ **Authenticated API** — opaque keys with scopes, expiry, and immediate revocation.
@@ -124,6 +124,7 @@ Upgrading from 1.x: [AGENTS.md — Upgrading from 1.x](./AGENTS.md#upgrading-fro
 | [docs/database.md](./docs/database.md) | Schema, migrations, indexing |
 | [docs/nextjs.md](./docs/nextjs.md) | App Router route wiring |
 | [docs/workers.md](./docs/workers.md) | Send & retention workers; deployment shapes |
+| [docs/examples/ml-kem-mcp](./docs/examples/ml-kem-mcp/README.md) | Synthetic ML-KEM-768 outbox, inbox, and stdio host. Not in the npm tarball. |
 | [docs/observability.md](./docs/observability.md) | OpenTelemetry & the audit trail |
 | [docs/testing.md](./docs/testing.md) | In-memory repos, fakes, deterministic clock |
 | [docs/adr/](./docs/adr/) | Architecture Decision Records |

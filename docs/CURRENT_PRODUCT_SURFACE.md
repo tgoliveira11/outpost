@@ -110,7 +110,11 @@ outpost-agent-mcp --host-module "$PWD/host.mjs"
 
 `@modelcontextprotocol/server@2.4.0` is an optional peer. The launcher
 requires Node.js 20 or newer and a trusted host. The model cannot pass
-tenant, recipient, or body. Repo-local details remain in
+tenant, recipient, or body. A synthetic ML-KEM-768 outbox and inbox
+reproduction lives in
+[`examples/ml-kem-mcp`](./examples/ml-kem-mcp/README.md). It is not in the
+npm tarball and needs Node.js 24.7 or newer for the native KEM. Repo-local
+details remain in
 [`private/agent-mcp/README.md`](../private/agent-mcp/README.md).
 
 ## Programmatic client highlights

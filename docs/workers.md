@@ -143,6 +143,9 @@ conservative:
   The inbox loop uses the same empty-batch stop as the outbox loop. A
   repository without `redactExpiredInbox` makes the cycle throw before it
   writes. A backup taken before redaction can still hold the envelope.
+  [examples/ml-kem-mcp](./examples/ml-kem-mcp/README.md) sets a short positive
+  `inboxTtlDays` so that order can be observed without waiting 30 days. The
+  default for other processes stays 30. That directory is not in the npm tarball.
 - Audit events have an independent, longer TTL (`auditTtlDays`, default 365).
   The shipped audit repositories wait the same `batchPauseMs` after a full
   delete batch. A custom repository may ignore that optional argument. Webhook
