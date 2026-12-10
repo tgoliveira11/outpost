@@ -2,8 +2,9 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { Client } from "@modelcontextprotocol/client";
 import { StdioClientTransport } from "@modelcontextprotocol/client/stdio";
+import { mcpNodeRequirementError } from "../../../agent-mcp/cli.mjs";
 
-const cli = new URL("../src/cli.mjs", import.meta.url).pathname;
+const cli = new URL("../../../agent-mcp/cli.mjs", import.meta.url).pathname;
 const host = new URL("./fixtures/synthetic-host.mjs", import.meta.url).pathname;
 const knownId = "11111111-1111-4111-8111-111111111111";
 const ambiguousId = "44444444-4444-4444-8444-444444444444";
@@ -168,6 +169,16 @@ describe("private agent stdio protocol", () => {
 /**
  * @param {{ content?: Array<{ type?: string, text?: string }> }} result
  */
+describe("mcp node requirement", () => {
+  it("requires Node 20 and names the root package engine", () => {
+    assert.equal(mcpNodeRequirementError("v20.0.0"), null);
+    assert.equal(mcpNodeRequirementError("v24.23.0"), null);
+    const older = mcpNodeRequirementError("v18.17.0");
+    assert.match(older ?? "", /Node\.js 20 or newer/);
+    assert.match(older ?? "", /18\.17\.0/);
+  });
+});
+
 function textOf(result) {
   const block = result.content?.find((item) => item.type === "text");
   assert.ok(block?.text);

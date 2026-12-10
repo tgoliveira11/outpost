@@ -9,6 +9,8 @@ Conventions for contributors and agents: [docs/contributing.md](./docs/contribut
 
 ## [Unreleased]
 
+## [2.1.0] - 2026-12-10
+
 ### Added
 
 - Optional private agent actions. `createAgentActionFacade` on the primary
@@ -37,7 +39,15 @@ Conventions for contributors and agents: [docs/contributing.md](./docs/contribut
   (default 30). The facade copies that value into `expires_at` for new rows
   only. Backups taken
   before redaction can still hold the previous envelope. A stdio MCP process
-  is a trusted host. Migration `drizzle/0003_agent_actions.sql` follows `0002`,
+  is a trusted host. The published package ships that launcher as the
+  `outpost-agent-mcp` bin and the `@tgoliveira/outpost/agent-mcp` import.
+  The files are `agent-mcp/cli.mjs`, `server.mjs`, and
+  `contract.mjs`. Tests, fixtures, and the private manifest stay out of the
+  tarball. `@modelcontextprotocol/server@2.4.0` is an optional peer and is
+  not installed by `npm i @tgoliveira/outpost`. The launcher requires
+  Node.js 20 or newer and a trusted absolute `--host-module`. The package
+  `engines` field stays `>=18.17.0`. Without the peer, the bin exits
+  non-zero and names the install command. Migration `drizzle/0003_agent_actions.sql` follows `0002`,
   with snapshot `drizzle/meta/0003_snapshot.json`. It is additive. An
   unpublished experimental inbox table that stored plaintext `body` is not
   upgraded in place. Unmarked mail is unchanged.
@@ -75,10 +85,10 @@ Conventions for contributors and agents: [docs/contributing.md](./docs/contribut
 
 - `npm run audit:security` remains `npm audit --omit=dev --audit-level=high`
   (`high` is the exit threshold). `npm run audit:security:integrations` audits
-  a temporary lock of `zod` and the six optional peers at the repository
-  lock's exact versions with `--package-lock-only` and does not materialize
-  `node_modules`. Published peer ranges are unchanged. This line does not
-  record a run of that script.
+  a temporary lock of `zod` and the optional peers at the repository lock's
+  exact versions with `--package-lock-only` and does not materialize
+  `node_modules`. The new optional peer is `@modelcontextprotocol/server`
+  at `2.4.0`. The other published peer ranges are unchanged.
 
 ### Changed
 
@@ -90,9 +100,11 @@ Conventions for contributors and agents: [docs/contributing.md](./docs/contribut
   replicas from before a row's reseal stay on the old envelope.
 - Webhook signature verification is cited from TDR §5.2. ADR 0005 is not
   the webhook-signature record and is not rewritten.
-
-These notes describe the local contract. They do not record a green suite,
-a packed install, or a release.
+- Compatibility with 2.0.0: documented enqueue examples keep their results.
+  `send()` and `sendWithin` reject metadata key `outpostManagedEmail` and
+  every idempotency key in the `opact1.` namespace. Version 2.0.0 accepted
+  those strings. A caller that already stored one cannot enqueue that same
+  key on 2.1.0.
 
 ## [2.0.0] - 2026-12-06
 

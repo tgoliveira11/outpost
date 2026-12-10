@@ -68,9 +68,10 @@ rules, the JSON count, and the Node 24 profile are in
 
 ### Optional peers
 
-Consumers load these. Published ranges are unchanged. The core gate does not
-install them. On Node 24, `npm run audit:security:integrations` generates a
-temporary lock of `zod` and the six optional peers at the exact versions in
+Consumers load these. Published ranges of the existing peers are unchanged.
+`@modelcontextprotocol/server` is the additional exact optional peer `2.4.0`.
+The core gate does not install them. On Node 24, `npm run audit:security:integrations` generates a
+temporary lock of `zod` and the seven optional peers at the exact versions in
 `package-lock.json`, then audits that lock with `--package-lock-only`. It
 does not materialize `node_modules`. This review does not record a run of
 that script. Each application lockfile selects production versions.
@@ -90,9 +91,9 @@ that script. Each application lockfile selects production versions.
 - **`drizzle-orm` → `>=0.45.2`** — historical range for the SQL-injection
   advisory in `<0.45.2`. Outpost's queries are fully parameterized via the
   Drizzle query builder; the single `sql\`...\`` fragment uses only a column
-  reference and a literal constant (no user input). The other three peers in
-  the profile are `@opentelemetry/api`, `react`, and `react-dom`, at the
-  exact lockfile versions.
+  reference and a literal constant (no user input). The other peers in
+  the current profile are `@opentelemetry/api`, `react`, `react-dom`, and
+  `@modelcontextprotocol/server@2.4.0`, at the exact lockfile versions.
 
 ### Dev-tooling dependencies
 
@@ -113,8 +114,9 @@ install them for consumers.
 > `npm audit --omit=dev --json` and `metadata.vulnerabilities`. Optional
 > peers are outside that command. The supplementary profile is
 > `npm run audit:security:integrations` on Node 24: a temporary lock of
-> `zod` and the six peers, audited with `--package-lock-only`, without
-> materializing `node_modules`.
+> `zod` and the seven optional peers, including
+> `@modelcontextprotocol/server@2.4.0`, audited with `--package-lock-only`,
+> without materializing `node_modules`.
 
 ## Areas reviewed and found sound
 

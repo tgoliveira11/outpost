@@ -22,8 +22,19 @@ passes the action id it just created to `sendWithin` as `managedActionId`.
 
 ## Launch
 
+From a published install, Node.js 20 or newer:
+
 ```bash
-node private/agent-mcp/src/cli.mjs \
+npm i @tgoliveira/outpost @modelcontextprotocol/server@2.4.0
+outpost-agent-mcp --host-module "$PWD/host.mjs"
+```
+
+The SDK is an optional peer. `npm i @tgoliveira/outpost` alone does not
+install it, and the bin then exits with that install command. From this
+repository the same file is:
+
+```bash
+node agent-mcp/cli.mjs \
   --host-module "$PWD/host.mjs"
 ```
 

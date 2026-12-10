@@ -89,8 +89,24 @@ export const outpost = createOutpost({
 1. Generate & run the DB migration → [docs/database.md](./docs/database.md).
    An existing 1.x database also needs the webhook identity migration in
    [Upgrading an existing database](./docs/database.md#upgrading-an-existing-database).
-2. Wire the HTTP routes → [docs/nextjs.md](./docs/nextjs.md).
-3. Run the send worker → [docs/workers.md](./docs/workers.md).
+   Agent actions add `outpost_agent_actions` and `outpost_inbox_messages`.
+   That SQL is `drizzle/0003_agent_actions.sql` in the git tag. It is not in
+   the npm tarball. Generate it from `@tgoliveira/outpost/drizzle`, then apply
+   it before using the inbox. The sealed column is `body_sealed`. New rows
+   expire after `inboxTtlDays` (default 30). Email that does not use agent
+   actions does not need this migration.
+2. Optional stdio MCP, Node.js 20 or newer, trusted host only:
+
+```bash
+npm i @tgoliveira/outpost @modelcontextprotocol/server@2.4.0
+outpost-agent-mcp --host-module "$PWD/host.mjs"
+```
+
+A normal `npm i @tgoliveira/outpost` does not install the MCP SDK and does
+not open a port. `host.mjs` must be absolute. See
+[Opt-in stdio MCP](./docs/api.md#opt-in-stdio-mcp).
+3. Wire the HTTP routes → [docs/nextjs.md](./docs/nextjs.md).
+4. Run the send worker → [docs/workers.md](./docs/workers.md).
 
 Upgrading from 1.x: [AGENTS.md — Upgrading from 1.x](./AGENTS.md#upgrading-from-1x).
 
