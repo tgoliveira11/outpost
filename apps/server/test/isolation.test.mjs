@@ -207,7 +207,7 @@ test("G1 • fresh local PostgreSQL, migrated twice", async t => {
       const before = await balance();
       const command = send("lost-ack-" + committed, "lost");
       const child = fork(new URL("./crash-client.mjs", import.meta.url), [], {
-        serialization: "advanced", env: {}, timeout: 10000,
+        serialization: "advanced", env: { OUTPOST_KEY_CONTEXT: "development", OUTPOST_MLKEM_PUBLIC_V1: process.env.OUTPOST_MLKEM_PUBLIC_V1 }, timeout: 10000,
       });
       const exit = once(child, "exit");
       child.send({ root, key: ring.get("1"), command, grant: { ...grant("n4"), permits: undefined }, committed });

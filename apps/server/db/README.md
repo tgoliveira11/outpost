@@ -63,3 +63,7 @@ Apply 025, 026 and 027 after 024 in an approved owner transaction only. The oper
 ## G5 development migration
 
 Apply 028 after 027 in one owner transaction on an approved isolated copy. Keep op_template_ci without members. The migration also replaces the 019 consume function to check quarantine before ticket consumption. See [registry controls](../provenance/B26.md).
+
+## G7 optional wake migration
+
+Apply [030](030.sql) after 028 in one owner transaction. No 029 database migration is required. Only a disposable local installation has been exercised. See [B30](../provenance/B30.md) before enabling any loop.

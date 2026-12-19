@@ -33,6 +33,8 @@ export async function cluster(t) {
   await owner.query(migration);
   await owner.query(migration);
   await owner.query(`
+    -- The current command writer includes the nullable routing column from 026.
+    ALTER TABLE op.messages ADD COLUMN destination_domain_mac text CHECK (destination_domain_mac ~ '^[a-f0-9]{64}$');
     CREATE ROLE ingress LOGIN NOINHERIT;
     GRANT op_api TO ingress;
     CREATE ROLE callbacks LOGIN NOINHERIT;

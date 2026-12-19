@@ -23,3 +23,7 @@ Liveness checks local event loop. Readiness requires matching schema, database, 
 |Database failure|DB owner fences old writer and egress, pauses relays and callbacks with retryable responses|Verified restore and reconciliation signed by second operator|
 
 P1 page immediately, acknowledge within 10 min, contain within 30, updates every 30, post-incident review in two business days. P2 acknowledge within one hour. Preserve timeline and evaluate notification duties with counsel. Proposed recovery point ≤5 min, recovery time ≤60 min. Require continuous recoverable WAL and encrypted daily backups plus independent versioned key recovery and revocation ledger. Quarterly restore in isolated network to selected point. Verify schema, key references, sample synthetic opening, reapply deletes, suppression, revocations and generation fences before opening any route. Reconcile host events after restore point against provider receipts and audit. Quarantine every possible send with missing proof. Reset leases only after fencing old workers. Run fake smoke, measure actual lost interval and time to readiness, obtain two-person signoff. Missing keys or evidence blocks dispatch even beyond RTO. See [migration](MIGRATION-PLAN.md).
+
+## G7 evidence
+
+See [local wake recovery and shortened capacity trials](G7-STATUS.md) for the measured boundaries and remaining acceptance criteria.
