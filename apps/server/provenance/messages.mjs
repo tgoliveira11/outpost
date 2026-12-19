@@ -1,11 +1,11 @@
-// Development only. No provider client or worker, no COMMIT path.
+// Development only. No provider client or COMMIT path. Optional signed policy probe.
 import {createHmac,generateKeyPairSync,randomBytes,randomUUID} from 'node:crypto'
 import {MlKem768OpenEncryptor} from '@tgoliveira/outpost/adapters'
 import {boundAdmission} from '../src/bound-admission.ts'
 import {messageContext} from '../src/seal.mjs'
 import {ensure,operator,origin} from './operator.mjs'
 
-await operator('development',async({db,one,keys,email,step})=>{
+export async function validateMessage({db,one,keys,email,step},probe){
   const ns='outpost-server',tenant='tgoliveira11',provider='resend',account='tgoliveira11'
   const sender='server@mail.tgoliveira11.tech',purpose='server-authorization'
   const expiresAt=new Date(Date.now()+300000)
@@ -31,7 +31,8 @@ await operator('development',async({db,one,keys,email,step})=>{
   try{
     // Only the dedicated owner can stage real account metadata under forced RLS.
     // SET memberships and all authority rows disappear in the same rollback.
-    await db.query('GRANT op_api,op_identity TO neondb_owner WITH INHERIT FALSE, SET TRUE')
+    await db.query(probe ? 'GRANT op_api,op_identity,op_worker TO neondb_owner WITH INHERIT FALSE, SET TRUE' :
+      'GRANT op_api,op_identity TO neondb_owner WITH INHERIT FALSE, SET TRUE')
     await db.query('SET LOCAL ROLE op_owner')
     await db.query('GRANT USAGE ON SCHEMA op TO neondb_owner')
     await db.query('GRANT SELECT,INSERT ON op.accounts TO neondb_owner')
@@ -103,10 +104,33 @@ await operator('development',async({db,one,keys,email,step})=>{
     const status=await assigned.status(sender,original.messageId)
     ensure(status.messageId===original.messageId && status.state==='queued')
     step('persistence')
-    const row=await one('select snapshot from op.messages where id=$1',[original.messageId])
-    const opener=new MlKem768OpenEncryptor([{keyId:row.snapshot.keyId,privateKey}])
-    const recovered=await opener.open(row.snapshot,messageContext(ns,original.messageId))
-    ensure(Buffer.from(recovered,'base64').equals(canonicalRequest))
+    if(probe){
+      step('lease')
+      await db.query('SET LOCAL ROLE op_worker')
+      await db.query("select set_config('op.namespace_id',$1,true)",[ns])
+      const lease=await one(`update op.messages m set state='sending', fence=fence+1,
+        lease_until=least(expires_at,date_trunc('milliseconds',clock_timestamp())+interval '90 seconds')
+        where namespace_id=$1 and id=$2 and state='queued' and due_at<=clock_timestamp()
+        and expires_at>clock_timestamp() and not op.blocked(provider,account,account_mac)
+        and not exists(select from op.suppressions s where (s.namespace_id,s.purpose,s.recipient_mac)=
+          (m.namespace_id,m.purpose,m.recipient_mac))
+        returning m.id,m.namespace_id,m.generation,m.fence,m.lease_until,
+          m.snapshot->>'keyId' as key_id,encode(sha256(convert_to(m.snapshot::text,'UTF8')),'hex') as digest`,
+        [ns,original.messageId])
+      ensure(lease && lease.key_id && lease.digest && lease.lease_until.getTime()>Date.now())
+      step('signed policy')
+      await probe(lease)
+      step('lease recheck')
+      ensure(await one(`select 1 from op.messages m where namespace_id=$1 and id=$2 and fence=$3
+        and state='sending' and lease_until>clock_timestamp() and not op.blocked(provider,account,account_mac)
+        and not exists(select from op.suppressions s where (s.namespace_id,s.purpose,s.recipient_mac)=
+          (m.namespace_id,m.purpose,m.recipient_mac))`,[ns,original.messageId,lease.fence]))
+    }else{
+      const row=await one('select snapshot from op.messages where id=$1',[original.messageId])
+      const opener=new MlKem768OpenEncryptor([{keyId:row.snapshot.keyId,privateKey}])
+      const recovered=await opener.open(row.snapshot,messageContext(ns,original.messageId))
+      ensure(Buffer.from(recovered,'base64').equals(canonicalRequest))
+    }
     await db.query('SET CONSTRAINTS ALL IMMEDIATE')
     await db.query('SET LOCAL ROLE op_owner')
     const counts=await one(`select (select count(*) from op.messages where namespace_id=$1) m,
@@ -121,7 +145,7 @@ await operator('development',async({db,one,keys,email,step})=>{
   step('rollback')
   await db.query('BEGIN')
   try{
-    const roles=await one("select pg_has_role('op_api','SET') or pg_has_role('op_identity','SET') extra")
+    const roles=await one("select pg_has_role('op_api','SET') or pg_has_role('op_identity','SET') or pg_has_role('op_worker','SET') extra")
     ensure(!roles.extra)
     await db.query('SET LOCAL ROLE op_owner')
     await db.query("select set_config('op.namespace_id',$1,true)",[ns])
@@ -129,5 +153,7 @@ await operator('development',async({db,one,keys,email,step})=>{
     ensure(!await one('select 1 from op.commands where namespace_id=$1',[ns]))
     ensure(!await one('select 1 from op.namespaces where namespace_id=$1',[ns]))
   }finally{await db.query('ROLLBACK')}
-  console.log('PASS real authorization, mismatch denials, duplicate, scoped read and replay denials, ML-KEM round trip and rollback')
-})
+  console.log(probe?'PASS scoped lease and rollback':
+    'PASS real authorization, mismatch denials, duplicate, scoped read and replay denials, ML-KEM round trip and rollback')
+}
+if(import.meta.main)await operator('development',validateMessage)

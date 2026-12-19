@@ -61,4 +61,22 @@ Read the production policy and ordered audit events together in a single read-on
 |Authorize Worker|1|The Server recorded authorization. The policy was enabled for the expected Worker and key with one owner credential and no live challenges.|
 |Revoke Worker|2|The panel showed Blocked. The policy was disabled for the same Worker and key. One owner credential remained enrolled and no challenges remained.|
 
-The final audit contained exactly one enrollment, one authorization and one revocation, all attributed to the expected Server. Before and after revocation, the production health probes verified both OIDC identities, denied cross-role access and reported delivery disabled. The Worker can authenticate even when the policy is revoked. Health never requests authorization to open a message. The Server ledger had zero messages and zero live leases. No claim, replay, opening or delivery was exercised.
+The initial exercise audit contained exactly one enrollment, one authorization and one revocation, all attributed to the expected Server. Before and after revocation, the production health probes verified both OIDC identities, denied cross-role access and reported delivery disabled. The Worker can authenticate even when the policy is revoked. Health never requests authorization to open a message. The Server ledger had zero messages and zero live leases. That initial exercise made no claim or replay attempt. See the separate exercise below.
+
+## Signed lease exercise
+
+The [operator procedure](../../../apps/server/provenance/README.md#g2-message-policy-exercise) used three separate real development message reservations under the approved contact and verified sender. Secure Auth 0.15.0 admitted the requests. The Worker role checked the account block and recipient suppression, acquired a 90-second lease under row lock and rechecked the fence, expiry and suppression before rollback. No provider was invoked.
+
+The local operator signed a short-lived attestation with an ephemeral Ed25519 key. Its digest bound development, namespace, message ID, column, generation, fence, lease expiry, snapshot digest, development encryption key ID, pinned production key ID and policy-only purpose. The signature covered the digest, purpose, expiry, exact policy revision and production key ID. Only signed metadata reached the temporary production deployments. The [temporary Broker handler](https://github.com/tgoliveira11/vault-broker/blob/6b861efadc603f9113b8830b5a920f182547f80b/service-keys/operator/validation.js) verified Worker OIDC, the signature and current policy under lock. It refused tokens expiring before the exercise marker.
+
+|Policy revision|Owner state|Single Worker audit decision|Concurrent identical request|Same lease with fresh nonce|
+|---|---|---|---|---|
+|2|Revoked|policy-denied|409 request|409 lease|
+|3|Authorized by owner passkey|g2-blocked|409 request|409 lease|
+|4|Revoked again by owner passkey|policy-denied|409 request|409 lease|
+
+For each lease, one concurrent request succeeded with the expected policy boolean and delivery=false. The second identical request and a separately issued request with a fresh nonce were rejected. The Vault recorded one decision and one binding per revision for the pinned Worker. No duplicate decision was observed. All three development transactions rolled back. Independent checks found zero messages, commands or namespaces and no temporary API, identity or Worker memberships.
+
+The signer exited and both original deployments were promoted again. Both temporary validation routes returned 404 on the production aliases. OIDC health, cross-role denials and internal key verification passed after restoration. The final policy was revoked at revision 4.
+
+This establishes policy and replay behavior for the temporary signed exercise only. The development operator attested each lease. The Broker did not independently query a production ledger. Permanent claim verification, replay protection in the dispatch path, recovery and opening remain release prerequisites. No production key was used to open a message.

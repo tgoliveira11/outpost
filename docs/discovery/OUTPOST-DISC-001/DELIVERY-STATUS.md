@@ -32,4 +32,4 @@ Separate Codex sessions handled schema, packed compatibility, showcase and revie
 
 ### Service Vault
 
-The [production integration](SERVER-KEY-CUSTODY.md) verifies project-specific access and keeps delivery off. The owner enrolled one passkey, authorized the Worker at revision 1 and revoked it at revision 2. The Worker remains blocked. G2 remains open.
+The [production integration](SERVER-KEY-CUSTODY.md) verifies project-specific access and keeps delivery off. After initial enrollment and revocation, three real development leases produced one decision each and six replay denials through temporary production identities. Both original deployments were restored. The owner revoked authorization again at revision 4. The Worker remains blocked. G2 remains open.
