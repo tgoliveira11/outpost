@@ -1,9 +1,11 @@
+export type Sender = {senderId:string;from?:never;replyTo?:never} |
+  {senderId?:never;from?:{email:string;name?:string};replyTo?:string};
 // Trusted server and Edge runtimes only. Keep this graph independent of Core.
-export type Raw = {
-  kind: "raw"; to: string; senderId: string; subject: string; expiresAt: string; scheduledAt?: string;
+export type Raw = Sender & {
+  kind: "raw"; to: string; subject: string; expiresAt: string; scheduledAt?: string;
 } & ({ html: string; text?: string } | { text: string; html?: string });
-export type Registered = {
-  kind: "template"; to: string; senderId: string; expiresAt: string; scheduledAt?: string;
+export type Registered = Sender & {
+  kind: "template"; to: string; expiresAt: string; scheduledAt?: string;
   template: { id: string; version: number; locale: string; vars: Record<string,string> };
 };
 export type Options = { signal?: AbortSignal; correlationId?: string };

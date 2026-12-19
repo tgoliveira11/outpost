@@ -60,11 +60,34 @@
                   "type": "string",
                   "minLength": 1,
                   "maxLength": 65536
+                },
+                "from": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "email": {
+                      "type": "string",
+                      "format": "email",
+                      "maxLength": 254
+                    },
+                    "name": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 64
+                    }
+                  },
+                  "required": [
+                    "email"
+                  ]
+                },
+                "replyTo": {
+                  "type": "string",
+                  "format": "email",
+                  "maxLength": 254
                 }
               },
               "required": [
                 "to",
-                "senderId",
                 "expiresAt",
                 "kind",
                 "subject"
@@ -80,7 +103,24 @@
                     "text"
                   ]
                 }
-              ]
+              ],
+              "not": {
+                "required": [
+                  "senderId"
+                ],
+                "anyOf": [
+                  {
+                    "required": [
+                      "from"
+                    ]
+                  },
+                  {
+                    "required": [
+                      "replyTo"
+                    ]
+                  }
+                ]
+              }
             },
             {
               "type": "object",
@@ -156,15 +196,55 @@
                     "locale",
                     "vars"
                   ]
+                },
+                "from": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "email": {
+                      "type": "string",
+                      "format": "email",
+                      "maxLength": 254
+                    },
+                    "name": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 64
+                    }
+                  },
+                  "required": [
+                    "email"
+                  ]
+                },
+                "replyTo": {
+                  "type": "string",
+                  "format": "email",
+                  "maxLength": 254
                 }
               },
               "required": [
                 "to",
-                "senderId",
                 "expiresAt",
                 "kind",
                 "template"
-              ]
+              ],
+              "not": {
+                "required": [
+                  "senderId"
+                ],
+                "anyOf": [
+                  {
+                    "required": [
+                      "from"
+                    ]
+                  },
+                  {
+                    "required": [
+                      "replyTo"
+                    ]
+                  }
+                ]
+              }
             }
           ]
         }

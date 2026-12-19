@@ -1,3 +1,4 @@
+import { headers, resolveSender, type Headers, type SenderPolicy } from "./senders.ts";
 import { createHash, randomUUID } from "node:crypto";
 import { bind } from "./transaction.ts";
 import { boundAdmission } from "./bound-admission.ts";
@@ -19,10 +20,10 @@ type Host = Binding & {
   enabled():boolean;
 };
 type Transport = {verifiedTLS:boolean; source:string; token:string};
-type Notice = {kind:string; token?:string};
+type Notice = Headers & {kind:string; token?:string};
 
 export function readNotice(bytes:Uint8Array): Notice {
-  if (bytes.byteLength > 256) throw Error("invalid");
+  if (bytes.byteLength > 768) throw Error("invalid");
   const raw = Buffer.from(bytes).toString("utf8");
   let value;
   try { value = JSON.parse(raw); } catch { throw Error("invalid"); }
@@ -30,7 +31,7 @@ export function readNotice(bytes:Uint8Array): Notice {
   const link = kind === "verify" || kind === "reset";
   if (link ? typeof token !== "string" || !/^[A-Za-z0-9_-]{42}[AEIMQUYcgkosw048]$/.test(token) : !notices.has(kind))
     throw Error("invalid");
-  const notice = link ? {kind,token} : {kind};
+  const notice = {kind,...(link?{token}:{}),...headers(value)};
   // Exact wire representation excludes duplicate properties, alternate encodings and overrides.
   if (JSON.stringify(notice) !== raw) throw Error("invalid");
   return notice;
@@ -39,12 +40,14 @@ export function readNotice(bytes:Uint8Array): Notice {
 // A short-lived operator permit binds one idempotency key to one permanent credential.
 // The command ledger retains the identifier well beyond the permit lifetime.
 export function requireRotationPermit(p:Pick<Principal,"keyId"|"permanentShowcase">,key:string) {
-  const permit = process.env.SHOWCASE_ROTATION_CHECK ?? "";
+  const permits = (process.env.SHOWCASE_ROTATION_CHECK ?? "").split(",");
+  const hash=createHash("sha256").update(key).digest("hex");
+  const permit=permits.find(entry=>entry.split(":")[1]===hash)??"";
   const [id,digest,until="",...extra]=permit.split(":");
   const now=Date.now();
   if(extra.length || p.permanentShowcase!==true || !id || id!==p.keyId ||
      !/^\d{13}$/.test(until) || Number(until)<=now || Number(until)>now+1800000 ||
-     createHash("sha256").update(key).digest("hex")!==digest) throw Error("forbidden");
+     hash!==digest) throw Error("forbidden");
 }
 
 export function requireShowcaseBinding(p:Principal, host:Binding) {
@@ -71,11 +74,13 @@ export async function showcaseMail(host:Host) {
       requireShowcaseBinding(p,host);
       if(notice.kind==="rotation-check") requireRotationPermit(p,key);
       await bind(db,"api",{namespace:p.namespace,actor:p.serviceAccountId});
-      const {rows:[row]} = await db.query("SELECT op.current_policy($1) AS policy",[p.grantRevision]);
+      const {rows:[row]} = await db.query("SELECT op.current_policy($1) AS policy,op.sender_policy($1) AS senders",[p.grantRevision]);
       const policy = row?.policy as Record<string,unknown> | undefined;
       if (policy?.provider !== "resend" || policy.account !== host.account ||
           policy.purpose !== "showcase-identity") throw Error("forbidden");
-      const canonicalRequest = Buffer.from(JSON.stringify({format:"showcase-mail-v1",to:host.admin,...notice}));
+      const resolved=resolveSender(row?.senders as SenderPolicy,notice);
+      const {kind,token}=notice;
+      const canonicalRequest = Buffer.from(JSON.stringify({format:"showcase-mail-v2",to:host.admin,kind,token,...resolved}));
       try {
         const {recipientMac,accountMac} = host.destination(host.admin);
         if (!recipientMac?.trim() || !accountMac?.trim()) throw Error("unavailable");
@@ -108,7 +113,7 @@ export async function showcaseMail(host:Host) {
         return response(400);
       try {
         const reader = req.body.getReader();
-        const bytes = Buffer.alloc(256);
+        const bytes = Buffer.alloc(768);
         let length = 0;
         for (;;) {
           const {value,done} = await reader.read();

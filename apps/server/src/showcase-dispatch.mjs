@@ -1,6 +1,7 @@
 // Worker-only composition. No HTTP handler or default network transport.
 // The release host owns the authenticated Broker client and fenced ledger.
 import { createHash } from 'node:crypto'
+import { providerHeaders } from './senders.ts'
 import { render } from '../../showcase/mail/render.mjs'
 
 const digest = s => createHash('sha256').update(s).digest('hex')
@@ -28,9 +29,12 @@ export async function dispatchShowcase(lease, host) {
     requireTrue(Buffer.isBuffer(bytes))
     requireTrue(bytes.length <= 1024)
     const raw = new TextDecoder('utf-8',{fatal:true}).decode(bytes)
-    const {format,to,...intent} = JSON.parse(raw)
-    requireTrue(format === 'showcase-mail-v1' && to === host.admin &&
-      JSON.stringify({format,to,...intent}) === raw)
+    const {format,to,...snapshot} = JSON.parse(raw)
+    const {from,replyTo,...intent}=snapshot
+    const legacy=format==='showcase-mail-v1' && from===undefined && replyTo===undefined
+    requireTrue((legacy || format==='showcase-mail-v2') && to === host.admin &&
+      JSON.stringify({format,to,...snapshot}) === raw)
+    const delivery=legacy?{from:host.sender}:providerHeaders({from,replyTo})
     const mail = render(intent)
     const manual = intent.kind === 'validation'
     // Atomic permit must check current suppression, grant, policy, token generation,
@@ -39,7 +43,7 @@ export async function dispatchShowcase(lease, host) {
     requireTrue(await host.reserveAttempt(lease, {manual, key}))
     requireTrue(live())
     try {
-      const response = await host.send({from:host.sender,to:[host.admin],...mail},
+      const response = await host.send({to:[host.admin],...mail,...delivery},
         {idempotencyKey:key,signal:AbortSignal.timeout(8000)})
       requireTrue(typeof response?.id === 'string' && /^[a-f0-9]{8}-[a-f0-9]{4}-[1-8][a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/.test(response.id))
       requireTrue(await host.recordAcceptance(lease,response.id))

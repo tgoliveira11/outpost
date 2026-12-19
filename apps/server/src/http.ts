@@ -1,3 +1,4 @@
+import { headers } from "./senders.ts";
 import { destinationDomainMac } from "./routing.ts";
 import { randomUUID } from "node:crypto";
 import type { IncomingMessage } from "node:http";
@@ -19,7 +20,7 @@ type Host = {
 const invalid = (): never => { throw new Error("invalid"); };
 const max = 96 * 1024;
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-const names = new Set(["to","senderId","expiresAt","scheduledAt","kind","subject","html","text","template"]);
+const names = new Set(["to","senderId","from","replyTo","expiresAt","scheduledAt","kind","subject","html","text","template"]);
 
 const identifier = /^[a-z][a-z0-9_-]{0,63}$/;
 // Decode keys before duplicate checks at each of the three permitted levels.
@@ -78,6 +79,10 @@ function parseSend(bytes: Buffer) {
   }
   const fields = record(key => {
     if (!names.has(key)) return invalid();
+    if(key==="from"){
+      const fields=record(k=>k==="email" || k==="name"?string(next()):invalid());
+      return Object.fromEntries([...fields].sort(([a],[b])=>a<b?-1:1));
+    }
     return key === "template" ? template() : string(next());
   });
   if (/[^ \t\r\n]/.test(s.slice(token.lastIndex))) return invalid();
@@ -85,7 +90,7 @@ function parseSend(bytes: Buffer) {
   if (registered ? !fields.has("template") || ["subject","html","text"].some(k => fields.has(k))
                  : fields.get("kind") !== "raw" || fields.has("template")) return invalid();
   const x = Object.fromEntries([...fields].sort(([a],[b]) => a < b ? -1 : 1));
-  // Only template can contain a non-string value.
+  headers(x);
   const {template: _, ...strings} = x;
   return { fields: strings as Record<string,string>, registered, canonical: JSON.stringify(x) };
 }
@@ -100,14 +105,14 @@ function instant(value: string) {
 export function prepare(bytes: Buffer, host: Pick<Host,"senderId"|"domainKey"|"destination"|"maxLifetimeMs">) {
   const {fields:x, registered, canonical} = parseSend(bytes);
   const {to,senderId,subject,html,text} = x;
-  if (!senderId || !/^[a-z][a-z0-9_-]{0,63}$/.test(senderId) ||
+  if ((senderId && (!/^[a-z][a-z0-9_-]{0,63}$/.test(senderId) || x.from || x.replyTo)) ||
       !to || to.length > 254 || !/^[A-Za-z0-9!#$%&'*+/=?^_{}|~.-]{1,64}@[A-Za-z0-9.-]+$/.test(to) ||
       /^\.|\.\.|\.@/.test(to) || !to.includes("@") ||
       !to.split("@")[1]?.includes(".") || to.split("@")[1]?.split(".").some(
         p => !/^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/i.test(p)) ||
       (!registered && (!subject || [...subject].length > 200 || /[\x00-\x1f\x7f]/.test(subject) ||
       (!html && !text))) || !x.expiresAt) return invalid();
-  if (senderId !== host.senderId) throw new Error("forbidden");
+  if (senderId && senderId !== host.senderId) throw new Error("forbidden");
   // Restrict raw markup to passive formatting. No attributes, links, embedded content or CSS.
   if ((html && /[<>]/.test(html.replace(/<\/?(?:p|b|i|strong|em|br|ul|ol|li|h[1-6])\s*\/?>/gi,""))) ||
       Buffer.byteLength(html ?? "") + Buffer.byteLength(text ?? "") > 65536 ||
@@ -119,7 +124,7 @@ export function prepare(bytes: Buffer, host: Pick<Host,"senderId"|"domainKey"|"d
       +expiresAt <= now || +expiresAt > now + host.maxLifetimeMs || (dueAt && dueAt >= expiresAt))
     throw new Error("unprocessable");
   return { canonicalRequest: Buffer.from(canonical),
-    prepared: { ...host.destination(to), registered, domainMac: destinationDomainMac(to,host.domainKey), expiresAt, dueAt } };
+    prepared: { ...host.destination(to), registered, ...(!senderId?{projectSender:true}:{}), domainMac: destinationDomainMac(to,host.domainKey), expiresAt, dueAt } };
 }
 
 async function read(req: IncomingMessage, cap: number) {

@@ -71,3 +71,7 @@ Apply [030](030.sql) after 028 in one owner transaction. No 029 database migrati
 ## G8 private migrations
 
 Apply [034](034.sql) and [035](035.sql) after 030 in separate owner transactions on a disposable installation. Only the private review flow writes the review table. The MCP management flag defaults to false. Review the [key boundaries](../provenance/MCP-KEYS.md) before activation. No hosted installation has been migrated for G8.
+
+## Project senders
+
+Run [040](040.sql) after 039 as one owner transaction on the provisioned Server. The initial assignment requires prior Resend verification of mail.tgoliveira11.tech for the showcase. Each exact domain belongs to a single namespace. The operator registers verified domains. Owners can select only their assigned verified domains, set a default and toggle both overrides. Concurrent edits require reloading the latest revision. The current portal delegates administration only to the production showcase owner via showcase_guard. Provision separate authority before onboarding another project. Never reuse this guard as a global administrator.

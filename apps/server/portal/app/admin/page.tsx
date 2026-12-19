@@ -29,7 +29,7 @@ export default async function Admin() {
       <dt>Message storage</dt><dd>{storageStatus() === "ml-kem-768" ? "ML-KEM-768" : "Blocked"}</dd>
       <dt>Machine key issuance</dt><dd>{issuance()?"Showcase only":"Disabled"}</dd>
     </dl>
-    <a href="/admin/machine-keys">Manage machine keys</a> · <a href="/admin/mcp-clients">Manage MCP clients</a>
+    <a href="/admin/senders">Manage senders</a> · <a href="/admin/machine-keys">Manage machine keys</a> · <a href="/admin/mcp-clients">Manage MCP clients</a>
     <ServiceVault initial={vault} proof={issueProof(verified, vaultPurpose)} />
     <h2>G2 validation keys</h2>
     {!keys ? <p role="alert">Key list unavailable. <a href="/admin">Reload</a></p>

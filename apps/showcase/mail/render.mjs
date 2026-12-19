@@ -35,7 +35,7 @@ const templates = new Map([
   }],
   ["rotation-check", {
     subject: "Outpost showcase email test", title: "Showcase delivery test",
-    body: "This test email was requested by the showcase administrator to verify the new machine key and delivery through Outpost Server.",
+    body: "This test email was requested by the showcase administrator to verify sender selection and delivery through Outpost Server.",
     note: "No action is required. This message contains no login links or credentials."
   }],
   ["validation", {

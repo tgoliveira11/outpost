@@ -58,3 +58,11 @@ On 2026-12-19 the owner separately approved one end-to-end delivery through an i
 The showcase returned HTTP 202. The ordinary scheduled Worker claimed the encrypted message. Service Vault recorded one opening and one relay confirmation. The Server recorded one attempt, one Resend receipt and a closed lease in sent state. This confirms provider acceptance only. The temporary automation credential and test deployment were removed. The public showcase deployment did not change. Do not replay this test.
 
 The administrator confirmed inbox delivery of the rotated-key test. Keep the historical ledger for audit. Fresh installations use no local mail grants.
+
+## Project sender release
+
+The owner selected Outpost <outpost@mail.tgoliveira11.tech> for the showcase. The root domain remains unassigned. Migration 040 passed a rolled-back production check including cross-namespace denial before commit. The Server, Worker and Broker release pins were updated together. The [MFA settings page](https://outpost-server.vercel.app/admin/senders) redirected anonymous access.
+
+The isolated showcase rejected requests without its operator permit (403). Two authorized submissions returned 202. The first specified the client From. The second omitted it and resolved to Outpost <noreply@mail.tgoliveira11.tech>. Each reached sent with one reservation, one provider attempt and one receipt. Resend showed Delivered with the expected From on each. The automation bypass and isolated deployment were removed. Production login returned 200, the test and legacy cron endpoints returned 404, and the live showcase checks passed. Do not replay these checks.
+
+The owner saved the unchanged settings after MFA. A database read confirmed revision 2, the matching audit event, the single authorized domain, custom From enabled and the expected default. The [sender review](https://github.com/tgoliveira11/outpost/pull/46) also checks that raw and template schemas reject combining a legacy senderId with either From or Reply-To.
