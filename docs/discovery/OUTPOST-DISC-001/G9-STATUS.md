@@ -1,6 +1,6 @@
 # G9 · Distribution, showcase and recovery
 
-Open after [G8 closure](G8-STATUS.md). No Server or Worker release, standalone edits, migration, key rotation or delivery activation. The owner authorized the showcase promotion with performance and SEO measurements deferred. This exception does not certify the underlying checks.
+Closed for roadmap progression by owner decision, with all outstanding validations below retained. This does not certify a stable release. The gate followed [G8 closure](G8-STATUS.md). No Server or Worker release, standalone edits, migration, key rotation or delivery activation. The owner authorized the showcase promotion with performance and SEO measurements deferred. This exception does not certify the underlying checks.
 
 ## B38 · T38
 
