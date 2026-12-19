@@ -1,0 +1,17 @@
+{
+  "id": "gate-closed",
+  "version": 1,
+  "variables": {"gate": {"type": "string", "maxLength": 12}},
+  "locales": {
+    "en": {
+      "subject": "Outpost · {{gate}} closed",
+      "text": "The owner closed {{gate}} and deferred the remaining checks. Message delivery remains disabled.",
+      "html": "<p>The owner closed <strong>{{gate}}</strong> and deferred the remaining checks.</p><p>Message delivery remains disabled.</p>"
+    },
+    "pt-BR": {
+      "subject": "Outpost · {{gate}} encerrado",
+      "text": "O responsável encerrou o {{gate}} e adiou as verificações restantes. O envio de mensagens continua desativado.",
+      "html": "<p>O responsável encerrou o <strong>{{gate}}</strong> e adiou as verificações restantes.</p><p>O envio de mensagens continua desativado.</p>"
+    }
+  }
+}
