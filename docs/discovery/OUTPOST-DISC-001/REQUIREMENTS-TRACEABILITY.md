@@ -1,6 +1,6 @@
 # Requirement crosswalk
 
-[G2 evidence](G2-STATUS.md) supersedes previous fixture instructions. Use real authorized evidence only for current acceptance.
+[G2 evidence](G2-STATUS.md) supersedes previous fixture instructions. The later owner amendment permits synthetic tests through B44. Record live evidence separately.
 
 Source line numbers in the frozen owner handoff (hash in [manifest](EVIDENCE-MANIFEST.md)). Each R groups related obligations with the detailed clauses and subtests in its specification. Milestone line appended per row. Global constraints lines 3–15, 132, 148, 152, 156 and 160–175 apply throughout. [Requirements](PRODUCT-SPEC.md), [decision log](ADRS.md), [stories](CONSOLIDATED-BACKLOG.md), [checks](TEST-AND-EVAL-STRATEGY.md). Static means a bounded inspection only. Partial rows and unverified subclaims are detailed in [findings](FINDINGS-REGISTER.md). Mapping does not establish completeness of external evidence.
 
@@ -46,10 +46,10 @@ Source line numbers in the frozen owner handoff (hash in [manifest](EVIDENCE-MAN
 |39,64,128,148, 145|R38|[SECURITY-REQUIREMENTS](SECURITY-REQUIREMENTS.md)|ADR-002, ADR-015, ADR-020|B38|T38|v1.0 · G9|[Distribution locally exercised](G9-STATUS.md)|
 |120-124,148, 145|R39|[SHOWCASE-AUDIT-AND-SPEC](SHOWCASE-AUDIT-AND-SPEC.md)|ADR-019|B39|T39|v1.0 · G9|[Portal promoted with metrics deferred](G9-STATUS.md)|
 |128,148, 145|R40|[MIGRATION-PLAN](MIGRATION-PLAN.md)|ADR-021|B40|T40|v1.0 · G9|[Local restore exercised](G9-STATUS.md)|
-|78,146, 146|R41|[SECURE-AUTH-INTEGRATION](SECURE-AUTH-INTEGRATION.md)|ADR-011|B41|T41|v1.x · G10|PLANNED|
-|88,146, 146|R42|[TEMPLATE-SPEC](TEMPLATE-SPEC.md)|ADR-013|B42|T42|v1.x · G10|PLANNED|
-|116,146, 146|R43|[MCP-SPEC](MCP-SPEC.md)|ADR-016|B43|T43|v1.x · G10|PLANNED|
-|124,146, 146|R44|[RELEASE-SYNC-SPEC](RELEASE-SYNC-SPEC.md)|ADR-019|B44|T44|v1.x · G10|PLANNED|
+|78,146, 146|R41|[SECURE-AUTH-INTEGRATION](SECURE-AUTH-INTEGRATION.md)|ADR-011, ADR-023|B41|T41|v1.x · G10|[Local evaluation · Publisher federation deferred](G10-STATUS.md)|
+|88,146, 146|R42|[TEMPLATE-SPEC](TEMPLATE-SPEC.md)|ADR-013, ADR-024|B42|T42|v1.x · G10|[Local evaluation · Inline declined](G10-STATUS.md)|
+|116,146, 146|R43|[MCP-SPEC](MCP-SPEC.md)|ADR-016, ADR-025, ADR-026, ADR-027, ADR-028, ADR-029|B43|T43|v1.x · G10|[Local evaluation · Advanced MCP and four channels deferred](G10-STATUS.md)|
+|124,146, 146|R44|[RELEASE-SYNC-SPEC](RELEASE-SYNC-SPEC.md)|ADR-019, ADR-030|B44|T44|v1.x · G10|[Local evaluation · Draft automation deferred](G10-STATUS.md)|
 
 ## Clause-level verification index
 

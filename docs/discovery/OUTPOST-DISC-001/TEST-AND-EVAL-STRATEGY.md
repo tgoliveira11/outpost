@@ -2,7 +2,7 @@
 
 The [G3 decision](G3-STATUS.md) defers outstanding T17–T21 scenarios. Only observed checks count as passed.
 
-[G2 evidence](G2-STATUS.md) supersedes previous fixture instructions. Use real authorized evidence only for current acceptance.
+[G2 evidence](G2-STATUS.md) supersedes previous fixture instructions. The later owner amendment permits synthetic tests through B44. Record live evidence separately.
 
 Use the [baseline](AS-IS-INVENTORY.md) for executed checks. Product gates below are prospective. Start with fixed clock, two tenants × two applications × two environments, identical keys, overlapping recipients, distinct sender grants and an isolated fake or Mailpit with outbound traffic denied. Include one revoked key and an expired grant. Exercise direct, HTTP, SDK and MCP paths wherever exposed, including equivalent denials. Save digest, revision, runtime, command, expected and actual state, DB counts, fake calls, timing, trace redaction and reviewer. Reject tests silently skipped on required environments.
 
@@ -50,7 +50,7 @@ For concurrency use actual PostgreSQL with two independent pools, transaction re
 |T38|Verify SBOM, signatures, reproducibility, Docker smoke, rollback, wire diff and unchanged standalone package|[Distribution locally exercised](G9-STATUS.md)|
 |T39|Pass WEB-1 to WEB-5 with isolated demos and verify the approved production hostname and rollback|[Portal promoted with metrics deferred](G9-STATUS.md)|
 |T40|Restore Server with independent keys and confirm zero writes to standalone systems|[Local restore exercised](G9-STATUS.md)|
-|T41|Reject forged repo, wrong ref, expiry and concurrent jti reuse before adopting|Pending G10|
-|T42|Document measured advantage over A/B and sandbox tests or decline|Pending G10|
-|T43|Require separate channel consent, capability negotiation and denial tests per adapter|Pending G10|
-|T44|Replay release twice, inject hostile changelog and verify one path-limited review draft and zero publishing|Pending G10|
+|T41|Reject forged repo, wrong ref, expiry and concurrent jti reuse before adopting|[Local evaluation · Publisher federation deferred](G10-STATUS.md)|
+|T42|Document measured advantage over A/B and sandbox tests or decline|[Local evaluation · Inline declined](G10-STATUS.md)|
+|T43|Require separate channel consent, capability negotiation and denial tests per adapter|[Local evaluation · Advanced MCP and four channels deferred](G10-STATUS.md)|
+|T44|Replay release twice, inject hostile changelog and verify one path-limited review draft and zero publishing|[Local evaluation · Draft automation deferred](G10-STATUS.md)|

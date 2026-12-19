@@ -5,7 +5,7 @@
 |Decision area|Primary evidence and design|
 |---|---|
 |Baseline|[Inventory](AS-IS-INVENTORY.md) · [Features](FEATURE-MATRIX.md) · [Hosts](CONSUMER-MATRIX.md) · [Evidence](EVIDENCE-MANIFEST.md)|
-|Scope|[Product](PRODUCT-SPEC.md) · [Architecture and sequences](TARGET-ARCHITECTURE.md) · [22 proposed decisions](ADRS.md)|
+|Scope|[Product](PRODUCT-SPEC.md) · [Architecture and sequences](TARGET-ARCHITECTURE.md) · [30 proposed decisions](ADRS.md)|
 |Integration|[Secure Auth](SECURE-AUTH-INTEGRATION.md) · [HTTP and SDK](API-SPEC.md) · [MCP](MCP-SPEC.md) · [Templates](TEMPLATE-SPEC.md)|
 |Draft contracts|[OpenAPI](contracts/openapi.json) · [Tools](contracts/mcp-tools.json) · [Manifest](contracts/manifest.schema.json) · [Artifact](contracts/manifest.example.json) · [Examples](contracts/examples.json)|
 |Risk|[Findings](FINDINGS-REGISTER.md) · [Threats](THREAT-MODEL.md) · [Security gates](SECURITY-REQUIREMENTS.md) · [Privacy](DATA-RETENTION-AND-PRIVACY.md)|

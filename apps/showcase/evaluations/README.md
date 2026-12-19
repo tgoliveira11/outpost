@@ -1,0 +1,7 @@
+# B44 · Offline release review
+
+Run `node --test apps/showcase/evaluations/release.test.mjs` from the repository root. The [simulation](release.mjs) accepts a synthetic reviewed artifact, a proposed event and separate writer and manual replay permissions. The only proposed target is a hypothetical standalone content record. The output is a before/after change in memory. The module imports no writer, filesystem, network, shell or publishing interface.
+
+The [tests](release.test.mjs) replay a hostile release twice and once manually. They compare the result with a clean event and check denial paths, revoked writer access, stale exports, unverified releases and preview failures. A changelog can never add a provider. The release, SHA, digest, tree inspection, example result and WEB outcomes are synthetic inputs. No real claim ledger, signature verification, site approval, release workflow or PR is involved.
+
+Keep automation disabled. Before adoption, implement the full [release synchronization specification](../../../docs/discovery/OUTPOST-DISC-001/RELEASE-SYNC-SPEC.md), including independent evidence collection, a complete claim ledger, durable atomic uniqueness across runners, immutable tree checks, a separately authorized draft-only writer and independent human review. Owner approval is required for promotion. Disable the optional trigger and revoke the writer to withdraw automation while preserving review evidence.

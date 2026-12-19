@@ -24,7 +24,10 @@ The owner approved G0 and authorized Codex development of the 44-story roadmap a
 |B38|G9 closed · Distribution locally exercised|[G9 evidence and remaining work](G9-STATUS.md)|
 |B39|G9 closed · Portal promoted with metrics deferred|[G9 evidence and remaining work](G9-STATUS.md)|
 |B40|G9 closed · Local restore exercised|[G9 evidence and remaining work](G9-STATUS.md)|
-|B41–B44|Conditional|Separate decision per extension.|
+|B41|G10 review|[Publisher federation deferred](G10-STATUS.md)|
+|B42|G10 review|[Inline declined](G10-STATUS.md)|
+|B43|G10 review|[Advanced MCP and four channels deferred](G10-STATUS.md)|
+|B44|G10 review|[Draft automation deferred](G10-STATUS.md)|
 
 ## Historical G1 verification and exceptions
 

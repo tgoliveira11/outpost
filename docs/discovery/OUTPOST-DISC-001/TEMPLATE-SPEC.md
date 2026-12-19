@@ -36,3 +36,5 @@ Deny network, filesystem, subprocess, code loading, eval and secret access in re
 ## G6 implementation
 
 The [private compiler](../../../apps/compiler/README.md) accepts self-contained, link-free static JSON and reviewed bilingual snapshots. Each invocation handles one family. See [G6 evidence](G6-STATUS.md) for workflow pins, restrictions and missing live checks.
+
+[G10 evaluation B42](G10-STATUS.md) · Inline declined pending owner review.

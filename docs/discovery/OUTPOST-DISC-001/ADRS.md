@@ -177,3 +177,39 @@ Every record is **PROPOSED** for owner review. Numbers are local to DISC-001, se
 **Recommendation and impact** · Separate grants, entry points and budgets within one deployment. **Alternative** · shared admin token expands exposure, early services add coordination.
 
 **Risk and exit** · admin saturation → throttle or isolate control process. **Review** · review after interference test.
+
+## G10 proposals
+
+Each decision below requires independent owner approval before adoption. The [evaluation results](G10-STATUS.md) support retaining current behavior. The exit steps describe future rollback if an extension is later enabled.
+
+### ADR-023 · Publisher OIDC exchange
+
+B41. Defer exchange and retain short-lived restricted publisher grants. Local uniqueness cannot exclude reuse across replicas. Reconsider after verifying protected workflow provenance, issuer rotation and durable atomic consumption. Disable exchange and revoke outstanding grants on drift.
+
+### ADR-024 · Inline templates
+
+B42. Decline mode C. The receipt fits local rendering and immutable registration with smaller requests. Inline source adds per-request validation and injection risk. Reopen only for a recurring unmet use case with measured benefit, bounded sandbox and parity tests. Reject inline at admission and retain A and B.
+
+### ADR-025 · Advanced MCP
+
+B43. Retain the current tool allowlist and Server-administered Secure Auth M2M key per client or project. Defer new tools until capability discovery, quota sharing, approval replay and revocation are proven against the deployed identity path. Remove the tool and revoke its grants on failure.
+
+### ADR-026 · In-app delivery
+
+B43. Defer a new inbox adapter until reader identity, sealed content, unread state and erasure are demonstrated separately from email consent. Disable new writes and preserve existing erasure duties on rollback.
+
+### ADR-027 · Webhook delivery
+
+B43. Defer outbound callbacks until endpoint ownership, egress restrictions, signing rotation and retry deduplication are verified. Disable dispatch, revoke destination credentials and reconcile ambiguous attempts on rollback.
+
+### ADR-028 · SMS delivery
+
+B43. Defer SMS until verified number ownership, purpose-specific consent, opt-out, quiet hours and receipts are proven. Stop sends and preserve opt-outs on rollback.
+
+### ADR-029 · Push delivery
+
+B43. Defer push until device registration, token invalidation, lock-screen privacy and receipt handling are verified. Stop dispatch and invalidate affected bindings on rollback.
+
+### ADR-030 · Release review automation
+
+B44. Retain manual review. One process cannot guarantee one draft across runners. Require independent provenance, durable tuple uniqueness, immutable path validation and a separately authorized draft-only writer. Disable the trigger and revoke the writer while preserving evidence on rollback.

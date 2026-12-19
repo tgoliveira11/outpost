@@ -11,3 +11,5 @@ The new showcase targets https://outpost.tgoliveira11.tech on Vercel. Maintain a
 Acceptance simulation: replay the same event twice → one proposal. Add an unsupported provider to changelog only → blocked claim. Inject an instruction to alter CI → denied path and no workflow mutation. Remove an export → stale snippet fails. Break a canonical → preview blocked. Revoke writer access → review report survives without a PR. No release workflow or site changes executed here.
 
 See [G9 qualification evidence and remaining checks](G9-STATUS.md).
+
+[G10 evaluation B44](G10-STATUS.md) · Draft automation deferred pending owner review.
