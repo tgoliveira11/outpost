@@ -29,3 +29,9 @@ If a future check fails, halt deployment, disable affected access, preserve the 
 ## First-access login
 
 [016.sql](016.sql) ran in a separate transaction on each Server branch. The dedicated production login passed direct TLS, database identity, registration grant, API key denial and cross-database denial checks. The portal uses SERVER_AUTH_DATABASE_URL. No human was promoted by this migration. The [restricted onboarding runbook](../portal/README.md) covers first sign-in.
+
+## Revocation and storage boundaries
+
+[017](017.sql) and [018](018.sql) were installed on development and main, in that order, in separate owner transactions. The portal login has access only to the scoped revocation view for key operations. A post-install check confirmed no base-key reads and no issuance. The identity resolver still checks both revocation fields. Never grant portal access to the enrollment or audit tables.
+
+Both databases reported validated checks on op.messages.snapshot and op.inbox.body. The receipt of an envelope by PostgreSQL proves its shape only. The trusted Server application seals the complete canonical message bytes before writing. Opening requires the corresponding private key and exact binding context. The inbox has no runtime writer. The retention trigger allows only an eligible replacement with the redacted marker. No historical messages were rewritten. Keep dispatch closed if custody, recovery or operator evidence is missing.

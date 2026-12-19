@@ -2,12 +2,16 @@ import { fork } from "node:child_process";
 import { once } from "node:events";
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { createHmac, randomUUID, randomBytes, timingSafeEqual } from "node:crypto";
+import { createHmac, generateKeyPairSync, randomUUID, randomBytes, timingSafeEqual } from "node:crypto";
 import { cluster } from "./cluster.mjs";
 import { accept } from "../src/commands.ts";
 import { ingest, reconcile } from "../src/callbacks.ts";
 import { transaction } from "../src/transaction.ts";
 
+// Exercise the mandatory sealer even in the legacy isolated G1 suite.
+process.env.OUTPOST_KEY_CONTEXT="development";
+process.env.OUTPOST_MLKEM_PUBLIC_V1 = generateKeyPairSync("ml-kem-768").publicKey
+  .export({type:"spki",format:"der"}).toString("base64");
 const ring = new Map([["1", randomBytes(32)], ["2", randomBytes(32)]]);
 const keys = { current: "1", get: v => ring.get(v) };
 const grant = (namespace = "n1") => ({
@@ -19,7 +23,6 @@ const send = (key, recipient = "r1") => ({
   operation: "send", key, correlation: randomUUID(),
   canonicalRequest: Buffer.from(JSON.stringify({ subject: "Synthetic", to: recipient })),
   prepared: { recipientMac: recipient, accountMac: "account-" + recipient,
-    snapshot: { ciphertext: randomBytes(32).toString("hex"), keyId: "fixture" },
     expiresAt: new Date(Date.now() + 60000) },
 });
 

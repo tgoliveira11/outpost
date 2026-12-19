@@ -1,4 +1,5 @@
 import { createHmac, randomUUID, timingSafeEqual } from "node:crypto";
+import { sealMessage } from "./seal.mjs";
 import { transaction, type Connection, type Identity, type Pool } from "./transaction.ts";
 
 // Internal port, downstream of validation, authorization and seal-only rendering.
@@ -15,7 +16,6 @@ export type Grant = Identity & {
   lane: "standard" | "auth";
 };
 type Prepared = {
-  snapshot: { ciphertext: string; keyId: string };
   recipientMac: string;
   accountMac: string;
   expiresAt: Date;
@@ -54,8 +54,8 @@ async function checkDestination(db: Connection, grant: Grant, recipient: string,
   if (result.rows[0]?.denied !== false) throw new Error("forbidden");
 }
 
-async function createMessage(db: Connection, grant: Grant, id: string, correlation: string, p: Prepared) {
-  if (!p.snapshot.ciphertext || !p.snapshot.keyId || !p.recipientMac || !p.accountMac) {
+async function createMessage(db: Connection, grant: Grant, id: string, correlation: string, p: Prepared, canonicalRequest: Uint8Array) {
+  if (!p.recipientMac || !p.accountMac) {
     throw new Error("invalid");
   }
   await checkDestination(db, grant, p.recipientMac, p.accountMac);
@@ -67,7 +67,7 @@ async function createMessage(db: Connection, grant: Grant, id: string, correlati
             coalesce($12::timestamptz,now()),$13::timestamptz,$14,$15
      WHERE $13::timestamptz > greatest(clock_timestamp(),$12::timestamptz)`,
     [grant.namespace, id, grant.provider, grant.account, grant.purpose,
-      JSON.stringify({ ciphertext: p.snapshot.ciphertext, keyId: p.snapshot.keyId }),
+      JSON.stringify(await sealMessage(grant.namespace, id, canonicalRequest)),
       p.recipientMac, p.accountMac, grant.policyRevision, grant.sender, grant.lane,
       p.dueAt ?? null, p.expiresAt, correlation, p.templateDigest ?? null],
   );
@@ -102,6 +102,8 @@ export async function acceptBound(db: Connection, keys: Keys, grant: Grant, comm
   authorizeReceipt: (id: string) => Promise<void>): Promise<Receipt> {
   if (!grant.scopes.includes("messages:" + command.operation)) throw new Error("forbidden");
   if (!/^[A-Za-z0-9_-]{8,128}$/.test(command.key)) throw new Error("invalid");
+  // Keep the sealed bytes and the idempotency MAC on the same immutable input.
+  if (command.operation === "send") command = { ...command, canonicalRequest: Buffer.from(command.canonicalRequest), prepared: {...command.prepared} };
   const ns = grant.namespace;
   const target = command.operation === "replay" ? command.target : null;
   const id = target ?? randomUUID();
@@ -131,7 +133,7 @@ export async function acceptBound(db: Connection, keys: Keys, grant: Grant, comm
     if (previous.length !== expected.length || !timingSafeEqual(previous, expected)) throw new Error("conflict");
     return { messageId: String(row.message_id), correlationId: String(row.correlation), deduplicated: true };
   }
-  if (command.operation === "send") await createMessage(db, grant, id, command.correlation, command.prepared);
+  if (command.operation === "send") await createMessage(db, grant, id, command.correlation, command.prepared, command.canonicalRequest);
   else await requeue(db, grant, id, command.clearedGeneration);
   const debit = await db.query(
     `UPDATE op.quota SET tokens=tokens-1, updated_at=clock_timestamp()

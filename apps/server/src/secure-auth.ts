@@ -12,7 +12,7 @@ const published = createRequire(import.meta.url)("@tgoliveira/secure-auth/next")
 };
 type Config = Parameters<typeof createSecureAuth>[0];
 type Credential = { token: string; source: string; requestId: string; audience: string };
-type Principal = Readonly<{
+export type Principal = Readonly<{
   keyId: string; serviceAccountId: string; tenantId: string; applicationId: string;
   environment: string; namespace: string; audience: string; grantRevision: string;
   scopes: readonly string[]; expiresAt: number; active: true; enabled: true;

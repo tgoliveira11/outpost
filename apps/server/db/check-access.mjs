@@ -47,6 +47,10 @@ export async function checkAccess(connectionString, role) {
       assert.equal((await one("SELECT has_schema_privilege('outpost_identity','USAGE') AND has_function_privilege('outpost_identity.resolve(uuid,text,text[])','EXECUTE') AS permitted")).permitted,true);
       await client.query("SET LOCAL ROLE op_api");
       assert.equal((await one("SELECT has_schema_privilege('op','USAGE') AND has_function_privilege('op.current_policy(text)','EXECUTE') AS permitted")).permitted,true);
+      assert.equal((await one(`SELECT count(*) AS n FROM pg_constraint
+        WHERE convalidated AND contype='c' AND (
+          (conrelid='op.messages'::regclass AND conname='messages_pq_snapshot') OR
+          (conrelid='op.inbox'::regclass AND conname='inbox_pq_body'))`)).n,"2");
       assert.equal((await one("SELECT count(*) FROM op.messages")).count,"0");
       assert.equal((await one("SELECT row_security_active('op.messages') AS active")).active,true);
     }

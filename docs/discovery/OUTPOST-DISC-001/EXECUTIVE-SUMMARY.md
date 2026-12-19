@@ -4,7 +4,7 @@
 
 ## Confirmed scope
 
-- The [PostForge reader](https://outpost.tgoliveira11.tech) is live on Vercel. The [Server health endpoint](https://outpost-server.vercel.app/api/health) and [restricted owner enrollment](https://outpost-server.vercel.app/register) are live with central messaging disabled. Development rotation passed. G2 remains open. A verified publisher accessed the PostForge dashboard. Embedded Outpost Standalone recorded a Resend acceptance. Central messaging and editorial publication remain separate checks.
+- The [PostForge reader](https://outpost.tgoliveira11.tech) is live on Vercel. The [Server health endpoint](https://outpost-server.vercel.app/api/health) and [restricted owner enrollment](https://outpost-server.vercel.app/register) are live with central messaging disabled. Development authorization and the scoped production MFA revocation passed. New Server payloads require ML-KEM-768 at rest. G2 remains open. A verified publisher accessed the PostForge dashboard. Embedded Outpost Standalone recorded a Resend acceptance. Central messaging and editorial publication remain separate checks.
 - Deliver Outpost Server independently. Leave the standalone package, its applications, databases, keys, queues and schedules unchanged. Use only authorized real evidence for further acceptance. Consider migrations only after the centralized version is deployed and its readiness has been demonstrated.
 - Defer cost analysis. No pricing assumptions, financial projections, savings claims or proposed budget inform this decision.
 - Maintain all new documentation, code, examples and repository updates in English. Keep each change aligned with its contracts, tests, release status and evidence in the repository.

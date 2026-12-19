@@ -172,5 +172,8 @@ export async function requireOwner(requireMfa: boolean) {
        AND s.created_at>clock_timestamp()-interval '15 minutes'
        AND s.created_at>=u.email_verified_at AND s.created_at>=u.password_updated_at`;
   if (!row || (requireMfa && (!row.current_factor || !session.ownerFactor))) return null;
-  return { id, email, mfaEnabled: row.enabled === true };
+  return { id, email, sessionId: session.accountSessionId, mfaEnabled: row.enabled === true };
 }
+
+// Internal server modules only. Never serialize sessions or SQL clients.
+export function controlDb() { return runtime().sql; }
