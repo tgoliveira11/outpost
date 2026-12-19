@@ -10,6 +10,8 @@ A healthy response includes `messaging: disabled`. It demonstrates package loadi
 
 ## G2 operator evidence
 
+[B13 release and flags](provenance/B13.md) and [B14 message authorization](provenance/B14.md) passed. [B15 rotation and usage](provenance/B15.md) includes development-only migration validation. Its comparative gate remains open. The owner canceled B16. Keep opening and dispatch disabled.
+
 Run `npm run check:flags` for local fail-closed entry checks and `npm run check:portal` for public access boundaries. [Lifecycle verification](provenance/lifecycle.mjs) is a privileged manual operation for the pinned Neon development branch only. It is excluded from deployment. Use Node 26 with `--conditions=react-server` and supply one protected JSON line with url, development and project from the scoped database connector. Never use shell arguments, shell history or a checked-in file for the URL. This command issues two real short-lived metrics credentials and retains their revoked database records. Verify cleanup independently after interruption. The automated issuer has no human actor and revokes its own credentials by SQL. The separate [portal revocation exercise](provenance/panel.mjs) used the MFA panel to retire one operator-enrolled production key. It is single-use. See [observations and limits](../../docs/discovery/OUTPOST-DISC-001/G2-STATUS.md).
 
 ## G2 published-package checks

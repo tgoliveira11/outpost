@@ -5,6 +5,7 @@ import { createRequire } from 'node:module'
 import { readFileSync } from 'node:fs'
 import { release } from './pins.mjs'
 import { packageVersion, requireApiKeys, secureAuthAuthority, activationApproved } from '../src/secure-auth.ts'
+import { activationDenial, centralAuthEnabled, requirePublishedKeys } from '../src/activation.mjs'
 import { openAdmission } from '../src/connections.ts'
 import { centralAdmission } from '../src/admission.ts'
 
@@ -40,15 +41,42 @@ for (const config of [disabled, { ...disabled, apiKeys: { enabled: false } }]) {
     assert.doesNotMatch(Function.prototype.toString.call(keys[method]), /\bisEnabled\s*\(|\benabled\b/)
   }
 
-  // Production admission cannot construct a verifier, pool or command handler.
-  // No downstream arguments are provided, so a different failure must fail the check.
-  assert.throws(() => requireApiKeys(config.apiKeys?.enabled), denied)
-  assert.throws(() => secureAuthAuthority(config), denied)
-  assert.throws(() => openAdmission(config), denied)
-  assert.throws(() => centralAdmission({ enabled: activationApproved, audience: origin }), denied)
-  console.log('PASS', process.version, release.version, config.apiKeys ? 'apiKeys=false' : 'apiKeys omitted',
-    'published switches off; Server activation, authority, connections and admission refused')
+  assert.throws(() => requirePublishedKeys(keys), failure('service'))
 }
+
+// Distinguish refusals at the exact production guard. A generic exception,
+// absent database or permanent release closure cannot pass a module check.
+function failure(reason) {
+  return error => error.message === denied.message && activationDenial(error) === reason
+}
+const original = process.env.OUTPOST_CENTRAL_AUTH
+const enabled = { ...disabled, apiKeys: { enabled: true } }
+const active = (await createSecureAuth(enabled).getServices()).apiKeyService
+assert.equal(active.isEnabled(), true)
+requirePublishedKeys(active)
+try {
+  for (const optIn of [undefined, 'disabled', 'enabled']) {
+    if (optIn === undefined) delete process.env.OUTPOST_CENTRAL_AUTH
+    else process.env.OUTPOST_CENTRAL_AUTH = optIn
+    for (const config of [disabled, { ...disabled, apiKeys: { enabled: false } }, enabled]) {
+      const flag = config.apiKeys?.enabled
+      const expected = optIn !== 'enabled' ? 'host' : flag !== true ? 'module' : 'release'
+      assert.throws(() => requireApiKeys(flag), failure(expected))
+      assert.throws(() => secureAuthAuthority(config), failure(expected))
+      assert.throws(() => openAdmission(config), failure(expected))
+      assert.throws(() => centralAdmission({
+        enabled: centralAuthEnabled, audience: origin, authority: [config],
+      }), expected === 'host' ? denied : failure(expected))
+      console.log('PASS',process.version,release.version,'host',optIn ?? 'omitted',
+        'apiKeys',flag ?? 'omitted','denied by',expected)
+    }
+  }
+} finally {
+  if (original === undefined) delete process.env.OUTPOST_CENTRAL_AUTH
+  else process.env.OUTPOST_CENTRAL_AUTH = original
+}
+assert.equal(activationApproved(), false)
+console.log('PASS published disabled service refused and enabled service recognized')
 
 // Guard against silently carrying these findings forward across package changes.
 // Inspect the exact CJS artifact used by the Server without invoking mutations.
@@ -66,4 +94,4 @@ for (const [method, target] of [
 }
 console.log('LIMIT: disabled upstream listKeys reached the unbound DB. Admin routes remain registered.')
 console.log('Static only: no direct key switch in published methods, admin handlers or middleware.')
-console.log('No proof of credential acceptance, authorized HTTP behavior or independent live gate isolation.')
+console.log('Process-local Server guards only. No credential acceptance, HTTP authorization or deployment changes.')

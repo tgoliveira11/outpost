@@ -8,7 +8,7 @@
 |---|---|---|---|---|
 |v0.1|Discovery and evidence|B01–B07|G0 · Owner reviews the revised scope and signs a named revision|Retain prior approved baseline|
 |v0.2|Tenant isolation|B08–B12|G1 · Fresh Server schema, standalone immutability and adversarial isolation pass|Freeze scoped writes, keep scoped readers|
-|v0.3|Authority and key lifecycle|B13–B16|G2 · Authority provenance, revocation and emergency recovery pass|Deny central login, recover independently|
+|v0.3|Authority and key lifecycle|B13–B15 active scope, B16 canceled|[G2 open](G2-STATUS.md) · B13 and B14 passed, B15 comparison outstanding|Keep message opening and dispatch blocked|
 |v0.4|REST, SDK and durable polling|B17–B21|G3 · Synthetic E2E and installed SDK parity, no lost obligation|Pause relay and reconcile|
 |v0.5|Operations and controlled rehearsal|B22–B25|G4 · Dashboards, restore and synthetic central rehearsal pass|Revert Server revision, reconcile its ledger|
 |v0.6|Registry and remote rendering|B26–B27|G5 · Immutable pinning, safe rendering and snapshot retry pass|Disable new registry renders|

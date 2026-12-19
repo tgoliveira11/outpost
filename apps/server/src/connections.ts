@@ -1,4 +1,5 @@
 import pg from "pg";
+import { centralAuthEnabled } from "./activation.mjs";
 import postgres from "postgres";
 import { drizzle } from "drizzle-orm/postgres-js";
 import { authSchema } from "@tgoliveira/secure-auth/drizzle/schema";
@@ -31,9 +32,9 @@ export function openAdmission(config: Omit<SecureAuthConfig,"db">, keys: Keys, a
     const db = drizzle(sql, { schema: authSchema });
     const admission = centralAdmission({
       keys, audience, authority: [{ ...config, db },pool,limit],
-      enabled: () => process.env.OUTPOST_CENTRAL_AUTH === "enabled",
+      enabled: centralAuthEnabled,
     });
-    return { admission, close };
+    return { admission, flushUsage: admission.flushUsage, close };
   } catch (error) {
     void close().catch(() => {});
     throw error;

@@ -30,6 +30,7 @@ export function centralAdmission(host: Host) {
     });
   }
   return {
+    flushUsage: authority.flushUsage,
     status: (t: Transport, sender: string, id: string) => run(t, port => port.status(sender, id)),
     submit: (t: Transport, intent: Intent) => run(t, port => port.submit(intent)),
   };

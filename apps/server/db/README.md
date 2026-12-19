@@ -47,3 +47,7 @@ The [decision caller](../src/message-policy.ts) commits before making an HTTP ca
 Apply [021](021.sql) once in an owner transaction after 020. Development and main have the same function. The Worker may call op.recover_policy() without reading the ticket table. The function locks a matching expired ticket before the message, checks namespace, generation, fence and deadline, then writes state and audit in the same transaction. It processes at most one reservation per call. Missing or mismatched tickets do not permit automatic requeue. Investigate any orphaned sending rows separately.
 
 Consumed tickets and provider attempts require reconciliation. A failed row with a queue recovery held event must remain outside automatic dispatch. Inspect the Vault decision and provider history before any separately authorized incident replay. An eligible unused ticket permits requeue up to a total of three reservations per generation. Expiry and either suppression scope override requeue. The G2 policy-only lane stays excluded.
+
+## B15 telemetry
+
+[022.sql](022.sql) was exercised only in a rolled-back development transaction. It has no persistent deployment. Apply once after 021 in an owner transaction only after rollout approval. See [B15](../provenance/B15.md) for privileges, flush ownership, retention and limitations.
