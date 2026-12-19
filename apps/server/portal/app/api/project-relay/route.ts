@@ -1,4 +1,4 @@
-import {verifyAccount} from "@/lib/account-source";
+import {verifyAccount,withSource} from "@/lib/account-source";
 import {pilotMode} from "@/lib/pilot";
 import {z} from "zod";
 import {controlDb} from "@/lib/secure";
@@ -18,7 +18,8 @@ export async function POST(req:Request) {
     bytes.fill(0);
     if(sealed.id!==id || !sealed.sender || !sealed.mail)return deny();
     const {to,subject,html,text}=sealed.mail;
-    if(!pilotMode() && await verifyAccount(sealed.namespace,sealed.stream,to)!==sealed.recipient)return deny();
+    if(!sealed.live && !pilotMode() && await verifyAccount(sealed.namespace,sealed.stream,to)!==sealed.recipient)return deny();
+    const deliver=async()=>{
     const headers=providerHeaders(sealed.sender);
     const key=projectSecret(sealed.namespace,"RESEND_KEY");
     const [row]=await sql`select project_mail.fence(${id},${binding},'reserve',null,null) as ticket`;
@@ -34,5 +35,7 @@ export async function POST(req:Request) {
       if(result?.result?.accepted!==true)throw Error("Reconcile");
     }
     return receipt ? success({accepted:true}) : deny();
+    };
+    return await (sealed.live?withSource(sealed.namespace,sealed.stream,sealed.mail,deliver):deliver());
   }catch{return deny()}
 }

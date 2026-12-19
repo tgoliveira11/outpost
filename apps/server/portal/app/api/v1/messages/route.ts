@@ -4,7 +4,7 @@ import {createSecureAuth} from "@tgoliveira/secure-auth/next";
 import {authSchema} from "@tgoliveira/secure-auth/drizzle/schema";
 import {drizzle} from "drizzle-orm/postgres-js";
 import postgres from "postgres";
-import {verifyAccount} from "@/lib/account-source";
+import {verifyAccount,withSource} from "@/lib/account-source";
 import {controlDb,secureAuth} from "@/lib/secure";
 import {hosted} from "@/lib/projects";
 import {type Config,message,prepareProject} from "@/lib/project-envelope";
@@ -36,7 +36,7 @@ export async function POST(req:Request){
  const token=/^Bearer (sa_[\w-]{32})$/.exec(h.get("authorization")??"")?.[1];
  const occurrence=h.get("idempotency-key")??"",stream=h.get("x-outpost-stream")??"account";
  if(!token)return reply(401);
- if(!/^[\w-]{8,128}$/.test(occurrence) || !["account","waitlist","incident","emergency"].includes(stream))return reply(400);
+ if(!/^[\w-]{8,128}$/.test(occurrence) || !["account","waitlist","incident","emergency","alert"].includes(stream))return reply(400);
  const now=Math.floor(Date.now()/60000);
  if(now!==minute){minute=now;count=0}
  if(++count>120)return reply(429);
@@ -57,7 +57,10 @@ export async function POST(req:Request){
   if(pilotMode())verifyPilot(cfg.slug,stream,input);
   const id=randomUUID();
   const {recipient,fingerprint,sealed}=await prepareProject(cfg,id,stream,input);
-  if(!pilotMode()){
+  if(cfg.full_delivery){
+    await withSource(cfg.slug,stream,input,async()=>true);
+    await controlDb()`select project_mail.refresh_source(${cfg.slug},${recipient},${stream})`;
+  }else if(!pilotMode()){
     const mac=await verifyAccount(cfg.slug,stream,input.to);
     if(mac!==recipient)throw Error("forbidden");
     await controlDb()`select project_mail.refresh_canary(${cfg.slug},${mac})`;

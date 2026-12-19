@@ -29,17 +29,19 @@ async function startAccount(form:FormData){
   "use server";
   const owner=await requireOwner(true);
   if(!owner?.mfaEnabled || process.env.PROJECT_MAIL!=="enabled")redirect("/login");
+  const release=form.get("mode")==="release";
   const stop=form.get("mode")==="stop";
   const ns=String(form.get("project"));
   try {
-    if(!(await owned(owner)).includes(ns)||!validProof(owner,(stop?"stop/v1/":"account/v1/")+ns,String(form.get("proof"))))throw Error("Denied");
-    if(stop)await controlDb()`select project_mail.stop_canary(${ns},${owner.id},${owner.sessionId})`;
+    if(!(await owned(owner)).includes(ns)||!validProof(owner,(release?"release/v1/":stop?"stop/v1/":"account/v1/")+ns,String(form.get("proof"))))throw Error("Denied");
+    if(release)await controlDb()`select project_mail.release_accounts(${ns},${owner.id},${owner.sessionId})`;
+    else if(stop)await controlDb()`select project_mail.stop_canary(${ns},${owner.id},${owner.sessionId})`;
     else {
       const mac=await verifyAccount(ns,"account",owner.email);
       await controlDb()`select project_mail.start_canary(${ns},${owner.id},${owner.sessionId},${mac})`;
     }
   }catch{redirect("/admin/projects?pilot=denied")}
-  redirect(stop?"/admin/projects?pilot=stopped":"/admin/projects?pilot=started");
+  redirect(release?"/admin/projects?pilot=live":stop?"/admin/projects?pilot=stopped":"/admin/projects?pilot=started");
 }
 
 export default async function Projects({searchParams}:{searchParams:Promise<{pilot?:string}>}) {
@@ -73,6 +75,7 @@ export default async function Projects({searchParams}:{searchParams:Promise<{pil
       {status==="unavailable" && <p role="alert">Pilot unavailable. Check the session and approval record before retrying.</p>}
     </section>}
     {status==="stopped" && <p role="status">Account canary stopped</p>}
+    {status==="live" && <p role="status">Full delivery authorized</p>}
     {status==="started" && <p role="status">Account canary authorized</p>}
     {status==="denied" && <p role="alert">Account canary unavailable. Check enrollment and MFA.</p>}
     {projects.map(project=><article key={project}>
@@ -85,10 +88,17 @@ export default async function Projects({searchParams}:{searchParams:Promise<{pil
         <button>Authorize account canary for {project}</button>
       </form>}
       {states.get(project)==="active" && <form action={startAccount}>
+        <input type="hidden" name="proof" value={issueProof(owner,"release/v1/"+project)}/>
+        <input type="hidden" name="mode" value="release"/>
+        <input type="hidden" name="project" value={project}/>
+        <p>Allow eligible recipients at up to 60 messages per hour. Only configured streams are accepted.</p>
+        <button>Authorize full delivery for {project}</button>
+      </form>}
+      {["active","live"].includes(states.get(project)??"") && <form action={startAccount}>
         <input type="hidden" name="proof" value={issueProof(owner,"stop/v1/"+project)}/>
         <input type="hidden" name="mode" value="stop"/>
         <input type="hidden" name="project" value={project}/>
-        <button>Stop account canary for {project}</button>
+        <button>Stop delivery for {project}</button>
       </form>}
       <a href={"/admin/machine-keys?project="+project}>Machine keys</a> ·{" "}
       <a href={"/admin/senders?project="+project}>Senders</a>

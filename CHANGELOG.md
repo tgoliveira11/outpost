@@ -11,6 +11,8 @@ Conventions for contributors and agents: [docs/contributing.md](./docs/contribut
 
 ### Added
 
+- Add an MFA release control for verified source-based delivery, token validity checks and relay-time locks for alert bindings.
+
 - Add MFA controls for the designated account release, live source checks before submission and relay, and exact HTTPS profile link permissions.
 
 - Add a single-use MFA project delivery pilot and an offline verifier for multiple recovery archives. Use typed JSONB bindings for message and sender objects.

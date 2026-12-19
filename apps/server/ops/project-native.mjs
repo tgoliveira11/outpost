@@ -11,7 +11,7 @@ const {createSecureAuth}=createRequire(import.meta.url)('@tgoliveira/secure-auth
 assert.equal(SECURE_AUTH_PACKAGE_VERSION,'0.15.0')
 await withServer(async(pool,q)=>{
   await q("INSERT INTO op.namespaces VALUES('outpost-showcase','fixture','outpost-showcase','production')")
-  for(const n of ['034','035','036','037','038','039','040','041','042','043','044','045','046','047','048']) await q('BEGIN;'+readFileSync('db/'+n+'.sql','utf8')+'COMMIT;')
+  for(const n of ['034','035','036','037','038','039','040','041','042','043','044','045','046','047','048','049']) await q('BEGIN;'+readFileSync('db/'+n+'.sql','utf8')+'COMMIT;')
   const actor=randomUUID(), sid=randomUUID(), ns='project-a'
   await q(`INSERT INTO public.users(id,email,auth_provider,email_verified_at,password_updated_at)
     VALUES('${actor}','admin@example.invalid','credentials',now()-interval '2 hours',now()-interval '2 hours');
@@ -84,8 +84,19 @@ await withServer(async(pool,q)=>{
     await client.query('RESET ROLE; SET ROLE op_api')
     await assert.rejects(client.query(refresh,[ns,params[3]]),/permission denied/)
     await client.query('RESET ROLE; SET ROLE outpost_control')
+    const release='select project_mail.release_accounts($1,$2,$3)'
+    const grant='select project_mail.refresh_source($1,$2,$3)'
+    const applicant=[ns,'b'.repeat(64),'account']
+    await assert.rejects(client.query(grant,applicant))
+    await assert.rejects(client.query(release,[ns,actor,randomUUID()]))
+    await client.query(release,[ns,actor,sid])
+    await checkState('live')
+    await assert.rejects(client.query(release,[ns,actor,sid]))
+    await assert.rejects(client.query(grant,[ns,applicant[1],'alert']))
+    await client.query(grant,applicant)
     await client.query('select project_mail.stop_canary($1,$2,$3)',[ns,actor,sid])
     await checkState('stopped')
+    await assert.rejects(client.query(grant,applicant))
     await assert.rejects(client.query(refresh,[ns,params[3]]))
     await assert.rejects(client.query(activate,params))
     console.log('PASS owner-only activation and restricted refresh')

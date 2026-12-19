@@ -22,3 +22,35 @@ export async function verifyAccount(ns:string,stream:string,email:string) {
    return mac;
  } finally { await db.end({timeout:1}); }
 }
+
+type Mail={to:string;text?:string;html?:string;tokenDigest?:string;source?:{kind:string;ref:string}};
+export function sourceProof(stream:string,mail:Mail){
+ const deny=():never=>{throw Error("forbidden")};
+ if(stream==="account"){
+   if(mail.source)deny();
+   const parts=[mail.text??"",mail.html??""];
+   const tokens=new Set(parts.flatMap(part=>Array.from(part.matchAll(/(?:[?&]|&amp;)token=([A-Za-z0-9_-]{43})(?![A-Za-z0-9_-])/g),m=>m[1])));
+   if(tokens.size===1 && mail.tokenDigest && /^[a-f0-9]{64}$/.test(mail.tokenDigest))return ["link",mail.tokenDigest] as const;
+   if(tokens.size || mail.tokenDigest!==undefined || parts.some(p=>/(?:[?&]|&amp;)token=/i.test(p)))deny();
+   return ["notice",""] as const;
+ }
+ const {kind,ref}=mail.source??deny();
+ if(mail.tokenDigest!==undefined || !["waitlist","alert","emergency","incident"].includes(stream))deny();
+ return [kind,ref] as const;
+}
+
+// Keep the source transaction open through provider acceptance. No transport fallback.
+export async function withSource<T>(ns:string,stream:string,mail:Mail,action:()=>Promise<T>):Promise<T>{
+ if(process.env.PROJECT_MAIL!=="enabled")throw Error("forbidden");
+ const [kind,ref]=sourceProof(stream,mail);
+ const db=postgres(sourceUrl(ns),{ssl:"verify-full",prepare:false,max:1,connect_timeout:5,onnotice:()=>{}});
+ try {
+   return await db.begin(async tx=>{
+     await tx`set local lock_timeout='2s'`;
+     await tx`set local idle_in_transaction_session_timeout='25s'`;
+     const [row]=await tx`select outpost_check.eligible(${ns},${mail.to.trim().toLowerCase()},${stream},${kind},${ref}) as allowed`;
+     if(row?.allowed!==true)throw Error("forbidden");
+     return await action();
+   }) as T;
+ } finally {await db.end({timeout:1})}
+}

@@ -7,12 +7,16 @@ import {resolveSender,type SenderPolicy} from "../runtime/src/senders.ts";
 
 const deny=():never=>{throw Error("forbidden")};
 const clean=z.string().min(1).max(65536).refine(v=>!/[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]/.test(v));
+const evidence={
+ tokenDigest:z.string().regex(/^[a-f0-9]{64}$/).optional(),
+ source:z.strictObject({kind:z.string().regex(/^[a-z_]{2,64}$/),ref:z.string().regex(/^[a-zA-Z0-9_-]{1,128}$/)}).optional()
+};
 export const message=z.strictObject({
  kind:z.literal("raw"),to:z.email().max(254),subject:z.string().min(1).max(200).regex(/^[^\x00-\x1f\x7f]+$/),
- text:clean.optional(),html:clean.optional(),expiresAt:z.iso.datetime(),
+ text:clean.optional(),html:clean.optional(),...evidence,expiresAt:z.iso.datetime(),
  from:z.strictObject({email:z.email(),name:z.string().optional()}).optional(),replyTo:z.email().optional()
 }).refine(m=>!!(m.text||m.html));
-export type Config={slug:string;key_id:string;revision:number;origins:string[];settings:SenderPolicy;streams:string[]};
+export type Config={full_delivery?:boolean;slug:string;key_id:string;revision:number;origins:string[];settings:SenderPolicy;streams:string[]};
 const tags=new Set("html head body meta title table tbody thead tfoot tr td th p a b strong em i br h1 h2 h3 span div hr ul ol li small img center".split(" "));
 const attrs=new Set("class lang dir style role cellspacing cellpadding border align valign width height bgcolor color alt target rel charset name content aria-hidden title".split(" "));
 function link(s:string,origins:string[],anchor=true){
@@ -59,7 +63,7 @@ export async function prepareProject(cfg:Config,id:string,stream:string,input:z.
  const key=createPublicKey({key:der,format:"der",type:"spki"});
  if(key.asymmetricKeyType!=="ml-kem-768")deny();
  const sealer=new MlKem768SealEncryptor(key,cfg.key_id);
- const content={namespace:cfg.slug,id,stream,mail,sender,recipient,expiry:Date.parse(expiresAt)};
+ const content={namespace:cfg.slug,id,stream,...(cfg.full_delivery?{live:true}:{}),mail,sender,recipient,expiry:Date.parse(expiresAt)};
  const bytes=Buffer.from(JSON.stringify({...content,signature:sign(cfg.slug,content)}));
  try{
   if(bytes.length>65536)throw Error("invalid");
@@ -77,8 +81,8 @@ function sign(namespace:string,value:object){
 export function verifyDelivery(raw:unknown,id:string){
  const {signature,...body}=z.strictObject({
   signature:z.string().regex(/^[0-9a-f]{64}$/),namespace:z.string(),id:z.literal(id),
-  stream:z.enum(["account","waitlist","incident","emergency"]),
-  mail:z.strictObject({to:z.email(),subject:clean,text:clean.optional(),html:clean.optional()}),
+  stream:z.enum(["account","waitlist","incident","emergency","alert"]),live:z.literal(true).optional(),
+  mail:z.strictObject({to:z.email(),subject:clean,text:clean.optional(),html:clean.optional(),...evidence}),
   sender:z.strictObject({from:z.strictObject({email:z.email(),name:z.string().optional()}),replyTo:z.email().optional()}),
   recipient:z.string().regex(/^[a-f0-9]{64}$/),expiry:z.int()
  }).parse(raw);

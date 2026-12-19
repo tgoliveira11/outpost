@@ -30,6 +30,16 @@ test("header and scope stay authenticated through ML-KEM sealing and release",as
  await assert.rejects(open("project-b"));
  const raw=JSON.parse(Buffer.from(await open(cfg.slug),"base64").toString("utf8"));
  assert.equal(verifyDelivery(raw,id).recipient,recipient);
+ for(const [stream,evidence] of [["account",{tokenDigest:"c".repeat(64)}],["alert",{source:{kind:"lp",ref:randomUUID()}}]]){
+   const signed=await prepareProject({...cfg,full_delivery:true,streams:[stream]},id,stream,message.parse({...mail,...evidence}));
+   const bytes=await opener.open(signed.sealed,{messageId:JSON.stringify([cfg.slug,id]),column:"body"});
+   const frame=JSON.parse(Buffer.from(bytes,"base64").toString());
+   const verified=verifyDelivery(frame,id);
+   assert.equal(verified.live,true);
+   assert.deepEqual(verified.mail,{to:mail.to,subject:mail.subject,html:mail.html,text:mail.text,...evidence});
+   assert.throws(()=>verifyDelivery({...frame,live:undefined},id));
+   assert.throws(()=>verifyDelivery({...frame,mail:{...frame.mail,tokenDigest:"a".repeat(64)}},id));
+ }
  for(const overrides of [{stream:"emergency"},{recipient:"1".repeat(64)},{namespace:"project-b"},{mail:{...raw.mail,to:"other@example.invalid"}},{expiry:Date.now()+50000}]){
   assert.throws(()=>verifyDelivery({...raw,...overrides},id));
  }

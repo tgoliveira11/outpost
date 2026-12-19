@@ -1,5 +1,8 @@
 # OUTPOST-MIG-001 · Embedded mail migration plan
 
+> Release decision. The owner waived the observation delay and approved full migration for all four projects, including the multi-purpose streams. Emergency codes remain mandatory. The owner accepted a central outage dependency and operator rollback. See the [release record](MIGRATION-REPORT.md) for the scope of actual checks. The staged plan below preserves the original baseline.
+
+
 **Decision** — Implementation approved for future events only. No historical dispatch or replay. See the [implementation record](MIGRATION-REPORT.md). Maintain the checklist here in Git. The [original deferral](MIGRATION-BASELINE.md) records the earlier release boundary. The [Outpost showcase](SHOWCASE-CUTOVER.md) is a reference implementation and is already central.
 
 ## Evidence and scope
@@ -40,10 +43,10 @@ The production exception is currently specific to one namespace, service, owner,
 ## Git checklist
 
 - [x] M00 — Inventory and plan.
-- [ ] M01–M06 — Attach isolation, capacity, recovery, privacy and rollback evidence to the release revision.
-- [ ] M10 — Hosted publisher.
-- [ ] M20 — Personal site.
-- [ ] M30 — Account service.
-- [ ] M40 — Multi-purpose service, separate decision per sensitive purpose.
+- [ ] M01–M06 — Deployment evidence recorded. Independent recovery, production rollback drills and real traffic outcomes remain unproven.
+- [x] M10 — Hosted publisher production cutover.
+- [x] M20 — Personal site production cutover.
+- [x] M30 — Account service production cutover.
+- [x] M40 — Multi-purpose service production cutover with operator rollback accepted.
 
 For each row record the approved scope, revision, owner, test evidence, cutover time, old and new counts, exceptions, rollback result and final disposition. Keep customer mappings and sensitive operational details outside the public repository. No dates or costs are assumed.
