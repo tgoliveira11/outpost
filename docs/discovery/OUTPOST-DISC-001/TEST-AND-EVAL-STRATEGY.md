@@ -41,12 +41,12 @@ For concurrency use actual PostgreSQL with two independent pools, transaction re
 |T29|Reject fork, tampered provenance and partial locale set before deployment, prove publisher cannot send|[Deferred](G6-STATUS.md)|
 |T30|Drop, duplicate and reorder ID-only signals, reconcile orphans without changing durable ACK|[Deferred](G7-STATUS.md)|
 |T31|Run cold, steady and burst scenarios with lost wakes and compare technical SLOs|[Deferred](G7-STATUS.md)|
-|T32|Race revocation and resolver timeout per T32. Two resets create two keys, old generation fails at dispatch, recovery succeeds with central offline|[Local evidence](G8-STATUS.md)|
-|T33|Pass MCP-1 through MCP-3 and retain legacy stdio transcripts with two real client versions|[Local evidence](G8-STATUS.md)|
-|T34|Race approvals, revoke initiator, change digest and loop through REST, require one debit at most and no bypass|[Local evidence](G8-STATUS.md)|
-|T35|Crash after HTTP acceptance and verify one command with no duplicate submission|[Local evidence](G8-STATUS.md)|
-|T36|Measure OTP latency and reject expired generations and weaker TLS routes|[Local evidence](G8-STATUS.md)|
-|T37|Revoke a synthetic binding during dispatch and reconcile the delayed webhook without a second send|[Local evidence](G8-STATUS.md)|
+|T32|Race revocation and resolver timeout per T32. Two resets create two keys, old generation fails at dispatch, recovery succeeds with central offline|[Local evidence and deferrals](G8-STATUS.md)|
+|T33|Pass MCP-1 through MCP-3 and retain legacy stdio transcripts with two real client versions|[Local evidence and deferrals](G8-STATUS.md)|
+|T34|Race approvals, revoke initiator, change digest and loop through REST, require one debit at most and no bypass|[Local evidence and deferrals](G8-STATUS.md)|
+|T35|Crash after HTTP acceptance and verify one command with no duplicate submission|[Local evidence and deferrals](G8-STATUS.md)|
+|T36|Measure OTP latency and reject expired generations and weaker TLS routes|[Local evidence and deferrals](G8-STATUS.md)|
+|T37|Revoke a synthetic binding during dispatch and reconcile the delayed webhook without a second send|[Local evidence and deferrals](G8-STATUS.md)|
 |T38|Verify SBOM, signatures, reproducibility, Docker smoke, rollback, wire diff and unchanged standalone package|Pending G9|
 |T39|Pass WEB-1 to WEB-5 with isolated demos and verify the approved production hostname and rollback|[Portal live, publisher signed in, WEB checks partial](G2-STATUS.md)|
 |T40|Restore Server with independent keys and confirm zero writes to standalone systems|Pending G9|

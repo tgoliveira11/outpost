@@ -1,6 +1,6 @@
 # G8 · MCP, remote authentication and resilience
 
-Open after [G7 closure](G7-STATUS.md). T30 and T31 remain deferred. All user identities, sessions, factors, business messages and provider actions in these exercises were synthetic. Tests used local databases and loopback only. No standalone host, production key, external provider or deployed application changed.
+Closed for progression by owner decision with T32 to T37 locally exercised and the remaining validation boundaries deferred. This gate follows [G7 closure](G7-STATUS.md). T30 and T31 remain deferred. All user identities, sessions, factors, business messages and provider actions in these exercises were synthetic. Tests used local databases and loopback only. No standalone host, production key, external provider or deployed application changed.
 
 ## Project credentials
 
