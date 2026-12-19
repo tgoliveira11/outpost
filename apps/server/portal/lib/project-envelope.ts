@@ -21,7 +21,7 @@ export const mcpProject="outpost-mcp";
 export const mcpSender="mcp@mail.tgoliveira11.tech";
 const mcpOrigin="https://outpost.tgoliveira11.tech";
 function mcpContent(mail:{to:string;subject:string;text?:string;html?:string;source?:unknown;tokenDigest?:string}) {
- if(!mail.to || mail.to!==process.env.SERVER_ADMIN_EMAIL?.trim().toLowerCase() || !mail.text?.trim() ||
+ if(!mail.to || mail.to!==process.env.SERVER_ADMIN_EMAIL?.trim().toLowerCase() || !mail.subject.trim() || !mail.text?.trim() ||
     mail.html!==undefined || mail.source!==undefined || mail.tokenDigest!==undefined)deny();
  // Avoid links introduced by plain-text auto-linking, redirects and hidden characters.
  for(const part of [mail.subject,mail.text!]){

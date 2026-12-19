@@ -1,3 +1,4 @@
+import {renderMcpHtml} from "../../../runtime/mail/render.mjs";
 import {verifyAccount,withSource} from "@/lib/account-source";
 import {pilotMode} from "@/lib/pilot";
 import {z} from "zod";
@@ -17,7 +18,8 @@ export async function POST(req:Request) {
     const sealed=verifyDelivery(JSON.parse(new TextDecoder("utf-8",{fatal:true}).decode(bytes)),id);
     bytes.fill(0);
     if(sealed.id!==id || !sealed.sender || !sealed.mail)return deny();
-    const {to,subject,html,text}=sealed.mail;
+    const {to,subject,text}=sealed.mail;
+    const html=sealed.namespace===mcpProject ? renderMcpHtml(subject,text) : sealed.mail.html;
     const lockSource=sealed.live || sealed.namespace===showcaseProject || sealed.namespace===mcpProject;
     if(!lockSource && !pilotMode() && await verifyAccount(sealed.namespace,sealed.stream,to)!==sealed.recipient)return deny();
     const deliver=async()=>{

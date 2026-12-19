@@ -120,7 +120,7 @@ export default async function Projects({searchParams}:{searchParams:Promise<{pro
         </>)}
       </article>
       <article><h2>Delivery access</h2>
-        {p.slug===mcpProject&&<p>Local MCP · Only your verified Server account can receive plain-text mail from mcp@mail.tgoliveira11.tech. Keep this project in account-only mode. Store the machine key in the trusted host, outside prompts and tool arguments.</p>}
+        {p.slug===mcpProject&&<p>Local MCP · Only your verified Server account can receive Outpost HTML mail with a plain-text alternative from mcp@mail.tgoliveira11.tech. Keep this project in account-only mode. Store the machine key in the trusted host, outside prompts and tool arguments.</p>}
         <p>Activation requires a sender, a valid machine key and a recovered encryption key. The canary checks your verified account and allows up to six messages per hour.</p>
         {p.state==="draft"&&controls("canary","Authorize account canary")}
         {p.state==="active"&&p.slug!==mcpProject&&controls("release","Authorize full delivery · 30/hour")}

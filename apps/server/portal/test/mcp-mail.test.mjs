@@ -91,3 +91,14 @@ test("MCP checks active verified owner under a row lock through dispatch",async 
  await assert.rejects(send(),/forbidden/);
  await assert.rejects(verifyAccount(mcpProject,"account",owner),/forbidden/);
 });
+
+test("MCP template escapes text and preserves paragraphs without active markup",async()=>{
+ const {renderMcpHtml}=await import("../runtime/mail/render.mjs")
+ const html=renderMcpHtml('Report "Q1" & Q2','First\r\n\n<img src=x> & second')
+ assert.match(html,/Report &quot;Q1&quot; &amp; Q2/)
+ assert.match(html,/First<br><br>&lt;img src=x&gt; &amp; second/)
+ assert.match(html,/MCP notification/)
+ assert.doesNotMatch(html,/<img|<script|<a /i)
+ assert.throws(()=>renderMcpHtml("Report",""))
+})
+test("MCP rejects blank subjects before sealing",()=>assert.throws(()=>parse({subject:"  "})))

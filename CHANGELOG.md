@@ -9,6 +9,10 @@ Conventions for contributors and agents: [docs/contributing.md](./docs/contribut
 
 ## [Unreleased]
 
+### Changed
+
+- The private Server now delivers MCP notifications using the Outpost HTML template and a plain-text alternative.
+
 ### Fixed
 
 - Restore admin sender policy saves for the showcase and client projects by binding JSON as text on the shared Drizzle connection.
