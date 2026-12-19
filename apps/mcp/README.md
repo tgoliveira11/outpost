@@ -1,4 +1,8 @@
-# Synthetic MCP adapter
+# Outpost MCP
+
+See [owner mail over local MCP](project-mail.md) for the dedicated project client. The remaining sections describe the separate experimental transport.
+
+## Synthetic MCP adapter
 
 Run `node --test apps/mcp/index.test.mjs` on Node 26 from the checkout.
 This opt-in experiment follows the [tool contract](../../docs/discovery/OUTPOST-DISC-001/MCP-SPEC.md)

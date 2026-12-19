@@ -2,7 +2,7 @@ import {notFound,redirect,unstable_rethrow} from "next/navigation";
 import {controlDb,requireOwner} from "@/lib/secure";
 import {hosted,managed,owned,showcase} from "@/lib/projects";
 import {projectKeyId} from "@/lib/provision";
-import {projectSecret,showcaseProject} from "@/lib/project-envelope";
+import {projectSecret,showcaseProject,mcpProject} from "@/lib/project-envelope";
 import {sourceUrl,verifyAccount} from "@/lib/account-source";
 import {issueProof,validProof} from "../revocation-proof";
 import {channels,fields,operations,projectName} from "./input";
@@ -29,7 +29,7 @@ async function run(owner:Owner,ns:string,action:string,revision=0,patch:object={
   return row.project as Project;
 }
 function ready(ns:string){
-  try { sourceUrl(ns);projectSecret(ns,"RESEND_KEY");return process.env.PROJECT_MAIL==="enabled"; }
+  try { if(ns!==mcpProject)sourceUrl(ns);projectSecret(ns,"RESEND_KEY");return process.env.PROJECT_MAIL==="enabled"; }
   catch {return false}
 }
 async function update(form:FormData){
@@ -46,6 +46,10 @@ async function update(form:FormData){
   try {
     if(action!=="create" && !(await owned(owner)).includes(ns))notFound();
     const patch:Record<string,unknown>=fields(action,form);
+    if(ns===mcpProject){
+      if(action==="release" || (action==="domain" && patch.domain!=="mail.tgoliveira11.tech") ||
+        (["create","settings"].includes(action) && patch.origin!=="https://outpost.tgoliveira11.tech"))throw Error("Invalid MCP binding");
+    }
     if(action==="bind")patch.keyId=projectKeyId(ns);
     if(["canary","resume","release","cutover"].includes(action)&&!ready(ns))throw Error("Unavailable");
     if(action==="canary")patch.mac=await verifyAccount(ns,"account",owner.email);
@@ -116,9 +120,10 @@ export default async function Projects({searchParams}:{searchParams:Promise<{pro
         </>)}
       </article>
       <article><h2>Delivery access</h2>
+        {p.slug===mcpProject&&<p>Local MCP · Only your verified Server account can receive plain-text mail from mcp@mail.tgoliveira11.tech. Keep this project in account-only mode. Store the machine key in the trusted host, outside prompts and tool arguments.</p>}
         <p>Activation requires a sender, a valid machine key and a recovered encryption key. The canary checks your verified account and allows up to six messages per hour.</p>
         {p.state==="draft"&&controls("canary","Authorize account canary")}
-        {p.state==="active"&&controls("release","Authorize full delivery · 30/hour")}
+        {p.state==="active"&&p.slug!==mcpProject&&controls("release","Authorize full delivery · 30/hour")}
         {p.state==="stopped"?controls("resume","Resume previous access"):p.state!=="draft"&&controls("stop","Suspend delivery")}
         {p.slug===showcaseProject&&<><p>Coordinate the publisher switch with the operator. Stop and drain delivery before rollback.</p>
         {p.cutover?(p.state==="stopped"?controls("rollback","Return domain to original publisher"):"Domain transferred"):p.state==="live"&&controls("cutover","Transfer showcase domain")}</>}

@@ -13,7 +13,14 @@ async function policy(ns:string,form?:FormData) {
   let update:string|null=null;
   if(form) {
     if(!validProof(owner,purpose(ns),String(form.get("proof")))) redirect("/admin/senders?project="+ns+"&error=expired");
-    try { update=senderUpdate(form); }
+    try {
+      update=senderUpdate(form);
+      if(ns==="outpost-mcp"){
+        const policy=JSON.parse(update);
+        if(policy.defaultFrom.email!=="mcp@mail.tgoliveira11.tech"||policy.custom||policy.replies||
+          policy.domains.length!==1||policy.domains[0]!=="mail.tgoliveira11.tech")throw Error("Invalid sender policy");
+      }
+    }
     catch { redirect("/admin/senders?project="+ns+"&error=invalid"); }
   }
   const sql=controlDb();
@@ -64,9 +71,9 @@ export default async function Page({searchParams}:{searchParams:Promise<{saved?:
         <p>Only verified domains assigned to this project are available. Subdomains require separate verification.</p>
       </fieldset>
       <label>Default display name<input name="name" maxLength={64} defaultValue={p.defaultFrom?.name}/></label>
-      <label>Default email<input name="email" required type="email" defaultValue={p.defaultFrom?.email}/></label>
-      <label><input type="checkbox" name="custom" defaultChecked={p.custom}/>Allow custom From</label>
-      <label><input type="checkbox" name="replies" defaultChecked={p.replies}/>Allow Reply-To on authorized domains</label>
+      <label>Default email<input name="email" required type="email" readOnly={project==="outpost-mcp"} defaultValue={project==="outpost-mcp"?"mcp@mail.tgoliveira11.tech":p.defaultFrom?.email}/></label>
+      <label><input type="checkbox" disabled={project==="outpost-mcp"} name="custom" defaultChecked={p.custom}/>Allow custom From</label>
+      <label><input type="checkbox" disabled={project==="outpost-mcp"} name="replies" defaultChecked={p.replies}/>Allow Reply-To on authorized domains</label>
       <button type="submit">Save sender policy</button>
     </form>
     <a href="/admin/projects">Mail projects</a> · <a href="/admin">Server access</a>

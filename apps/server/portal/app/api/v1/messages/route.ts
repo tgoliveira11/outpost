@@ -53,7 +53,7 @@ export async function POST(req:Request){
   await sql`set local role op_api`;
   const [row]=await sql`select project_mail.policy(${key.keyId}) as policy`;
   const cfg=row!.policy as Config;
-  const input=projectInput(cfg.slug,stream,data);
+  const input=projectInput(cfg.slug,stream,data,h.get("x-outpost-client"));
   if(pilotMode())verifyPilot(cfg.slug,stream,input);
   const id=randomUUID();
   const {recipient,fingerprint,sealed}=await prepareProject(cfg,id,stream,input);

@@ -17,6 +17,21 @@ export const message=z.strictObject({
  text:clean.optional(),html:clean.optional(),...evidence,expiresAt:z.iso.datetime(),
  from:z.strictObject({email:z.email(),name:z.string().optional()}).optional(),replyTo:z.email().optional()
 }).refine(m=>!!(m.text||m.html));
+export const mcpProject="outpost-mcp";
+export const mcpSender="mcp@mail.tgoliveira11.tech";
+const mcpOrigin="https://outpost.tgoliveira11.tech";
+function mcpContent(mail:{to:string;subject:string;text?:string;html?:string;source?:unknown;tokenDigest?:string}) {
+ if(!mail.to || mail.to!==process.env.SERVER_ADMIN_EMAIL?.trim().toLowerCase() || !mail.text?.trim() ||
+    mail.html!==undefined || mail.source!==undefined || mail.tokenDigest!==undefined)deny();
+ // Avoid links introduced by plain-text auto-linking, redirects and hidden characters.
+ for(const part of [mail.subject,mail.text!]){
+   if(/[<>@\\\p{Cf}]/u.test(part))deny();
+   for(const word of part.normalize("NFKC").split(/\s+/)){
+     if(/^https:\/\/outpost\.tgoliveira11\.tech(?:\/[A-Za-z0-9_-]+)*\/?$/.test(word))continue;
+     if(/\/\/|[\p{L}\p{N}-][.。｡][\p{L}\p{N}-]|(?:https?|mailto|tel|data|javascript):|[<>@\\]/iu.test(word))deny();
+   }
+ }
+}
 export const showcaseProject="outpost-showcase-v2";
 const notice=z.strictObject({
  kind:z.enum(["sign-in","email-changed","password-changed","two-factor-disabled","verify","reset"]),
@@ -24,7 +39,15 @@ const notice=z.strictObject({
  tokenDigest:evidence.tokenDigest
 });
 
-export function projectInput(slug:string,stream:string,data:unknown) {
+export function projectInput(slug:string,stream:string,data:unknown,client:string|null=null) {
+ if(slug===mcpProject){
+   if(client!=="mcp" || stream!=="account" || process.env.PROJECT_MAIL!=="enabled")deny();
+   const input=message.parse(data);
+   if(input.from!==undefined || input.replyTo!==undefined)deny();
+   mcpContent(input);
+   return input;
+ }
+ if(client!==null)deny();
  if(slug!==showcaseProject)return message.parse(data);
  if(process.env.PROJECT_MAIL!=="enabled" || stream!=="account")deny();
  const {kind,token,tokenDigest}=notice.parse(data);
@@ -62,11 +85,20 @@ export function checkMarkup(html:string,origins:string[]){
 }
 export function projectSecret(ns:string,label:string){
  if(!/^[a-z][a-z0-9-]{2,47}$/.test(ns) || ns==="outpost-showcase")deny();
+ if(ns===mcpProject && label==="RESEND_KEY")return process.env.RESEND_API_KEY?.trim()||deny();
+ if(ns===mcpProject && label==="SOURCE_URL")deny();
  if(ns===showcaseProject && label==="RESEND_KEY")return process.env.SHOWCASE_RESEND_KEY?.trim()||deny();
  return process.env["PROJECT_"+ns.toUpperCase().replaceAll("-","_")+"_"+label]?.trim()||deny();
 }
 export async function prepareProject(cfg:Config,id:string,stream:string,input:z.infer<typeof message>){
  if(!cfg.streams.includes(stream))deny();
+ if(cfg.slug===mcpProject){
+   if(cfg.full_delivery!==false || cfg.streams.length!==1 || stream!=="account" ||
+      cfg.origins.length!==1 || cfg.origins[0]!==mcpOrigin ||
+      cfg.settings.domains.length!==1 || cfg.settings.domains[0]!=="mail.tgoliveira11.tech" ||
+      cfg.settings.defaultFrom.email!==mcpSender || cfg.settings.custom!==false || cfg.settings.replies!==false)deny();
+   mcpContent(input);
+ }
  const {expiresAt,from,replyTo,kind,...mail}=input;
  if(Date.parse(expiresAt)<=Date.now() || Date.parse(expiresAt)>Date.now()+900000)throw Error("invalid");
  if(mail.html)checkMarkup(mail.html,cfg.origins);
@@ -107,5 +139,9 @@ export function verifyDelivery(raw:unknown,id:string){
   recipient:z.string().regex(/^[a-f0-9]{64}$/),expiry:z.int()
  }).parse(raw);
  if(body.expiry<=Date.now() || !timingSafeEqual(Buffer.from(signature),Buffer.from(sign(body.namespace,body))))deny();
+ if(body.namespace===mcpProject){
+   if(body.live || body.stream!=="account" || body.sender.from.email!==mcpSender || body.sender.replyTo!==undefined)deny();
+   mcpContent(body.mail);
+ }
  return body;
 }
