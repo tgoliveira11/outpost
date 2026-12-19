@@ -2,11 +2,11 @@
 
 The package exports `createClient({origin, credential, fetch?})` for trusted Fetch runtimes. Use a canonical HTTPS origin and a server-side credential supplier. The supplied transport must enforce TLS, honor the abort signal and leave redirects unfollowed. Keep credentials and payloads out of logs. No browser use or package publication is approved.
 
-- `sendMessage(raw, {idempotencyKey, correlationId?, signal?})` accepts a raw request object or the relay's exact UTF-8 JSON string. Retain the exact string and business key across invocations. The Server enforces body, sender and recipient policy.
+- `sendMessage(input, {idempotencyKey, correlationId?, signal?})` accepts a raw or registered request object or the relay's exact UTF-8 JSON string. Retain the exact string and business key across invocations. The Server enforces body, sender and recipient policy.
 - `getMessage(messageId, {correlationId?, signal?})` returns state and identifiers. `requestReplay(messageId, {idempotencyKey, correlationId?, signal?})` sends an empty POST. The Server must independently grant replay through a trusted operator workflow.
 - Writes return a queued or duplicate receipt. Treat `ClientError.outcomeUnknown` as requiring reconciliation with the same key before any replacement operation. Cancellation stops local waiting. A server commit may still succeed.
 - The SDK allows three attempts within five seconds, each capped at 1.5 seconds including credential lookup. Only timeouts, transport errors, 408, 429 and 502–504 retry. Backoff uses full jitter with 100 and 200 ms ceilings. A longer Retry-After takes precedence or returns to the caller via `retryAfterMs`. No local fallback or provider dependency.
-- Template operations belong to later releases.
+- Registered requests specify kind template, an exact id, version, locale and string vars. The Server resolves the approved digest. Never send an alias or raw content overrides. Registry publication remains separate.
 
 ## Validation
 

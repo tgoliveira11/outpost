@@ -2,6 +2,10 @@
 export type Raw = {
   kind: "raw"; to: string; senderId: string; subject: string; expiresAt: string; scheduledAt?: string;
 } & ({ html: string; text?: string } | { text: string; html?: string });
+export type Registered = {
+  kind: "template"; to: string; senderId: string; expiresAt: string; scheduledAt?: string;
+  template: { id: string; version: number; locale: string; vars: Record<string,string> };
+};
 export type Options = { signal?: AbortSignal; correlationId?: string };
 export type WriteOptions = Options & { idempotencyKey: string };
 export type Config = { origin: string; credential: () => string | Promise<string>; fetch?: typeof fetch };
@@ -79,7 +83,7 @@ export function createClient(config: Config) {
   const credential = config.credential;
 
   async function invoke(action: "send" | "status" | "replay", options: Options | WriteOptions,
-    target?: string, input?: Raw | string): Promise<Receipt | Message> {
+    target?: string, input?: Raw | Registered | string): Promise<Receipt | Message> {
     const end = performance.now()+5000;
     const write = action !== "status";
     const {signal,correlationId} = options;
@@ -92,7 +96,8 @@ export function createClient(config: Config) {
     if (action === "send") {
       try {
         body = typeof input === "string" ? input : JSON.stringify(input);
-        if (JSON.parse(body).kind !== "raw") throw new Error();
+        const {kind} = JSON.parse(body);
+        if (kind !== "raw" && kind !== "template") throw new Error();
       } catch { throw new ClientError("invalid"); }
       if (new TextEncoder().encode(body).length > 96*1024) throw new ClientError("too_large");
     }
@@ -154,7 +159,7 @@ export function createClient(config: Config) {
     }
   }
   return Object.freeze({
-    sendMessage: (input: Raw | string, options: WriteOptions) => invoke("send",options,undefined,input) as Promise<Receipt>,
+    sendMessage: (input: Raw | Registered | string, options: WriteOptions) => invoke("send",options,undefined,input) as Promise<Receipt>,
     getMessage: (id: string, options: Options = {}) => invoke("status",options,id) as Promise<Message>,
     requestReplay: (id: string, options: WriteOptions) => invoke("replay",options,id) as Promise<Receipt>,
   });

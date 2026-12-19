@@ -70,6 +70,14 @@ export function boundAdmission(db: Connection, p: Principal, keys: Keys, audienc
       let { command: c, reason } = intent;
       return run("messages:" + c.operation, sender, async (g,check,policy) => {
         if (c.operation === "send") {
+          // The authenticated grant selects the exact digest. Clients supply only coordinates.
+          const digest = policy.templateDigest;
+          if (c.prepared.registered) {
+            if (typeof digest !== "string" || !/^[0-9a-f]{64}$/.test(digest)) throw new Error("forbidden");
+            const links = policy.approvedTemplateLinks ?? [];
+            if (!Array.isArray(links) || !links.every(link => typeof link === "string")) throw new Error("forbidden");
+            c = {...c, prepared:{...c.prepared, templateDigest:digest, approvedTemplateLinks:[...links]}};
+          } else if (c.prepared.templateDigest !== undefined) throw new Error("forbidden");
           check(c.prepared.recipientMac,c.prepared.templateDigest ?? null);
         } else {
           if (intent.requireApproval) {

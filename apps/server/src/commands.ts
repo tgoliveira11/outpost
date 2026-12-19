@@ -1,3 +1,5 @@
+import { resolveTemplate } from "./registry.ts";
+import { renderIsolated } from "./renderer.ts";
 import { routingFailure } from "./routing.ts";
 import { createHmac, randomUUID, timingSafeEqual } from "node:crypto";
 import { sealMessage } from "./seal.mjs";
@@ -22,7 +24,9 @@ type Prepared = {
   accountMac: string;
   expiresAt: Date;
   dueAt?: Date;
+  registered?: boolean;
   templateDigest?: string;
+  approvedTemplateLinks?: readonly string[];
 };
 export type Command = {
   key: string;
@@ -56,6 +60,28 @@ async function checkDestination(db: Connection, grant: Grant, recipient: string,
   if (result.rows[0]?.denied !== false) throw new Error("forbidden");
 }
 
+// Only a newly reserved command needs the registry. The request MAC covers the
+// exact inputs, but the encrypted snapshot contains no variable map or source.
+async function snapshot(db: Connection, namespace: string, id: string, p: Prepared, request: Uint8Array) {
+  if (!p.registered) {
+    if (p.templateDigest !== undefined) throw new Error("forbidden");
+    return sealMessage(namespace, id, request);
+  }
+  if (!p.templateDigest) throw new Error("forbidden");
+  const {kind, to, senderId, expiresAt, scheduledAt, template} = JSON.parse(new TextDecoder("utf-8",{fatal:true}).decode(request));
+  if (kind !== "template" || !template) throw new Error("invalid");
+  const pin = {id:template.id, version:template.version, locale:template.locale, digest:p.templateDigest};
+  const manifest = await resolveTemplate(db, pin).catch((error: unknown) => {
+    if (error instanceof Error && error.message === "not_found") throw error;
+    throw new Error("unavailable");
+  });
+  const {subject,html,text} = await renderIsolated(manifest, template.vars, p.approvedTemplateLinks);
+  const bytes = Buffer.from(JSON.stringify({kind:"raw", to, senderId, expiresAt, scheduledAt,
+    subject, html, text, resolvedTemplate:pin}));
+  try { return await sealMessage(namespace, id, bytes); }
+  finally { bytes.fill(0); }
+}
+
 async function createMessage(db: Connection, grant: Grant, id: string, correlation: string, p: Prepared, canonicalRequest: Uint8Array) {
   if (!p.recipientMac || !p.accountMac) {
     throw new Error("invalid");
@@ -69,7 +95,7 @@ async function createMessage(db: Connection, grant: Grant, id: string, correlati
             coalesce($12::timestamptz,now()),$13::timestamptz,$14,$15,$16
      WHERE $13::timestamptz > greatest(clock_timestamp(),$12::timestamptz)`,
     [grant.namespace, id, grant.provider, grant.account, grant.purpose,
-      JSON.stringify(await sealMessage(grant.namespace, id, canonicalRequest)),
+      JSON.stringify(await snapshot(db, grant.namespace, id, p, canonicalRequest)),
       p.recipientMac, p.accountMac, grant.policyRevision, grant.sender, grant.lane,
       p.dueAt ?? null, p.expiresAt, correlation, p.templateDigest ?? null, p.domainMac ?? null],
   );
@@ -106,6 +132,12 @@ export async function acceptBound(db: Connection, keys: Keys, grant: Grant, comm
   if (!/^[A-Za-z0-9_-]{8,128}$/.test(command.key)) throw new Error("invalid");
   // Keep the sealed bytes and the idempotency MAC on the same immutable input.
   if (command.operation === "send") command = { ...command, canonicalRequest: Buffer.from(command.canonicalRequest), prepared: {...command.prepared} };
+  try { return await reserve(db, keys, grant, command, authorizeReceipt); }
+  finally { if (command.operation === "send") command.canonicalRequest.fill(0); }
+}
+
+async function reserve(db: Connection, keys: Keys, grant: Grant, command: Command,
+  authorizeReceipt: (id: string) => Promise<void>): Promise<Receipt> {
   const ns = grant.namespace;
   const target = command.operation === "replay" ? command.target : null;
   const id = target ?? randomUUID();

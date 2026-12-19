@@ -81,3 +81,7 @@ The central policy rejects an already prohibited destination at admission with g
 ### Client conformance example
 
 For the synthetic raw input in contracts/examples.json, use POST /v1/messages with a server-supplied bearer, application/json and Idempotency-Key event_0001 in a fresh namespace. On 202 persist messageId. On lost reply repeat the same bytes and key. A 200 duplicate lacks state. Only use GET with messages:read. Use another occurrence for the template example. The examples in the MCP fixture are independent scenarios, not a sequence sharing one live namespace. A stub fetch test must demonstrate no cross-origin redirect, one stable client correlationId across retries, a distinct server trace per attempt and a new correlationId for independent operations and identical server error decoding on Node and Edge.
+
+## Registered admission status
+
+The private adapter accepts pinned templates under a digest-bound policy. [G5 evidence](G5-STATUS.md) records the remaining checks before public activation.

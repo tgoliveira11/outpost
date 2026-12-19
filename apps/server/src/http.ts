@@ -19,15 +19,16 @@ type Host = {
 const invalid = (): never => { throw new Error("invalid"); };
 const max = 96 * 1024;
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-const names = new Set(["to","senderId","expiresAt","scheduledAt","kind","subject","html","text"]);
+const names = new Set(["to","senderId","expiresAt","scheduledAt","kind","subject","html","text","template"]);
 
-// Raw v0.4 is a flat record of strings. Parse each key before insertion so escaped
-// aliases cannot overwrite one another. Reject nested values at the first token.
-function raw(bytes: Buffer): Record<string,string> {
+const identifier = /^[a-z][a-z0-9_-]{0,63}$/;
+// Decode keys before duplicate checks at each of the three permitted levels.
+// Retain the original flat, sorted serialization for raw request MACs.
+function parseSend(bytes: Buffer) {
   let s: string;
   try { s = new TextDecoder("utf-8", { fatal: true, ignoreBOM: true }).decode(bytes); }
   catch { return invalid(); }
-  const token = /[ \t\r\n]*("(?:[^"\\\x00-\x1f]|\\(?:["\\/bfnrt]|u[\da-fA-F]{4}))*"|[{}:,])/y;
+  const token = /[ \t\r\n]*("(?:[^"\\\x00-\x1f]|\\(?:["\\/bfnrt]|u[\da-fA-F]{4}))*"|[1-9][0-9]{0,9}|[{}:,])/y;
   const next = () => token.exec(s)?.[1] ?? invalid();
   function string(t: string): string {
     if (!t.startsWith('"')) return invalid();
@@ -35,18 +36,58 @@ function raw(bytes: Buffer): Record<string,string> {
     if (!value || /[\uD800-\uDFFF]/u.test(value)) return invalid();
     return value;
   }
-  const fields = new Map<string,string>();
-  if (next() !== "{") return invalid();
-  for (;;) {
-    const key = string(next());
-    if (!names.has(key) || fields.has(key) || next() !== ":") return invalid();
-    fields.set(key, string(next()));
-    const end = next();
-    if (end === "}") break;
-    if (end !== ",") return invalid();
+  function record<T>(read: (key: string) => T): Map<string,T> {
+    const fields = new Map<string,T>();
+    if (next() !== "{") return invalid();
+    let current = next();
+    if (current === "}") return fields;
+    for (;;) {
+      const key = string(current);
+      if (fields.has(key) || next() !== ":") return invalid();
+      fields.set(key, read(key));
+      const end = next();
+      if (end === "}") return fields;
+      if (end !== ",") return invalid();
+      current = next();
+    }
   }
+  function template() {
+    const fields = record(key => {
+      if (key === "version") {
+        const version = Number(next());
+        if (!Number.isInteger(version) || version < 1 || version > 2147483647) return invalid();
+        return version;
+      }
+      if (key === "vars") {
+        const vars = record(name => {
+          const value = string(next());
+          if (!identifier.test(name) || Object.hasOwn(Object.prototype,name) || name === "prototype" ||
+              [...value].length > 2048) throw new Error("unprocessable");
+          return value;
+        });
+        if (vars.size > 32) throw new Error("unprocessable");
+        return Object.fromEntries([...vars].sort(([a],[b]) => a < b ? -1 : 1));
+      }
+      const value = string(next());
+      if ((key === "id" && identifier.test(value)) ||
+          (key === "locale" && /^[a-z]{2}(-[A-Z]{2})?$/.test(value))) return value;
+      return invalid();
+    });
+    if (fields.size !== 4) return invalid();
+    return Object.fromEntries([...fields].sort(([a],[b]) => a < b ? -1 : 1));
+  }
+  const fields = record(key => {
+    if (!names.has(key)) return invalid();
+    return key === "template" ? template() : string(next());
+  });
   if (/[^ \t\r\n]/.test(s.slice(token.lastIndex))) return invalid();
-  return Object.fromEntries([...fields].sort(([a],[b]) => a < b ? -1 : a > b ? 1 : 0));
+  const registered = fields.get("kind") === "template";
+  if (registered ? !fields.has("template") || ["subject","html","text"].some(k => fields.has(k))
+                 : fields.get("kind") !== "raw" || fields.has("template")) return invalid();
+  const x = Object.fromEntries([...fields].sort(([a],[b]) => a < b ? -1 : 1));
+  // Only template can contain a non-string value.
+  const {template: _, ...strings} = x;
+  return { fields: strings as Record<string,string>, registered, canonical: JSON.stringify(x) };
 }
 
 function instant(value: string) {
@@ -57,15 +98,15 @@ function instant(value: string) {
 }
 
 function prepare(bytes: Buffer, host: Host) {
-  const x = raw(bytes);
+  const {fields:x, registered, canonical} = parseSend(bytes);
   const {to,senderId,subject,html,text} = x;
-  if (x.kind !== "raw" || !senderId || !/^[a-z][a-z0-9_-]{0,63}$/.test(senderId) ||
+  if (!senderId || !/^[a-z][a-z0-9_-]{0,63}$/.test(senderId) ||
       !to || to.length > 254 || !/^[A-Za-z0-9!#$%&'*+/=?^_{}|~.-]{1,64}@[A-Za-z0-9.-]+$/.test(to) ||
       /^\.|\.\.|\.@/.test(to) || !to.includes("@") ||
       !to.split("@")[1]?.includes(".") || to.split("@")[1]?.split(".").some(
         p => !/^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/i.test(p)) ||
-      !subject || [...subject].length > 200 || /[\x00-\x1f\x7f]/.test(subject) ||
-      (!html && !text) || !x.expiresAt) return invalid();
+      (!registered && (!subject || [...subject].length > 200 || /[\x00-\x1f\x7f]/.test(subject) ||
+      (!html && !text))) || !x.expiresAt) return invalid();
   if (senderId !== host.senderId) throw new Error("forbidden");
   // Restrict raw markup to passive formatting. No attributes, links, embedded content or CSS.
   if ((html && /[<>]/.test(html.replace(/<\/?(?:p|b|i|strong|em|br|ul|ol|li|h[1-6])\s*\/?>/gi,""))) ||
@@ -77,8 +118,8 @@ function prepare(bytes: Buffer, host: Host) {
   if (!Number.isSafeInteger(host.maxLifetimeMs) || host.maxLifetimeMs <= 0 ||
       +expiresAt <= now || +expiresAt > now + host.maxLifetimeMs || (dueAt && dueAt >= expiresAt))
     throw new Error("unprocessable");
-  return { canonicalRequest: Buffer.from(JSON.stringify(x)),
-    prepared: { ...host.destination(to), domainMac: destinationDomainMac(to,host.domainKey), expiresAt, dueAt } };
+  return { canonicalRequest: Buffer.from(canonical),
+    prepared: { ...host.destination(to), registered, domainMac: destinationDomainMac(to,host.domainKey), expiresAt, dueAt } };
 }
 
 async function read(req: IncomingMessage, cap: number) {
