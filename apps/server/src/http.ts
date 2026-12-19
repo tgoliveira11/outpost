@@ -97,7 +97,7 @@ function instant(value: string) {
   return date;
 }
 
-function prepare(bytes: Buffer, host: Host) {
+export function prepare(bytes: Buffer, host: Pick<Host,"senderId"|"domainKey"|"destination"|"maxLifetimeMs">) {
   const {fields:x, registered, canonical} = parseSend(bytes);
   const {to,senderId,subject,html,text} = x;
   if (!senderId || !/^[a-z][a-z0-9_-]{0,63}$/.test(senderId) ||

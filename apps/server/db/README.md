@@ -67,3 +67,7 @@ Apply 028 after 027 in one owner transaction on an approved isolated copy. Keep 
 ## G7 optional wake migration
 
 Apply [030](030.sql) after 028 in one owner transaction. No 029 database migration is required. Only a disposable local installation has been exercised. See [B30](../provenance/B30.md) before enabling any loop.
+
+## G8 private migrations
+
+Apply [034](034.sql) and [035](035.sql) after 030 in separate owner transactions on a disposable installation. Only the private review flow writes the review table. The MCP management flag defaults to false. Review the [key boundaries](../provenance/MCP-KEYS.md) before activation. No hosted installation has been migrated for G8.

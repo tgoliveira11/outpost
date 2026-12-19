@@ -1,0 +1,6 @@
+{
+  "name": "@tgoliveira/outpost-remote-auth-fixture",
+  "private": true,
+  "type": "module",
+  "scripts": {"test":"node ../server/node_modules/typescript/bin/tsc && node --test test.mjs"}
+}

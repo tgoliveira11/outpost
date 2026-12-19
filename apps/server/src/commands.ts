@@ -39,7 +39,7 @@ export type Keys = { current: string; get(version: string): Uint8Array | undefin
 export type Receipt = { messageId: string; correlationId: string } &
   ({ state: "queued" } | { deduplicated: true });
 
-function fingerprint(keys: Keys, version: string, ns: string, command: Command) {
+export function fingerprint(keys: Keys, version: string, ns: string, command: Command) {
   const key = keys.get(version);
   if (!key || key.length < 32) throw new Error("unavailable");
   const mac = createHmac("sha256", key);
@@ -62,7 +62,7 @@ async function checkDestination(db: Connection, grant: Grant, recipient: string,
 
 // Only a newly reserved command needs the registry. The request MAC covers the
 // exact inputs, but the encrypted snapshot contains no variable map or source.
-async function snapshot(db: Connection, namespace: string, id: string, p: Prepared, request: Uint8Array) {
+export async function snapshot(db: Connection, namespace: string, id: string, p: Prepared, request: Uint8Array) {
   if (!p.registered) {
     if (p.templateDigest !== undefined) throw new Error("forbidden");
     return sealMessage(namespace, id, request);
@@ -82,7 +82,7 @@ async function snapshot(db: Connection, namespace: string, id: string, p: Prepar
   finally { bytes.fill(0); }
 }
 
-async function createMessage(db: Connection, grant: Grant, id: string, correlation: string, p: Prepared, canonicalRequest: Uint8Array) {
+async function createMessage(db: Connection, grant: Grant, id: string, correlation: string, p: Prepared, canonicalRequest: Uint8Array, sealed?: object) {
   if (!p.recipientMac || !p.accountMac) {
     throw new Error("invalid");
   }
@@ -95,7 +95,7 @@ async function createMessage(db: Connection, grant: Grant, id: string, correlati
             coalesce($12::timestamptz,now()),$13::timestamptz,$14,$15,$16
      WHERE $13::timestamptz > greatest(clock_timestamp(),$12::timestamptz)`,
     [grant.namespace, id, grant.provider, grant.account, grant.purpose,
-      JSON.stringify(await snapshot(db, grant.namespace, id, p, canonicalRequest)),
+      JSON.stringify(sealed ?? await snapshot(db, grant.namespace, id, p, canonicalRequest)),
       p.recipientMac, p.accountMac, grant.policyRevision, grant.sender, grant.lane,
       p.dueAt ?? null, p.expiresAt, correlation, p.templateDigest ?? null, p.domainMac ?? null],
   );
@@ -136,13 +136,19 @@ export async function acceptBound(db: Connection, keys: Keys, grant: Grant, comm
   finally { if (command.operation === "send") command.canonicalRequest.fill(0); }
 }
 
+// Only a trusted review transaction can supply a presealed, ID-bound snapshot.
+type Reviewed = { id: string; version: string; digest: Buffer; envelope: object };
+export async function commitReviewed(db: Connection, keys: Keys, grant: Grant, command: Command, review: Reviewed) {
+  return reserve(db, keys, grant, command, async () => {throw Error("conflict")}, review);
+}
+
 async function reserve(db: Connection, keys: Keys, grant: Grant, command: Command,
-  authorizeReceipt: (id: string) => Promise<void>): Promise<Receipt> {
+  authorizeReceipt: (id: string) => Promise<void>, reviewed?: Reviewed): Promise<Receipt> {
   const ns = grant.namespace;
   const target = command.operation === "replay" ? command.target : null;
-  const id = target ?? randomUUID();
-  const version = keys.current;
-  const digest = fingerprint(keys, version, ns, command);
+  const id = target ?? reviewed?.id ?? randomUUID();
+  const version = reviewed?.version ?? keys.current;
+  const digest = reviewed?.digest ?? fingerprint(keys, version, ns, command);
   // The unique constraint waits for concurrent writers. The next statement gets
   // a fresh READ COMMITTED snapshot, including the winner after its commit.
   const reserved = await db.query(
@@ -168,7 +174,7 @@ async function reserve(db: Connection, keys: Keys, grant: Grant, command: Comman
     return { messageId: String(row.message_id), correlationId: String(row.correlation), deduplicated: true };
   }
   try {
-    if (command.operation === "send") await createMessage(db, grant, id, command.correlation, command.prepared, command.canonicalRequest);
+    if (command.operation === "send") await createMessage(db, grant, id, command.correlation, command.prepared, command.canonicalRequest, reviewed?.envelope);
     else await requeue(db, grant, id, command.clearedGeneration);
   } catch (error) {
     const failure = routingFailure(error);

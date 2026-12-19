@@ -15,3 +15,8 @@ templates/
 
 benchmarks/
 provenance/g7.mjs
+
+fixtures/
+provenance/g8.mjs
+provenance/mcp.mjs
+provenance/local-postgres.mjs

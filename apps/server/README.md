@@ -80,3 +80,5 @@ This consumer stops at the policy decision. A denial or a positive decision with
 [G6](../../docs/discovery/OUTPOST-DISC-001/G6-STATUS.md) adds a private compiler and a protected registry adapter. Neither the manual check nor the Server currently enables publication.
 
 [G7](../../docs/discovery/OUTPOST-DISC-001/G7-STATUS.md) includes a private optional wake path and local measurement tools. Scheduled recovery remains mandatory.
+
+[G8 evidence](../../docs/discovery/OUTPOST-DISC-001/G8-STATUS.md) covers the [machine credential panel](portal/README.md), [opt-in MCP](../mcp/README.md), approval transaction and isolated fault exercises. No external MCP listener or message transport is enabled.

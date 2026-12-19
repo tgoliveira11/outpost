@@ -69,6 +69,8 @@ export function boundAdmission(db: Connection, p: Principal, keys: Keys, audienc
       const { sender } = intent;
       let { command: c, reason } = intent;
       return run("messages:" + c.operation, sender, async (g,check,policy) => {
+        // Managed mutations must pass through the independent review gateway.
+        if (p.audience === "outpost-mcp" || policy.humanReview === true || policy.agentManaged === true) throw Error("forbidden");
         if (c.operation === "send") {
           // The authenticated grant selects the exact digest. Clients supply only coordinates.
           const digest = policy.templateDigest;

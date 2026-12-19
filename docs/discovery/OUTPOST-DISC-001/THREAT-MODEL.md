@@ -20,3 +20,7 @@ Assets include delivery authority, business intent, identities, recipient privac
 |T/I showcase automation|Release text changes workflow or reveals internal data|Path allowlist, isolated build, synthetic fixtures, owner preview. Feed hostile changelog T39/44|Reviewer oversight, docs|
 
 S spoofing, T tampering, R repudiation, I disclosure, D denial of service, E elevation. Reject residual high risks before rollout unless control verified and accepted by accountable reviewer. Cross-tenant disclosure and unauthorized send always stop deployment.
+
+## G8 evidence
+
+See [G8 results](G8-STATUS.md) for the isolated tests and [MCP machine credentials](MCP-SPEC.md) for the updated Server authorization decision. No existing consumer changes are required.

@@ -30,12 +30,12 @@ Default untrusted clients see reference actions only. Host resolves a single aut
 ## Remote transport and authentication
 
 - Follow [Streamable HTTP](https://modelcontextprotocol.io/specification/2026-07-28/basic/transports/streamable-http). Require HTTPS, exact Host, validate Origin on each connection (403 invalid, missing only for authenticated non-browser clients), no open CORS. Pin 2026-07-28, validate body metadata and matching MCP-Protocol-Version, Mcp-Method and applicable Mcp-Name. Reject mismatches before tool invocation. No protocol sessions in this revision. Never authorize by cookies or connection continuity. Unsupported legacy versions fail closed, with a separately tested adapter required for compatibility. Stream cancellation cannot undo commit.
-- Use [OAuth resource server rules](https://modelcontextprotocol.io/specification/2026-07-28/basic/authorization), protected resource metadata and 401 challenge. Interactive code flow with PKCE S256, state, exact redirect, pinned issuer discovery and resource indicator for this endpoint. Validate signature, issuer, audience, expiry, active subject, client and scopes every call. Bind namespace from Secure Auth through the identity port. No token passthrough or model-supplied namespace. Reject untrusted discovery URLs and redirects.
-- For headless clients evaluate the [client credentials extension](https://modelcontextprotocol.io/extensions/auth/oauth-client-credentials) with pre-registered workload, short-lived signed assertion, unique consumed token ID and audience-bound access token (proposed ≤5 min). Keep keys in host storage. Require equivalent revocation and least privilege. No assumption that Secure Auth issues compatible OAuth tokens. Block remote launch until a tested authorization server and principal mapping exist.
+- Owner decision for G8. Each client uses a separate published Secure Auth machine API key bound to exactly one tenant, application, environment and namespace. The project administrator manages clients at /admin/mcp-clients after MFA. The trusted client sends its credential in the Authorization Bearer header. No model argument, project header or session can select the project. Enforce the outpost-mcp audience, live binding, issuer grant, expiry, scopes and resource checks in the same transaction. Revocation blocks subsequent calls. See [credential lifecycle](../../../apps/server/provenance/MCP-KEYS.md).
+- This decision supersedes the proposed interactive OAuth and client credential exchange for this machine endpoint. No OAuth discovery, automatic token refresh or public listener is offered. Deny browser origins at machine ingress. Rotate by issuing a replacement and revoking the old credential. Keys have distinct creator identities even within one project.
 
 ## Configuration references and acceptance
 
-Transport syntax checked 2026-12-19. Replace placeholder only in isolated staging after authorization review. Client protocol, OAuth and endpoint interoperability remain **UNVERIFIED**. Never paste credentials into chat.
+Transport syntax checked 2026-12-19. Replace placeholder only in isolated staging after authorization review. See [G8 interoperability results](G8-STATUS.md). External endpoint qualification is pending. Never paste credentials into chat.
 
 [Codex](https://developers.openai.com/codex/mcp) config.toml, showing current local and proposed remote as alternatives
 
@@ -46,7 +46,7 @@ args = ["--host-module", "/approved/host.mjs"]
 
 [mcp_servers.outpost_remote]
 url = "https://outpost.example.invalid/mcp"
-scopes = ["messages:read"]
+bearer_token_env_var = "OUTPOST_MCP_API_KEY"
 ```
 
 [Claude Code](https://code.claude.com/docs/en/mcp) and [VS Code editor-managed profile](https://code.visualstudio.com/docs/agents/reference/mcp-configuration) syntax for a future test endpoint
@@ -58,4 +58,4 @@ code --add-mcp '{"name":"outpost","type":"http","url":"https://outpost.example.i
 
 1. MCP-1 · Replay existing stdio fixtures unchanged, then test explicit opt-in with FakeEmailProvider or isolated Mailpit. Parameterize clients, SDK versions and transports. Record tools/list, calls, output validation, auth refresh and cancellation. No real delivery.
 2. MCP-2 · Deny missing grants, foreign IDs, unauthorized arbitrary recipients, modified tool definitions, injection, replayed approval, invalid Origin/header/issuer/audience and revoked actor between request and dispatch. Verify no unauthorized side effects and no PII in output or traces.
-3. MCP-3 · Race REST and tool requests at the same quota and key. Drop ACK, repeat, mutate input and advance clock through expiry. Expect one debit and row, conflict on mutation and no send after expiry. Verify approval race yields one authorized effect. Simulate transient/permanent provider failures and ambiguous SMTP. Ensure no automatic duplicate call for fenced ambiguity. Verify suppression and callback state via status. Runtime tests pending. Future channels need separate capability and consent review.
+3. MCP-3 · Race REST and tool requests at the same quota and key. Drop ACK, repeat, mutate input and advance clock through expiry. Expect one debit and row, conflict on mutation and no send after expiry. Verify approval race yields one authorized effect. Simulate transient/permanent provider failures and ambiguous SMTP. Ensure no automatic duplicate call for fenced ambiguity. Verify suppression and callback state via status. See [G8 evidence](G8-STATUS.md) for coverage and pending tests. Future channels need separate capability and consent review.

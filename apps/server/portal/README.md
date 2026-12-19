@@ -48,3 +48,11 @@ Only a separate authorized database operator may provision an expiring assignmen
 The [disable endpoint](app/api/control/disable/route.ts) requires same-origin JSON, explicit confirmation, a fixed reason code and a five-minute proof bound to session, assignment, target and expected revision. It only permits disabling an existing service. Enabling a service or issuing credentials requires a separate workflow. The database locks the service before rechecking active operator, MFA enrollment, session and scope under shared locks. A successful disable rotates the service revision via migration 013. The audit insert and update share one transaction. A stale revision returns 409 after the reason and rejected decision commit. Authorization failures deny access without appending operator data. Refresh before retrying an ambiguous result.
 
 Local type checking and the Webpack build covered compilation. T22 still requires live authorized views, revocation during a pending request, a successful disable and a stale rejection with audit readback. No live access, assignment, mutation or deployment follows from these checks.
+
+## MCP machine credentials
+
+The owner can open **Manage MCP clients** from Server access. This development feature stays disabled until both reviewed release activation and central authentication are enabled. No change to the existing G2 credentials is required.
+
+With activation and the scoped database grants in place, select an eligible project, enter a non-sensitive client name and choose only the required scopes. Confirm the project and scopes before issuing. Save the credential directly in the trusted MCP host’s secret manager. The panel clears the display after one minute or dismissal. If creation is uncertain or the credential is lost, reload the list and revoke the affected client before creating another. Expand a client and confirm its ID to revoke it.
+
+The panel uses POST /api/control/mcp-clients for list, create and revoke. Requests require current owner MFA, same-origin JSON and a five-minute session-bound proof. Refresh the page if the proof expires. This endpoint does not accept machine credentials.

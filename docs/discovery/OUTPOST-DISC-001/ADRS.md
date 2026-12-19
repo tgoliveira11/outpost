@@ -126,7 +126,7 @@ Every record is **PROPOSED** for owner review. Numbers are local to DISC-001, se
 
 **Context** · Existing host tools use references. [Evidence and constraints](MCP-SPEC.md).
 
-**Recommendation and impact** · Opt-in local and remote tools share authorized commands. **Alternative** · direct provider tool bypasses durable checks.
+**G8 owner decision** · Use a separate Secure Auth machine key per MCP client and project. Server administrators manage scopes and revocation after MFA. The Server derives project identity from a live binding. [Isolation evidence](G8-STATUS.md). Opt-in local and remote tools share authorized commands. **Alternative** · direct provider tool bypasses durable checks.
 
 **Risk and exit** · prompt abuse → disable new capability and retain references. **Review** · review after protocol or policy change.
 

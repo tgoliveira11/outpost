@@ -15,3 +15,7 @@ Provision an independent Server environment only after authorization. Use fresh 
 The [inventory](CONSUMER-MATRIX.md) is historical evidence. If the owner later opens a separate assessment, reconfirm versions, operational ownership, event identity, schedules, sender verification, current suppression state, pending obligations, webhook horizon, key custody, residency, retention and business criticality. Preserve local user, token and session ownership.
 
 A future proposal must address single-route ownership per occurrence, draining old queues in place, never resubmitting ambiguous or accepted work elsewhere, suppression continuity, legacy read-only audit access and deletion controls. Require explicit decisions about canary thresholds, rollback, reconciliation and retirement. No automatic database, job or credential removal. This reference provides no execution authority.
+
+## G8 evidence
+
+See [G8 results](G8-STATUS.md) for the isolated tests and [MCP machine credentials](MCP-SPEC.md) for the updated Server authorization decision. No existing consumer changes are required.

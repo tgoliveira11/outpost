@@ -1,0 +1,8 @@
+{
+  "compilerOptions": {
+    "module":"NodeNext", "target":"ES2022", "strict":true, "skipLibCheck":true,
+    "outDir":"dist", "typeRoots":["../server/node_modules/@types"], "types":["node"],
+    "paths":{"@tgoliveira/secure-auth/email":["../server/node_modules/@tgoliveira/secure-auth/dist/email/index.d.ts"]}
+  },
+  "include":["*.ts"]
+}
