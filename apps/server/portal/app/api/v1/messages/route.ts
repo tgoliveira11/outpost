@@ -7,7 +7,7 @@ import postgres from "postgres";
 import {verifyAccount,withSource} from "@/lib/account-source";
 import {controlDb,secureAuth} from "@/lib/secure";
 import {hosted} from "@/lib/projects";
-import {type Config,message,prepareProject} from "@/lib/project-envelope";
+import {type Config,projectInput,prepareProject,showcaseProject} from "@/lib/project-envelope";
 
 export const runtime="nodejs";
 const reply=(status:number,body:object={})=>Response.json(body,{status,headers:{"Cache-Control":"no-store"}});
@@ -45,7 +45,6 @@ export async function POST(req:Request){
   if(Buffer.byteLength(raw)!==len)return reply(400);
   const data=JSON.parse(raw);
   if(JSON.stringify(data)!==raw)return reply(400);
-  const input=message.parse(data);
   const {sql,auth}=instance??=connect();
   const {apiKeyService}=await auth.getServices();
   const key=await apiKeyService.validateKey(token);
@@ -54,6 +53,7 @@ export async function POST(req:Request){
   await sql`set local role op_api`;
   const [row]=await sql`select project_mail.policy(${key.keyId}) as policy`;
   const cfg=row!.policy as Config;
+  const input=projectInput(cfg.slug,stream,data,h.get("x-outpost-client"));
   if(pilotMode())verifyPilot(cfg.slug,stream,input);
   const id=randomUUID();
   const {recipient,fingerprint,sealed}=await prepareProject(cfg,id,stream,input);
@@ -61,7 +61,7 @@ export async function POST(req:Request){
     await withSource(cfg.slug,stream,input,async()=>true);
     await controlDb()`select project_mail.refresh_source(${cfg.slug},${recipient},${stream})`;
   }else if(!pilotMode()){
-    const mac=await verifyAccount(cfg.slug,stream,input.to);
+    const mac=cfg.slug===showcaseProject ? await withSource(cfg.slug,stream,input,async()=>recipient) : await verifyAccount(cfg.slug,stream,input.to);
     if(mac!==recipient)throw Error("forbidden");
     await controlDb()`select project_mail.refresh_canary(${cfg.slug},${mac})`;
   }

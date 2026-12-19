@@ -9,7 +9,17 @@ Conventions for contributors and agents: [docs/contributing.md](./docs/contribut
 
 ## [Unreleased]
 
+### Changed
+
+- The private Server now delivers MCP notifications using the Outpost HTML template and a plain-text alternative.
+
+### Fixed
+
+- Restore admin sender policy saves for the showcase and client projects by binding JSON as text on the shared Drizzle connection.
+
 ### Added
+
+- Let the hosted Outpost showcase inherit the administrator's default sender. The relay selects the sending credential by the verified From domain and keeps Server authentication separate.
 
 - Add an MFA release control for verified source-based delivery, token validity checks and relay-time locks for alert bindings.
 

@@ -1,4 +1,4 @@
-// Render only after the Worker has authenticated and opened the sealed intent.
+// Project admission renders before sealing. Legacy relay renders after authenticated opening.
 const origin = "https://outpost.tgoliveira11.tech";
 const templates = new Map([
   ["verify", {
@@ -58,7 +58,24 @@ export function render(intent) {
   const link = path ? origin + path + "?token=" + token : "";
   const label = (kind === "validation" || kind === "rotation-check") ? "Delivery" : "Publisher account";
   const text = ["Outpost", title, body, ...(link ? [action, link] : []), note, origin].join("\n\n");
-  const html = `<!doctype html>
+  return {subject, html:layout({subject,title,body,label,note,link,action}), text};
+}
+
+function escape(value) {
+  return value.replaceAll("&","&amp;").replaceAll("<","&lt;").replaceAll(">","&gt;")
+    .replaceAll('"',"&quot;").replaceAll("'","&#39;");
+}
+
+// Only Server-verified MCP text enters this template. No caller-defined HTML.
+export function renderMcpHtml(subject,text) {
+  if (!subject?.trim() || !text?.trim()) throw Error("Missing MCP content");
+  const title=escape(subject);
+  return layout({subject:title,title,body:escape(text).replace(/\r\n?|\n/g,"<br>"),
+    label:"MCP notification",note:"Sent through Outpost MCP to your verified account."});
+}
+
+function layout({subject,title,body,label,note,link="",action=""}) {
+  return `<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>${subject}</title></head>
 <body style="margin:0;background:#faf9f5;color:#202222;font:16px/1.55 Arial,Helvetica,sans-serif">
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" bgcolor="#faf9f5"><tr><td align="center" style="padding:20px">
@@ -73,5 +90,4 @@ ${link ? `<p style="margin:24px 0"><a href="${link}" style="display:inline-block
 </td></tr>
 <tr><td style="padding:20px 0;border-top:1px solid #d6d6cf;color:#565956;font:14px/1.5 Arial,sans-serif">Outpost · outpost.tgoliveira11.tech</td></tr>
 </table></td></tr></table></body></html>`;
-  return {subject, html, text};
 }

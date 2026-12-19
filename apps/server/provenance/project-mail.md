@@ -2,6 +2,14 @@
 
 This branch stages new events only. The existing showcase remains on its own service, recipient policy and release pins. There is no import, retry of historical work or dual write.
 
+## Adding another project
+
+The [admin project list](../portal/app/admin/projects/page.tsx) manages existing projects. It adds the original Outpost showcase separately. Its Senders and Machine keys screens use the dedicated showcase service. Delivery controls are rendered only for registered project rows with a supported release state.
+
+For a new client, provision a disabled project with a verified domain, owner, isolated keys, source eligibility checks and provider access as described below. Configure only that project's verified sender domains in Senders and issue its own machine key. Registering a domain in Resend alone does not create a project.
+
+The original pilot action expects exactly four registered clients and pilot mode. A fifth client requires a separate, project-scoped pilot flow before normal release. Keep existing clients live and preserve the MFA, recipient and reconciliation checks in [the canary procedure](../db/047.sql) and [full delivery procedure](../db/049.sql).
+
 ## Preparation
 
 1. Run database migrations 041–044 together after 040 in one owner transaction. They install no customer records. For an isolated rehearsal use a disposable database or the freshly created, uncommitted schema only. Pass the same pg client to exercise() in project-rollback.mjs, then always roll back and exit the test process. The fixture selects the existing operator ID internally and uses an inert credential row. It does not log in or prove MFA. Never run against a populated queue.

@@ -1,10 +1,11 @@
+import {renderMcpHtml} from "../../../runtime/mail/render.mjs";
 import {verifyAccount,withSource} from "@/lib/account-source";
 import {pilotMode} from "@/lib/pilot";
 import {z} from "zod";
 import {controlDb} from "@/lib/secure";
 import {confirmShowcase} from "@/lib/service-vault";
 import {workerRequest,hash,success,deny} from "@/lib/showcase-worker";
-import {projectSecret,verifyDelivery} from "@/lib/project-envelope";
+import {projectSecret,verifyDelivery,showcaseProject,mcpProject} from "@/lib/project-envelope";
 import {providerHeaders} from "../../../runtime/src/senders.ts";
 
 export async function POST(req:Request) {
@@ -17,8 +18,10 @@ export async function POST(req:Request) {
     const sealed=verifyDelivery(JSON.parse(new TextDecoder("utf-8",{fatal:true}).decode(bytes)),id);
     bytes.fill(0);
     if(sealed.id!==id || !sealed.sender || !sealed.mail)return deny();
-    const {to,subject,html,text}=sealed.mail;
-    if(!sealed.live && !pilotMode() && await verifyAccount(sealed.namespace,sealed.stream,to)!==sealed.recipient)return deny();
+    const {to,subject,text}=sealed.mail;
+    const html=sealed.namespace===mcpProject ? renderMcpHtml(subject,text) : sealed.mail.html;
+    const lockSource=sealed.live || sealed.namespace===showcaseProject || sealed.namespace===mcpProject;
+    if(!lockSource && !pilotMode() && await verifyAccount(sealed.namespace,sealed.stream,to)!==sealed.recipient)return deny();
     const deliver=async()=>{
     const headers=providerHeaders(sealed.sender);
     const key=projectSecret(sealed.namespace,"RESEND_KEY");
@@ -36,6 +39,6 @@ export async function POST(req:Request) {
     }
     return receipt ? success({accepted:true}) : deny();
     };
-    return await (sealed.live?withSource(sealed.namespace,sealed.stream,sealed.mail,deliver):deliver());
+    return await (lockSource?withSource(sealed.namespace,sealed.stream,sealed.mail,deliver):deliver());
   }catch{return deny()}
 }
