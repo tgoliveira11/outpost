@@ -35,8 +35,8 @@ For concurrency use actual PostgreSQL with two independent pools, transaction re
 |T23|Flood one namespace across replicas, enforce account limit and demonstrate progress for another and auth|[Missing budget and idle scheduler checked](G4-STATUS.md)|
 |T24|Observe alerts, restore under RPO/RTO and show distinct sent and delivered counts with no PII|[Empty snapshot compared](G4-STATUS.md)|
 |T25|Exercise one synthetic tenant and roll back Server without touching existing routes|[Loopback rollback passed](G4-STATUS.md)|
-|T26|Pass TPL-1 and TPL-4 with concurrent publication and an old deployment|[Partial](G5-STATUS.md)|
-|T27|Pass registered API-1 and TPL-2/3, assert zero outbound I/O and identical retry content with registry offline|[Partial](G5-STATUS.md)|
+|T26|Pass TPL-1 and TPL-4 with concurrent publication and an old deployment|[Deferred](G5-STATUS.md)|
+|T27|Pass registered API-1 and TPL-2/3, assert zero outbound I/O and identical retry content with registry offline|[Deferred](G5-STATUS.md)|
 |T28|Compare two clean builds and reject unrepresentable dynamic slots with local rendering guidance|Pending G6|
 |T29|Reject fork, tampered provenance and partial locale set before deployment, prove publisher cannot send|Pending G6|
 |T30|Drop, duplicate and reorder ID-only signals, reconcile orphans without changing durable ACK|Pending G7|

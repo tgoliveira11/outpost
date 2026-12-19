@@ -1,6 +1,6 @@
 # G5 · Registry and remote rendering
 
-Open after [G4 closure](G4-STATUS.md). B26 and B27 are implemented on the feature branch. No release, CI identity, production migration, delivery or standalone change is authorized by this evidence.
+Closed for progression by owner decision with T26 and T27 partially verified. Resume the checks below before activation. This gate follows [G4 closure](G4-STATUS.md). B26 and B27 are implemented on the feature branch. No release, CI identity, production migration, delivery or standalone change is authorized by this evidence.
 
 |Story|Implementation|Observed evidence|Remaining acceptance|
 |---|---|---|---|
