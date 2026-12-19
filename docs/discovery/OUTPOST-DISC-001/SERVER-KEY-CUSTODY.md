@@ -103,3 +103,21 @@ The owner authorized three real encrypted confirmations in the [isolated policy 
 The Server recorded three encrypted rows under the pinned ML-KEM key, three consumed tickets, six reservation and closure audit entries, zero delivery attempts and three expired rows with cleared leases. The Vault recorded exactly one durable decision and one matching Worker audit per revision. Revision 5 returned authorized=true and delivery=false. The final state is revoked. The original health, role separation, anonymous key denial and public messaging closure checks passed.
 
 The exercise used operator authority for insertion and reservation, with dedicated per-exercise MACs. It did not exercise public ingestion, matching against a real suppression entry, the ordinary restricted Worker pool or crash recovery. The Server attests a point-in-time ledger check. A future sender must recheck live authorization, suppression and fencing immediately before delivery. No provider dispatch or production decryption was enabled. G2 remains open.
+
+## Ordinary queue and failure recovery
+
+The [authorized operator](../../../apps/server/provenance/ordinary-queue.mjs) inserted three encrypted standard-lane confirmations in a new production namespace. The [local consumers](../../../apps/server/provenance/queue-child.mjs) used the production Neon ledger, permanent policy services and a temporary NOINHERIT login with SET ROLE op_worker. The Worker did not have direct ticket-table access. The [poller](../../../apps/server/src/queue.ts) selected due rows by namespace. The first competing transaction skipped locked rows and returned idle.
+
+The owner opted out of one verification purpose only. All three messages shared the same recipient MAC. The suppression row used an independently computed MAC under the same namespace-specific exercise key. It matched only the selected purpose. The key was cleared and the isolated suppression record retained. No customer-wide or provider-wide suppression was added.
+
+|Observed condition|Result|Tickets issued / consumed|
+|---|---|---|
+|Purpose opt-out|Suppressed before reservation, no Vault decision|0 / 0|
+|Consumer killed after reservation commit, before HTTP|Unused ticket expired. The message was requeued, reserved with fence 2 and denied by the revoked policy.|2 / 1|
+|Consumer killed after the real Vault denial, before completion|The consumed ticket required a hold. No second reservation occurred. Reconciliation confirmed the original denial.|1 / 1|
+
+The parent terminated only the two local child processes. Both 85-second leases expired on the database clock. A tick before expiry found no eligible work. The [reconciler](../../../apps/server/db/021.sql) serialized recovery with consumption. Late completion attempts failed for the expired reservation and the superseded claim. The held and denied rows are terminal failed records with separate audit reasons.
+
+Recomputing bindings from the three ticket rows matched exactly the two consumed tickets to two ordinary decisions at revision 6, each with exercise=false, authorization denied and one matching Worker audit event. All three messages were closed with no lease, no pending work and no provider attempts. The temporary login was removed and the Worker remained revoked. No opening, sending, production schedule or permanent login was enabled.
+
+This is partial B20 evidence. It excludes provider handoff failures, account-wide block matches, public ingestion and authorized delivery. The trusted consumer selects namespace context. Execution under the restricted role does not establish isolation against malicious changes of that context. Keep the hold for any uncertain result until reconciliation.

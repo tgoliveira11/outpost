@@ -11,7 +11,7 @@ The owner approved G0 and authorized Codex development of the 44-story roadmap a
 |B11|Local pass with synthetic provider|[Callbacks](../../../apps/server/src/callbacks.ts) tested for signature, account, size and event checks, shared receipt lock, pending event reconciliation, duplicate races, stale transitions, conflict preservation and suppression scope. Real provider and dispatch tests remain pending.|
 |B12|Packed compatibility passed with HTTP exception|[Consumer checks](../../../apps/server/compatibility/README.md) passed native key, revocation, action, permanent failure, transactional rollback and committed retry scenarios. See exception below.|
 |B13–B16|G2 in progress|[Production health](https://outpost-server.vercel.app/api/health) verified. [Owner MFA](https://outpost-server.vercel.app/login) verified. [Development authorization and production panel revocation](G2-STATUS.md) passed. Traffic activation, benchmarking, key recovery and dual control remain open.|
-|B17–B38|Queued by gate|Await G2 exit.|
+|B17–B38|Queued by gate|[B20 partial evidence](SERVER-KEY-CUSTODY.md#ordinary-queue-and-failure-recovery) covers ordinary Worker recovery before dispatch. Await G2 exit before G3.|
 |B39|Portal live|[Showcase](https://outpost.tgoliveira11.tech) on Vercel with Cloudflare DNS. [PostForge publisher](../../../apps/showcase/README.md) sign-in confirmed. Embedded Outpost recorded Resend acceptance. Editorial publication and rollback checks remain open.|
 |B40|Queued|Final release checks after dependencies.|
 |B41–B44|Conditional|Separate decision per extension.|

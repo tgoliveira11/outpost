@@ -64,3 +64,9 @@ See [delivery evidence](../../docs/discovery/OUTPOST-DISC-001/DELIVERY-STATUS.md
 The [owner panel](portal/README.md) and [Worker](worker/README.md) have separate deployment-bound OIDC identities. Coordinate promotions with the [Service Vault](../../docs/discovery/OUTPOST-DISC-001/SERVER-KEY-CUSTODY.md). Run node provenance/service-vault.mjs and node provenance/broker.mjs against production. No personal vault or Standalone participates.
 
 The permanent [message policy caller](src/message-policy.ts) requests a one-use [database reservation](db/019.sql), then submits the capability to the [Server endpoint](portal/app/api/message-policy/route.ts). [Worker verification](worker/README.md) and Broker enforcement remain independent of permission to send. See the [production evidence](../../docs/discovery/OUTPOST-DISC-001/SERVER-KEY-CUSTODY.md#permanent-message-policy).
+
+## Ordinary queue consumer
+
+[processOne](src/queue.ts) runs a single bounded tick against a trusted namespace using a restricted pool and transaction-local op_worker. It recovers stale leases first, then checks due standard and auth rows with SKIP LOCKED. The caller supplies no message ID. Account and purpose suppression are checked before reservation and again in the Server ticket path. The database commit precedes the network request. A completion must match the live generation, fence and exact deadline. An uncertain result leaves recovery to the [ticket reconciler](db/021.sql).
+
+This consumer stops at the policy decision. A denial or a positive decision with delivery disabled leaves a failed row with an audit reason. No provider adapter, opening key or recurring production schedule is enabled. The Worker database role and the Vercel Worker identity are separate. A trusted host selects namespace context. The database login alone is not a per-tenant security boundary.

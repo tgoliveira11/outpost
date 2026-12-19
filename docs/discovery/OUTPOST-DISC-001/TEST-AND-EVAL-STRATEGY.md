@@ -27,7 +27,7 @@ For concurrency use actual PostgreSQL with two independent pools, transaction re
 |T17|Pass raw API-1/2 with suppressed, expired, malformed and unauthorized input|Pending G3|
 |T18|Pass API-3 including cancellation and identical retry bytes|Pending G3|
 |T19|Roll back local change then simulate lost 202 and verify one sealed committed snapshot by stable key|Pending G3|
-|T20|Kill at each commit and provider boundary, verify recovery or hold and no stale write in first fake E2E|Pending G3|
+|T20|Interrupt at each commit and provider boundary, verify recovery or hold and no stale write|[Two real process interruptions passed](SERVER-KEY-CUSTODY.md#ordinary-queue-and-failure-recovery). Provider boundaries pending G3|
 |T21|Search synthetic markers after retention and restored backup, verify erasure replay and hold exemptions|Pending G3|
 |T22|Exercise every dashboard view, revoke operator in flight and reject stale mutation with reason recorded|Pending G4|
 |T23|Flood one namespace across replicas, enforce account limit and demonstrate progress for another and auth|Pending G4|

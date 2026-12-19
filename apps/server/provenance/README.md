@@ -33,3 +33,7 @@ The exercise uses a real transactional lease in development. Its opaque signed d
 ## Permanent policy evidence
 
 The [one-time operator](permanent-policy.mjs) recorded three encrypted confirmations for revisions 4, 5 and 6 on the permanent endpoints. Its authorization is exhausted. Do not repeat it, reset the ledger or remove evidence to rerun it. Each exercise used the pinned public key, an isolated lane, verified owner address, an 85-second claim and a fresh ticket. The submission bypassed normal public ingestion under an explicit operator authorization. Only the exercise flag adds duplicate checks. The verified policy remained unable to release plaintext. The [temporary verification](#g2-message-policy-exercise) is historical and is superseded by this path.
+
+## Standard queue evidence
+
+The [single-use queue supervisor](ordinary-queue.mjs) and [restricted consumer process](queue-child.mjs) exercised the permanent standard lane under the production policy gate. This exercise is complete. Do not repeat it or clear its namespace. The production ledger retains the closed encrypted records, a purpose-scoped suppression and audit history. No temporary credential belongs in version control. See the [results and limits](../../../docs/discovery/OUTPOST-DISC-001/SERVER-KEY-CUSTODY.md#ordinary-queue-and-failure-recovery).
