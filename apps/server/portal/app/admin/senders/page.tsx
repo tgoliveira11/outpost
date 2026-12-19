@@ -1,32 +1,30 @@
-import { notFound, redirect } from "next/navigation";
+import { notFound, redirect, unstable_rethrow } from "next/navigation";
 import { requireOwner, controlDb } from "@/lib/secure";
 import { allowed, showcase, slug } from "@/lib/projects";
 import { issueProof, validProof } from "../revocation-proof";
-import { address, domain, resolveSender, type SenderPolicy } from "../../../runtime/src/senders.ts";
+import {senderUpdate,senderErrors} from "./policy";
+import type { SenderPolicy } from "../../../runtime/src/senders.ts";
 
 const purpose=(ns:string)=>"outpost:sender-policy:v2:"+ns;
 async function policy(ns:string,form?:FormData) {
   const owner=await requireOwner(true);
   if(!owner?.mfaEnabled) redirect("/login");
   if(!await allowed(owner,ns)) notFound();
-  let patch:SenderPolicy|null=null;
+  let update:string|null=null;
   if(form) {
-    if(!validProof(owner,purpose(ns),String(form.get("proof")))) throw Error("Expired session");
-    const name=String(form.get("name")??"").trim();
-    patch={domains:form.getAll("domain").map(domain),custom:form.has("custom"),replies:form.has("replies"),
-      defaultFrom:address({email:form.get("email"),...(name?{name}:{})})};
-    resolveSender(patch,{});
+    if(!validProof(owner,purpose(ns),String(form.get("proof")))) redirect("/admin/senders?project="+ns+"&error=expired");
+    try { update=senderUpdate(form); }
+    catch { redirect("/admin/senders?project="+ns+"&error=invalid"); }
   }
   const sql=controlDb();
   const result=await sql.begin(async tx=>{
     const expected=Number(form?.get("revision")??0);
-    const update=patch?tx.json(patch):null;
     if(ns===showcase) await tx`select set_config('outpost.showcase_service_id',${process.env.SHOWCASE_SERVICE_ID!},true)`;
     const [row]=ns===showcase
       ? await tx`select outpost_control_plane.senders(${owner.id},${owner.sessionId},
-        ${expected},${update}::jsonb) as config`
+        ${expected},${update}::text::jsonb) as config`
       : await tx`select project_mail.configure(${ns},${owner.id},${owner.sessionId},
-        ${expected},${update}::jsonb) as config`;
+        ${expected},${update}::text::jsonb) as config`;
     if(row?.config?.project!==ns) throw Error("Unavailable");
     return row!.config as {project:string;revision:number;available:string[];policy:SenderPolicy};
   });
@@ -38,7 +36,11 @@ async function save(form:FormData) {
   const ns=slug.safeParse(form.get("project"));
   if(!ns.success) notFound();
   const location="/admin/senders?project="+ns.data;
-  try { await policy(ns.data,form); } catch { redirect(location+"&error=1"); }
+  try { await policy(ns.data,form); } catch (error) {
+    unstable_rethrow(error);
+    const reason=error instanceof Error && error.message==="Invalid sender policy" ? "conflict" : "database";
+    redirect(location+"&error="+reason);
+  }
   redirect(location+"&saved=1");
 }
 
@@ -50,7 +52,7 @@ export default async function Page({searchParams}:{searchParams:Promise<{saved?:
   return <>
     <h1>Senders</h1>
     <p>{project} · Production · Revision {revision}</p>
-    {params.error && <p role="alert">Could not save. Check the address, sign in again and reload the current revision.</p>}
+    {params.error && <p role="alert">{Object.hasOwn(senderErrors,params.error) ? senderErrors[params.error as keyof typeof senderErrors] : senderErrors.database}</p>}
     {params.saved && <p role="status">Sender policy saved.</p>}
     <form action={save} key={project+":"+revision}>
       <input type="hidden" name="project" value={project}/>

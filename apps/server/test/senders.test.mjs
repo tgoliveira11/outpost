@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {resolveSender,providerHeaders} from "../src/senders.ts";
+import {resolveSender,providerHeaders,showcaseCredential} from "../src/senders.ts";
 import {readNotice} from "../src/showcase-mail.ts";
 
 const policy={custom:true,replies:true,domains:["mail.example.com"],defaultFrom:{email:"default@mail.example.com"}};
@@ -52,4 +52,13 @@ test("REST and MCP accept default and explicit senders for raw and template mess
     for(const bad of [{from:{...from,other:true}},{replyTo:"bad"}])
       assert.throws(()=>prepare(Buffer.from(JSON.stringify({...base,...fields,...bad})),host));
   }
+});
+
+test("showcase credentials are selected by exact validated sender domain",()=>{
+  assert.equal(showcaseCredential({email:"noreply@outpost.tgoliveira11.tech",name:"Outpost"}),"SHOWCASE_RESEND_KEY");
+  assert.equal(showcaseCredential({email:"server@mail.tgoliveira11.tech"}),"RESEND_API_KEY");
+  assert.equal(showcaseCredential({email:"outpost@mail.tgoliveira11.tech"}),"RESEND_API_KEY");
+  for(const email of ["a@postforge.tgoliveira11.tech","a@sub.outpost.tgoliveira11.tech",
+    "a@outpost.tgoliveira11.tech.example.org","a@@mail.tgoliveira11.tech",undefined])
+    assert.throws(()=>showcaseCredential({email}));
 });

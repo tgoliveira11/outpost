@@ -58,3 +58,43 @@ test("same account link deduplicates while other actions retain their own key", 
   assert.notEqual(ids[0],ids[2]);
   assert.match(ids[0],/^[a-f0-9]{8}-[a-f0-9]{4}-8[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/);
 });
+
+test("an explicit sender remains available to authorized callers", async t => {
+  const mock = t.mock.method(globalThis,"fetch",async()=>new Response(null,{status:202}));
+  const from = {name:"Outpost",email:"notice@example.invalid"};
+  await enqueue(intent(notice,to,account),"test",from);
+  assert.deepEqual(JSON.parse(mock.mock.calls[0].arguments[1].body),{kind:"sign-in",from});
+});
+
+test("the publisher adapter leaves From to the Server even when account mail provides one", async t => {
+  const {registerHooks} = await import("node:module");
+  const stubs = new Map([
+    ["server-only", ""],
+    ["@tgoliveira/secure-auth/drizzle/schema", "export const users = {}"],
+    ["drizzle-orm", "export const eq = () => true"],
+    ["@/lib/env", 'export const readAdminEmail = () => "editor@example.invalid"'],
+    ["@/db/client", `export const db = {
+      select(){return this}, from(){return this}, where(){return this},
+      limit(){return [{status:"active",verified:true}]}
+    }`],
+  ]);
+  const hooks = registerHooks({
+    resolve(name,context,next) {
+      if (stubs.has(name)) return {url:"data:text/javascript,"+encodeURIComponent(stubs.get(name)),shortCircuit:true};
+      if (name === "./identity-intent") return next("./identity-intent.ts",context);
+      return next(name,context);
+    },
+  });
+  t.after(()=>hooks.deregister());
+  const vars = {VERCEL_ENV:"production",EMAIL_PROVIDER:"outpost-server",OUTPOST_SHOWCASE_SEND_KEY:"t".repeat(32)};
+  for (const [name,value] of Object.entries(vars)) {
+    const previous = process.env[name];
+    t.after(()=>{ if (previous === undefined) delete process.env[name]; else process.env[name] = previous; });
+    process.env[name] = value;
+  }
+  const mock = t.mock.method(globalThis,"fetch",async()=>new Response(null,{status:202}));
+  const {createEmailProvider} = await import("./server-mail.ts");
+  await createEmailProvider().send({...notice,from:"ignored@example.invalid"});
+  assert.equal(mock.mock.calls.length,1);
+  assert.deepEqual(JSON.parse(mock.mock.calls[0].arguments[1].body),{kind:"sign-in"});
+});

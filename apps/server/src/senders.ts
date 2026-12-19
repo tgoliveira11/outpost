@@ -40,3 +40,12 @@ export function providerHeaders(input:Headers) {
   if(!from) fail();
   return {from:from.name ? from.name+" <"+from.email+">" : from.email,...(replyTo?{reply_to:replyTo}:{})};
 }
+
+// Use only the sealed From address. Never route on Reply-To or caller input.
+export function showcaseCredential(from:unknown) {
+  switch (address(from).email.split("@")[1]) {
+    case "outpost.tgoliveira11.tech": return "SHOWCASE_RESEND_KEY";
+    case "mail.tgoliveira11.tech": return "RESEND_API_KEY";
+    default: return fail("forbidden");
+  }
+}

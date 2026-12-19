@@ -3,7 +3,7 @@ import {controlDb} from "@/lib/secure";
 import {confirmShowcase} from "@/lib/service-vault";
 import {workerRequest,hash,success,deny} from "@/lib/showcase-worker";
 import {readNotice} from "../../../runtime/src/showcase-mail.ts";
-import {providerHeaders} from "../../../runtime/src/senders.ts";
+import {providerHeaders,showcaseCredential} from "../../../runtime/src/senders.ts";
 import {render} from "../../../runtime/mail/render.mjs";
 
 export async function POST(req:Request) {
@@ -11,8 +11,7 @@ export async function POST(req:Request) {
     const {id,binding,revision,payload}=z.strictObject({id:z.uuidv4(),binding:z.string().regex(/^[0-9a-f]{64}$/),
       revision:z.int().positive(),payload:z.base64().max(1536)}).parse(await workerRequest(req,"relay"));
     const to=process.env.SERVER_ADMIN_EMAIL?.trim().toLowerCase();
-    const key=process.env.RESEND_API_KEY;
-    if(!to || !key || !z.email().safeParse(to).success) return deny();
+    if(!to || !z.email().safeParse(to).success) return deny();
     const bytes=Buffer.from(payload,"base64");
     const raw=new TextDecoder("utf-8",{fatal:true}).decode(bytes);
     bytes.fill(0);
@@ -21,7 +20,10 @@ export async function POST(req:Request) {
     if(recipient!==to || JSON.stringify({format,to,...snapshot})!==raw) return deny();
     const legacy=format==="showcase-mail-v1" && from===undefined && replyTo===undefined;
     if(!legacy && format!=="showcase-mail-v2") return deny();
-    const delivery=legacy?{from:"server@mail.tgoliveira11.tech"}:providerHeaders({from,replyTo});
+    const sender=legacy?{email:"server@mail.tgoliveira11.tech"}:from;
+    const delivery=providerHeaders({from:sender,replyTo});
+    const key=process.env[showcaseCredential(sender)]?.trim();
+    if(!key) return deny();
     const manual=JSON.stringify(intent)==='{"kind":"validation"}';
     if(!manual) readNotice(Buffer.from(JSON.stringify(intent)));
     const mail=render(intent);

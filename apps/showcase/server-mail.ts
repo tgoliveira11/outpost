@@ -21,7 +21,7 @@ export function createEmailProvider(): EmailProvider {
       const [account] = await db.select({status:users.status, verified:users.emailVerifiedAt})
         .from(users).where(eq(users.email,admin)).limit(1);
       const message=intent(mail,admin,account);
-      await enqueue(message,key,{email:"outpost@mail.tgoliveira11.tech",name:"Outpost"});
+      await enqueue(message,key);
     },
   };
 }

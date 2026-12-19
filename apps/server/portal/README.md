@@ -66,3 +66,9 @@ The panel uses POST /api/control/mcp-clients for list, create and revoke. Reques
 ### Vercel monorepo settings
 
 Use the repository checkout with project root `apps/server/portal`, Node 26, Next.js and access to parent source files for [runtime preparation](prepare.mjs). The build runs preparation before Next.js. Uploading the portal directory alone cannot supply the parent files. Use a clean checkout. Keep automatic Git deployments from main disabled after merge, allow isolated previews and coordinate the deployment pins with the [Worker](../worker/README.md). Production credentials must stay in their original project and environment.
+
+### Showcase sender credentials
+
+Set SHOWCASE_RESEND_KEY only in Server production with sending access restricted to outpost.tgoliveira11.tech. Verify the domain in Resend and register it for outpost-showcase before selecting it in Senders. The relay selects the credential from the encrypted message's validated From domain before reserving a send. Missing credentials and unknown domains fail closed. Legacy envelopes and mail.tgoliveira11.tech senders still use RESEND_API_KEY. Preserve that key for Server authentication and existing messages. The admission identity remains unchanged when the admin changes the default From.
+
+Sender policy writes use a JSON string bound as text and cast to JSONB in PostgreSQL. Drizzle replaces the shared postgres.js JSON serializers, so passing a policy object through tx.json can fail before the query reaches PostgreSQL. The form requires a fresh MFA session and a five-minute proof scoped to the project. Reads pass SQL NULL. Revision checks, verified domain checks and the audit write remain inside the database function.
