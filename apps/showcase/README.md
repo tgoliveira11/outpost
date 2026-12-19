@@ -4,12 +4,12 @@ The site runs the MIT-licensed [PostForge 0.3.6 Next.js application](https://git
 
 ## Production portal
 
-[Outpost](https://outpost.tgoliveira11.tech) runs a single PostForge portal in the Vercel project `outpost-showcase`. The footer credits [PostForge](https://github.com/tgoliveira11/postforge). The project has no Server connection or central messaging credentials. The approved portal replaces the original public-only deployment.
+[Outpost](https://outpost.tgoliveira11.tech) runs a single PostForge portal in the Vercel project `outpost-showcase`. The footer credits [PostForge](https://github.com/tgoliveira11/postforge). The current build targets [Server identity mail](central-mail.md). The previous production build remains the rollback point until verified cutover.
 
 - [Register](https://outpost.tgoliveira11.tech/register) with the invited address held server-side in `ADMIN_EMAIL`. Confirm the message before [signing in](https://outpost.tgoliveira11.tech/login). [Administration](https://outpost.tgoliveira11.tech/admin) requires a completed session and a current, active, verified account matching that address. This is a PostForge editorial permission. Secure Auth platform administration and machine API keys stay disabled.
 - [The portal overlay](portal-auth.mjs) enforces email verification, password policy, database rate limiting and account lockout. Production uses published Secure Auth 0.15.0. Store `NEXTAUTH_SECRET` and `TWO_FACTOR_SECRET_ENCRYPTION_KEY` as independent secrets. Use the canonical origin for `APP_BASE_URL` and `NEXTAUTH_URL` and Outpost for `APP_NAME`. Never seed a user or log verification links.
-- Use `EMAIL_PROVIDER=outpost` and a verified `EMAIL_FROM`. Embedded Outpost 2.1.1 encrypts the editorial queue using `OUTPOST_ENCRYPTION_KEY` and uses `OUTPOST_RECIPIENT_HMAC_KEY` for recipient matching. Keep these keys stable across deploys. The project-specific `RESEND_API_KEY` permits sending only on the approved mail domain. After-response processing attempts delivery. Vercel calls `/api/cron/outpost` every 30 minutes with `CRON_SECRET` for recovery and retention. Console delivery is disabled.
-- Keep both database URLs secret. Public content queries use `DATABASE_URL` with [reader projections](db/reader.sql). Authentication, protected editorial actions and the embedded queue use `POSTFORGE_DATABASE_URL`. These are separate PostgreSQL roles inside one server-side deployment. On a new database follow the [installation record](../server/db/README.md), then apply [publisher](db/publisher.sql) and [mail](db/mail.sql) in separate owner transactions. Provision passwords separately. Both branches have these grants.
+- Use `EMAIL_PROVIDER=outpost-server` and a project-specific sensitive `OUTPOST_SHOWCASE_SEND_KEY` in production only. The generated portal contains only the Server adapter. No embedded queue, cron or direct Resend dependency is installed. Secure Auth retains optional peer metadata. Public guides continue documenting the standalone package.
+- Keep both database URLs secret. Public content queries use `DATABASE_URL` with [reader projections](db/reader.sql). Authentication and protected editorial actions use `POSTFORGE_DATABASE_URL`. Provision separate credentials. The [publisher permissions](db/publisher.sql) are separate from the [historical mail grants](db/mail.sql). Do not apply those mail grants to a fresh portal. Retain the prior ledger until reconciliation and retention review.
 - Use public HTTPS media. Local media serving, analytics collection, imports, MCP, template demo mode and legacy wildcard routes are excluded. Do not enable template sample data.
 
 ## Build and release
@@ -18,10 +18,10 @@ Use Node 26, npm, curl and tar in a clean checkout. From this directory run
 
 ```sh
 npm run portal
-npm --prefix .portal run typecheck
+npm --prefix .server-portal run typecheck
 ```
 
-[Assembly](assemble.mjs) checks the pinned archive SHA-256, keeps the upstream license and applies the [lockfile overlay](lock-overlay.json). Deploy only the generated `.portal/` directory to the authorized project. Vercel builds with production secrets and verifies the [reader routes](check-routes.mjs) plus the [portal additions](portal-routes.json). Run `node check-live.mjs` after promotion. The check reads live pages and anonymous access boundaries without submitting credentials. Verify registration, delivery, sign-in and publishing separately with the owner. Roll back to a reviewed deployment if public content or access checks fail. Do not revert database migrations or rotate queue keys during a code rollback.
+[Assembly](assemble.mjs) checks the pinned archive SHA-256, keeps the upstream license and applies the [lockfile overlay](lock-overlay.json). Deploy only the generated `.server-portal/` directory to the authorized project. Vercel builds with production secrets and verifies the [reader routes](check-routes.mjs) plus the [portal additions](portal-routes.json). Run `node check-live.mjs` after promotion. The check reads live pages and anonymous access boundaries without submitting credentials. Verify registration, delivery, sign-in and publishing separately with the owner. Roll back to a reviewed deployment if public content or access checks fail. Do not revert database migrations or rotate queue keys during a code rollback.
 
 For public-only inspection use `npm run bootstrap`, `npm run typecheck` and `npm run build` with the reader connection only. This profile excludes authentication and APIs. The full upstream reference generated by `npm run editorial` in `.postforge/` is for private inspection. Never deploy that directory or the parent workspace.
 

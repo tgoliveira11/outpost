@@ -6,10 +6,11 @@
     "node": "26.x"
   },
   "scripts": {
-    "validate": "node --check api/health.js && node --check api/decision.js && node --check lib/vault.mjs && node -e \"import('./api/decision.js')\""
+    "validate": "node --check api/health.js && node --check api/decision.js && node --check lib/vault.mjs && node -e \"import('./api/decision.js')\" && node --check api/showcase.js && node -e \"import('./api/showcase.js')\""
   },
   "dependencies": {
     "@vercel/oidc": "6.0.5",
-    "jose": "6.3.1"
+    "jose": "6.3.1",
+    "postgres": "3.4.9"
   }
 }

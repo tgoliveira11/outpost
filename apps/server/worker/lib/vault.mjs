@@ -95,3 +95,35 @@ export async function decide(body) {
     ...(claim.exercise ? {exactReplay:"denied",freshNonce:"denied"} : {})
   };
 }
+
+// The Broker verifies the Server proof against the active deployment before
+// releasing any payload. The relay independently verifies this Worker.
+export async function openForRelay(row) {
+  const {id,binding,snapshot}=row, expires=Number(row.expires);
+  const snapshotDigest=hash(snapshot);
+  const live=()=>Number.isSafeInteger(expires) && expires>Date.now()+10000 && expires<=Date.now()+90000;
+  check(live() && Buffer.byteLength(snapshot)<=16384);
+  const {claim,proof}=await server("claim",{id,binding,snapshotDigest,expires});
+  check(claim.purpose==="showcase-open" && claim.id===id && claim.binding===binding &&
+    claim.namespace==="outpost-showcase" && claim.expires===expires && claim.keyId===keyId &&
+    claim.snapshotDigest===snapshotDigest && live());
+  const response=await (await prepare({action:"open",nonce:randomUUID(),claim,proof,snapshot}))();
+  check(response.status===200);
+  const result=await response.json();
+  check(result.authorized===true && result.delivery===true && result.revision===claim.revision &&
+    result.keyId===keyId && result.expires===expires && result.binding===binding &&
+    result.snapshotDigest===snapshotDigest && typeof result.payload==="string" &&
+    result.payload.length<=1536 && live());
+  const receipt=await server("relay",{id,binding,revision:claim.revision,payload:result.payload});
+  check(receipt.accepted===true);
+}
+async function server(route,body) {
+  const audience="https://outpost-server.vercel.app/api/showcase-"+route;
+  const raw=JSON.stringify(body);
+  const token=await getVercelOidcToken({audience,jti:hash(raw),signal:AbortSignal.timeout(6000)});
+  const response=await fetch(audience,{method:"POST",redirect:"error",cache:"no-store",
+    headers:{"Content-Type":"application/json",Authorization:"Bearer "+token},
+    body:raw,signal:AbortSignal.timeout(22000)});
+  check(response.status===200);
+  return response.json();
+}

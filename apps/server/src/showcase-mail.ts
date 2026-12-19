@@ -3,13 +3,13 @@ import { bind } from "./transaction.ts";
 import { boundAdmission } from "./bound-admission.ts";
 import type { Keys } from "./commands.ts";
 import { destinationDomainMac } from "./routing.ts";
-import type { Principal, secureAuthAuthority } from "./secure-auth.ts";
+import type { Principal, showcaseAuthority } from "./secure-auth.ts";
 
 const audience = "outpost-showcase-mail";
 const notices = new Set(["sign-in","password-changed","two-factor-disabled","email-changed"]);
 type Binding = Pick<Principal,"tenantId"|"applicationId"|"environment"|"namespace"|"serviceAccountId">;
 type Host = Binding & {
-  authority: Parameters<typeof secureAuthAuthority>;
+  authority: Parameters<typeof showcaseAuthority>;
   account: string;
   admin: string;
   sender: string;
@@ -48,8 +48,8 @@ export async function showcaseMail(host:Host) {
       throw Error("unavailable");
   };
   ready();
-  const {secureAuthAuthority} = await import("./secure-auth.ts");
-  const authority = secureAuthAuthority(...host.authority);
+  const {showcaseAuthority} = await import("./secure-auth.ts");
+  const authority = showcaseAuthority(...host.authority);
 
   async function enqueue(t:Transport,key:string,notice:Notice) {
     ready();

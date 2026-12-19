@@ -61,7 +61,7 @@ export function ServiceVault({ initial, proof }: { initial: Status | null; proof
         <dt>Owner passkeys</dt><dd>{status.enrolled}</dd>
         <dt>Worker access</dt><dd>{status.authorized ? "Authorized" : "Blocked"}</dd>
       </dl>
-      <p>Message opening and delivery remain disabled. Worker authorization alone cannot enable delivery.</p>
+      <p>Showcase delivery also requires a valid per-message decision. Worker authorization alone cannot enable delivery.</p>
       <div style={{ display: "grid", gap: 10 }} aria-busy={busy}>
         {pending ? <>
           <strong>{labels[pending.action]}</strong>

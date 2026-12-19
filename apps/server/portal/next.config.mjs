@@ -1,5 +1,11 @@
+import {fileURLToPath} from "node:url";
 export default {
   turbopack: { root: process.cwd() },
+  webpack(config, {isServer}) {
+    if (isServer) config.resolve.alias["next-auth/providers/credentials$"] =
+      fileURLToPath(new URL("./credentials-provider.cjs", import.meta.url));
+    return config;
+  },
   poweredByHeader: false,
   transpilePackages: ["next-auth"],
   serverExternalPackages: ["postgres", "bcryptjs", "@node-rs/argon2", "@simplewebauthn/server"],

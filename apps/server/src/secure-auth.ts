@@ -1,5 +1,6 @@
 import { flushUsage } from "./usage-store.ts";
-import { requireApiKeys, requirePublishedKeys } from "./activation.mjs";
+import {productionKeyId} from "./seal.mjs";
+import { showcaseActivation, requireApiKeys, requirePublishedKeys } from "./activation.mjs";
 export { requireApiKeys, activationApproved } from "./activation.mjs";
 import { createRequire } from "node:module";
 import { SECURE_AUTH_PACKAGE_VERSION } from "@tgoliveira/secure-auth";
@@ -26,11 +27,19 @@ export function packageVersion() {
   return SECURE_AUTH_PACKAGE_VERSION;
 }
 
-export function secureAuthAuthority(config: Config, pool: Pool,
+type Limits = (stage:"source"|"principal", id:string)=> Promise<boolean>;
+export function secureAuthAuthority(config:Config,pool:Pool,limit:Limits) {
+  return authority(false,config,pool,limit);
+}
+export function showcaseAuthority(config:Config,pool:Pool,limit:Limits) {
+  return authority(true,config,pool,limit);
+}
+function authority(showcase:boolean, config: Config, pool: Pool,
   limit: (stage: "source" | "principal", id: string) => Promise<boolean>) {
   function ready() {
     packageVersion();
-    requireApiKeys(config.apiKeys?.enabled);
+    if (!showcase) return requireApiKeys(config.apiKeys?.enabled);
+    if (!showcaseActivation(productionKeyId) || config.apiKeys?.enabled !== true) throw Error("unavailable");
   }
   ready();
   const auth = published.createSecureAuth(config);
@@ -39,6 +48,7 @@ export function secureAuthAuthority(config: Config, pool: Pool,
     flushUsage: (includeCurrent = false) => flushUsage(pool, usage, includeCurrent),
     async verify<T>(c: Credential, use: (principal: Principal, db: Connection) => Promise<T>): Promise<T> {
       ready();
+      if (showcase && c.audience !== "outpost-showcase-mail") throw Error("unauthorized");
       if (await limit("source", c.source) !== true) throw new Error("limited");
       if (!/^sa_[A-Za-z0-9_-]{32}$/.test(c.token)) throw new Error("unauthorized");
       const { apiKeyService } = await auth.getServices();
@@ -55,6 +65,10 @@ export function secureAuthAuthority(config: Config, pool: Pool,
         if (!b || !(b.until_at instanceof Date) || !(b.observed_at instanceof Date)) throw new Error("unauthorized");
         const expiresAt = Math.min(key.expiresAt.getTime(), b.until_at.getTime());
         const serviceAccountId = String(b.service_id);
+        if (showcase && (serviceAccountId !== process.env.SHOWCASE_SERVICE_ID ||
+          b.namespace_id !== "outpost-showcase" || b.application_id !== "outpost-showcase" ||
+          b.tenant_id !== "tgoliveira11" || b.environment !== "production" ||
+          key.scopes.length !== 1 || key.scopes[0] !== "messages:send")) throw Error("unauthorized");
         if (await limit("principal",serviceAccountId) !== true) throw new Error("limited");
         ready();
         if (!(expiresAt > Date.now())) throw new Error("unauthorized");

@@ -2,7 +2,7 @@ import { readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 
 // Apply once to the pinned PostForge source. Fail the build on upstream drift.
-export async function configureAuth(root, central = false) {
+export async function configureAuth(root) {
   const path = file => join(root, "src", file);
   const read = file => readFile(path(file), "utf8");
   const save = (file, body) => writeFile(path(file), body);
@@ -86,34 +86,13 @@ async function currentPublisher(id: string, email?: string | null): Promise<bool
     [/  if \(process.env.POSTFORGE_SHOWCASE_DEPLOYMENT[\s\S]*?return <RegisterPage \/>;/,
       '  return <RegisterPage description="Use the invited publisher email. Verify your address before signing in." />;']);
   await edit("app/api/auth/register/route.ts",
-    ['import { readAdminEmail }', 'import { getOutpost } from "@/lib/email/outpost";\nimport { readEnv, readAdminEmail }'],
+    ['import { readAdminEmail }', 'import { checkMail } from "@/lib/email/server-mail";\nimport { readAdminEmail }'],
     [/  if \(process.env.POSTFORGE_SHOWCASE_DEPLOYMENT[\s\S]*?\n  }\n/, ""],
     ["  return secureAuth.routes.register.POST(request);", `  try {
-    if (readEnv("EMAIL_PROVIDER") !== "outpost") throw new Error("Mail unavailable");
-    getOutpost(); // Validate sender, provider and encryption before creating the account.
+    checkMail();
   } catch {
     return Response.json({ error: "Registration unavailable." }, { status: 503 });
   }
   return secureAuth.routes.register.POST(request);`]);
-  await edit("lib/email/email-provider-factory.ts",
-    ['import { devEmailProvider } from "@/lib/email/dev-email-provider";', ""],
-    [/import \{ createResendEmailProvider \}[\s\S]*?from "@\/lib\/env";/,
-      'import { readEmailProvider, type EmailProviderName } from "@/lib/env";'],
-    [/  const name = providerName[\s\S]*$/, `  return (providerName ?? readEmailProvider()) === "outpost"
-    ? createOutpostEmailProvider()
-    : { async send() { throw new Error("Portal mail disabled"); } };
-}
-`]);
-  await edit("lib/email/outpost-email-provider.ts",
-    ['process.env.POSTFORGE_SHOWCASE_DEPLOYMENT === "1" && process.env.VERCEL_ENV === "production"', 'process.env.EMAIL_PROVIDER === "outpost"']);
-  if (central) {
-    await edit("app/api/auth/register/route.ts",
-      ['import { getOutpost } from "@/lib/email/outpost";', 'import { checkMail } from "@/lib/email/server-mail";'],
-      ["readEnv, readAdminEmail", "readAdminEmail"],
-      [/    if \(readEnv\("EMAIL_PROVIDER"\)[^\n]+\n    getOutpost\(\);[^\n]+/, "    checkMail();"]);
-    await save("lib/email/email-provider-factory.ts", 'export { createEmailProvider } from "./server-mail";\n');
-    return;
-  }
-  await edit("app/api/cron/outpost/route.ts",
-    [/^  if \(readEnv\("POSTFORGE_SHOWCASE_DEPLOYMENT"\).*\n/m, ""]);
+  await save("lib/email/email-provider-factory.ts", 'export { createEmailProvider } from "./server-mail";\n');
 }
