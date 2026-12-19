@@ -20,6 +20,7 @@ export default async function Admin() {
   return <>
     <h1>Server access</h1>
     <p>Your email and second factor are verified.</p>
+    <a href="/admin/overview">View access overview</a>
     <dl>
       <dt>Central messaging</dt><dd>Disabled</dd>
       <dt>Message storage</dt><dd>{storageStatus() === "ml-kem-768" ? "ML-KEM-768" : "Blocked"}</dd>

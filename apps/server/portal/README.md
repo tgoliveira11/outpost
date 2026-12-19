@@ -34,3 +34,7 @@ GET /api/vault/health checks the Broker public key internally against the config
 ## Message decision endpoint
 
 POST /api/message-policy is a machine endpoint with a single-use 256-bit bearer ticket, no origin, query parameters or request body. Never place tickets in URLs, retries or logs. The Server consumes the reservation via the scoped database function before asking for the current Service Vault revision. It obtains a Vercel OIDC token for the exact claim and sends it to the pinned Worker origin. The Worker separately authenticates to the Broker. The response is a policy decision only. All successful responses require delivery=false. No API accepts a caller-provided message identity, expiry or exercise flag at the Server.
+
+## G4 owner overview
+
+The read-only [access overview](app/admin/overview/page.tsx) is under /admin/overview in the development branch. It uses the existing MFA-protected owner session, control database and broker status. Recheck the same live session before rendering. No production deployment has been performed for this route. See the [B22 evidence and limitations](../../../docs/discovery/OUTPOST-DISC-001/G4-STATUS.md).

@@ -31,7 +31,7 @@ For concurrency use actual PostgreSQL with two independent pools, transaction re
 |T19|Roll back local change then simulate lost 202 and verify one sealed committed snapshot by stable key|[Atomic rollback and lost 202 passed](G3-STATUS.md)|
 |T20|Interrupt at each commit and provider boundary, verify recovery or hold and no stale write|[Pre-dispatch checks passed, provider pending](G3-STATUS.md)|
 |T21|Search synthetic markers after retention and restored backup, verify erasure replay and hold exemptions|[Erasure and branch replay passed, backup pending](G3-STATUS.md)|
-|T22|Exercise every dashboard view, revoke operator in flight and reject stale mutation with reason recorded|Pending G4|
+|T22|Exercise every dashboard view, revoke operator in flight and reject stale mutation with reason recorded|[Owner overview started](G4-STATUS.md)|
 |T23|Flood one namespace across replicas, enforce account limit and demonstrate progress for another and auth|Pending G4|
 |T24|Observe alerts, restore under RPO/RTO and show distinct sent and delivered counts with no PII|Pending G4|
 |T25|Exercise one synthetic tenant and roll back Server without touching existing routes|Pending G4|
