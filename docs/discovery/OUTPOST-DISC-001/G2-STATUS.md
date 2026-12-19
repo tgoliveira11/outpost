@@ -44,11 +44,13 @@ The owner completed email verification, password setup and TOTP enrollment in pr
 
 ## Confirmed topology
 
-One Neon project named `outpost` in São Paulo, PostgreSQL 18. The owner selected two Vercel projects on Node 26.x. Both Vercel projects have scoped production database secrets and serve the approved production surfaces.
+One Neon project named `outpost` in São Paulo, PostgreSQL 18. The original Server and showcase now have two dedicated companion projects for Service Vault custody and Worker identity. Each database-backed project has a scoped production login.
 
 |Vercel project|Database on main|Responsibility|
 |---|---|---|
 |outpost-server|outpost_server|[Server readiness](https://outpost-server.vercel.app/api/health) and [owner enrollment](https://outpost-server.vercel.app/register). Central messaging disabled.|
+|outpost-key-broker|outpost_vault|[Service Vault](SERVER-KEY-CUSTODY.md) policy, WebAuthn and isolated key custody.|
+|outpost-worker|None|[Worker identity](https://outpost-worker.vercel.app/api/health) and scoped policy checks. No dispatch.|
 |outpost-showcase|outpost_showcase|[PostForge public reader](https://outpost.tgoliveira11.tech) with verified Cloudflare DNS|
 
 The owner authorized migrations and scoped Vercel connections after the initial empty database setup. See the [installation record](../../../apps/server/db/README.md). PostgreSQL 18.7 was verified on development first, then main. Both journals matched the six Secure Auth and twelve PostForge migrations with zero hash or timestamp mismatches on each branch. Server has 19 published identity tables, two binding tables and 17 messaging tables under forced RLS. Showcase has 36 public-schema tables. At the initial Server inventory check, both branches had no application API keys, users, namespaces or service accounts. This limits the evidence to installation, grants and readiness.
@@ -71,4 +73,4 @@ The [44-story crosswalk](REQUIREMENTS-TRACEABILITY.md) and [milestone board](htt
 
 The isolated production broker published v1 and the Server passed its pinned ML-KEM-768 storage check. Production recovery, opening and dispatch remain unvalidated and disabled.
 
-Service Vault production OIDC and cross-project denials passed for the pinned Server and Worker. Owner passkey enrollment, authorization, revocation and replay checks still require the owner. Read the [release evidence](SERVER-KEY-CUSTODY.md). G2 stays open for the compatible verifier benchmark and independent recovery. No dispatch, message opening or personal vault changes.
+Service Vault production OIDC and cross-project denials passed for the pinned Server and Worker. Owner WebAuthn enrollment and Worker authorization passed at revisions 0 and 1. The owner revoked access at revision 2. The panel and database confirmed the Worker was blocked. Replay and message-level enforcement remain unverified. Read the [release evidence](SERVER-KEY-CUSTODY.md). G2 stays open for the compatible verifier benchmark and independent recovery. No dispatch, message opening or personal vault changes.

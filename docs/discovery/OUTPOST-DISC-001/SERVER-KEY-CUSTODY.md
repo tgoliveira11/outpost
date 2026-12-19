@@ -45,8 +45,20 @@ The [Worker](../../../apps/server/worker/README.md) holds no provider or databas
 
 Both signed health flows returned verified=true and delivery=false. Server validated its pinned SPKI internally and required HTTP 401 on the workload endpoint. Worker required HTTP 401 on both Server-only endpoints with its own real tokens. Anonymous public-key GET and HEAD returned 405 and POST returned 401. Both prior Broker deployment URLs redirected anonymous reads under Vercel Deployment Protection. These checks cover the current roles and anonymous paths. The original public key was previously readable. Restricting future access cannot withdraw copies.
 
-The isolated outpost_vault database started at revision zero with zero credentials and authorization off. The restricted login could lock the policy row and read credential counts. It lacked CONNECT to outpost_server and outpost_showcase, audit deletion and owner-pin update. No owner ceremony, policy change or recovery drill is claimed. Run [identity checks](../../../apps/server/provenance/service-vault.mjs) and [pin checks](../../../apps/server/provenance/broker.mjs) after each release.
+The isolated outpost_vault database started at revision zero with zero credentials and authorization off. The restricted login could lock the policy row and read credential counts. It lacked CONNECT to outpost_server and outpost_showcase, audit deletion and owner-pin update. This initial state predates the owner exercise below. No recovery drill has been completed. Run [identity checks](../../../apps/server/provenance/service-vault.mjs) and [pin checks](../../../apps/server/provenance/broker.mjs) after each release.
 
 Stage both production clients without domain promotion. Update the Broker's serverDeployment and workerDeployment pins to the reviewed versions. Publish the Broker and promote both clients. Verify immediately. For rollback restore matching secure releases and pins together. Never roll back to anonymous key publication. Keep sending disabled throughout.
 
 The reviewed [Broker implementation and protocol](https://github.com/tgoliveira11/vault-broker/tree/a25965916fc88d00c0a37f4970520bd19dc1d479/service-keys) are maintained separately.
+
+## Owner WebAuthn exercise
+
+Read the production policy and ordered audit events together in a single read-only query. Compare the actor with the pinned Server identity, the policy worker with the pinned Worker project and the key identifier with the production ML-KEM pin. Count credentials for the pinned owner and outstanding challenges without retrieving any credential, session or challenge material.
+
+|Step|Audit revision|Observed result|
+|---|---|---|
+|Owner enrollment|0|The Server recorded one enrollment for the owner.|
+|Authorize Worker|1|The Server recorded authorization. The policy was enabled for the expected Worker and key with one owner credential and no live challenges.|
+|Revoke Worker|2|The panel showed Blocked. The policy was disabled for the same Worker and key. One owner credential remained enrolled and no challenges remained.|
+
+The final audit contained exactly one enrollment, one authorization and one revocation, all attributed to the expected Server. Before and after revocation, the production health probes verified both OIDC identities, denied cross-role access and reported delivery disabled. The Worker can authenticate even when the policy is revoked. Health never requests authorization to open a message. The Server ledger had zero messages and zero live leases. No claim, replay, opening or delivery was exercised.
