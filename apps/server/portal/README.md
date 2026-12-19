@@ -107,3 +107,9 @@ Apply [052](../db/052.sql) after 051 and before promoting the linked services. P
 Sign in to the PostForge showcase, open the new account notice with images enabled and refresh the PostForge report. Compare delivery and first open for the same message. Never fetch the actual pixel manually to validate a production open.
 
 The project messages endpoint schedules a [Worker wake](../worker/README.md#immediate-project-delivery) after commit on fresh admissions only. A 202 means persisted. Delivery still depends on the Worker and its authorization checks.
+
+### Delivery timing and source checks
+
+Measure admission from the project API request to its 202 response separately from queue-to-delivery time. Next.js may continue processing after returning 202. Do not add nested function durations to the parent duration. Use signed sent and delivered event timestamps joined by namespace, message and receipt. Never log addresses, payloads, tickets or tokens to time a send.
+
+Per-project pools retain up to two eligibility connections with a 90-second idle timeout. Protocol-level prepared statements reduce repeated query setup. Every send rechecks the source under lock. After the Worker proof and message MAC pass, the Server overlaps Vault confirmation with eligibility verification. Reservation waits for both. The relay stops starting provider calls 14 seconds after the start of these checks, leaving the entire 8-second provider timeout inside the 25-second source idle window. A single-statement reservation commits before dispatch. A tracked message also commits its optional pixel registration in the same transaction. A ticket mismatch always prevents dispatch. Reconcile any attempted row with an uncertain outcome rather than retrying it automatically.

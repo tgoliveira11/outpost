@@ -2,6 +2,8 @@ export const github = 'https://github.com/tgoliveira11/outpost'
 export const tag = github + '/blob/v2.1.1/'
 export const npm = 'https://registry.npmjs.org/@tgoliveira/outpost/2.1.1'
 const doc = (slug: string, title: string) => `<a href="${tag}docs/${slug}.md">${title} ↗</a>`
+export const mcpRegistry = "https://registry.modelcontextprotocol.io/v0.1/servers/io.github.tgoliveira11%2Foutpost-mcp/versions/1.0.0"
+export const mcpPackage = "https://www.npmjs.com/package/@tgoliveira/outpost-mcp/v/1.0.0"
 export const origin = "https://outpost.tgoliveira11.tech"
 export const example = `import { createOutpost } from "@tgoliveira/outpost";
 import { FakeEmailProvider, inMemoryRepositories }
@@ -47,7 +49,11 @@ export const pages = {
   <h2>Set retention</h2><p>Schedule tickRetention(). Default outbox redaction removes sensitive content from eligible terminal rows after the webhook window. Older webhook rows are deleted. Check backups separately.</p>
   <h2>Connect telemetry</h2><p>Telemetry defaults to a no-op. Install @opentelemetry/api ^1.9.0 to opt in.</p>${doc('observability','Observability')} · ${doc('admin','Admin setup')}`],
   agents: ['Agents','Keep agent actions inside a trusted host','The optional stdio launcher exposes two tools. The host resolves references and controls tenant, recipient and content.',
-  `<h2>Request and inspect</h2><p>Install @modelcontextprotocol/server 2.4.0 with Node.js ≥20. Launch outpost-agent-mcp with an absolute --host-module path. Use outpost_request_action to request an action and outpost_action_status to inspect it.</p>
+  `<h2>Install the local Server client</h2><p><a href="${mcpRegistry}">Official MCP Registry entry (JSON) ↗</a> · <a href="${mcpPackage}">@tgoliveira/outpost-mcp 1.0.0 on npm ↗</a></p>
+  <p>Use Node.js 26 or newer with a trusted host. Configure the launch command as <code>npx</code> with arguments <code>-y</code> and <code>@tgoliveira/outpost-mcp@1.0.0</code>. Installation requires a separately provisioned project for sending.</p>
+  <p>Supply <code>OUTPOST_MCP_KEY</code> and <code>OUTPOST_MCP_RECIPIENT</code> from host secret storage. Run <code>tools/list</code> to confirm the single tool <code>outpost_send_message</code> without sending email.</p>
+  <h2>Approve a message</h2><p>The dedicated project mail client runs locally over stdio. The host must require human approval on every invocation. It supplies a Secure Auth machine key from secret storage and limits delivery to the verified owner. The agent provides a stable event key, subject, approved text and expiry. The Server applies the sender policy and renders the HTML. A receipt confirms admission or a duplicate. Check provider events for delivery.</p><p>The project client is separate from the two Standalone tools below. Neither requires exposing a public MCP endpoint.</p>
+  <h2>Request and inspect</h2><p>Install @modelcontextprotocol/server 2.4.0 with Node.js ≥20. Launch outpost-agent-mcp with an absolute --host-module path. Use outpost_request_action to request an action and outpost_action_status to inspect it.</p>
   <h2>Read a sealed inbox</h2><p>Inbox writes require authenticated encryption. Keep the opening key on the authorized reader. Bodies expire after 30 days by default, even before the retention job redacts them.</p>${doc('api','Agent API')}`],
   templates: ['Templates','Render a versioned receipt','Register local templates in InMemoryTemplateRenderer. Supply a numeric version or use the highest registered version.',
   `<h2>Interpolation</h2><p>HTML interpolation escapes text. Subject and plain-text interpolation do not HTML-escape values. Validate URLs separately. Keep template markup trusted.</p>${doc('configuration','Configuration')}`],
@@ -65,8 +71,17 @@ POST       /webhooks/:provider</pre>
   community: ['Community','Build with Outpost','This guide covers the shipped standalone npm release 2.1.1 under the MIT license.',
   `<h2>Can I run without a worker?</h2><p>Enqueue works independently. Delivery needs a polling worker or scheduled tick.</p><h2>Does a successful send guarantee delivery?</h2><p>No. Enqueue, provider acceptance and delivery are separate. Review <a href="/providers">provider limits</a>.</p>
   <h2>Project links</h2><ul>${[['npm release metadata (JSON)',npm],['Changelog',tag+'CHANGELOG.md'],['License',tag+'LICENSE'],['Contributing',tag+'CONTRIBUTING.md'],['Security reporting',tag+'SECURITY.md'],['Roadmap','/roadmap']].map(([label,url])=>`<li><a href="${url}">${label}</a></li>`).join('')}</ul>`],
-  roadmap: ['Roadmap','Outpost Server is in development','Standalone 2.1.1 is available today. Outpost Server remains private. Its health endpoint does not accept messages.',
-  `<h2>Shipped · Standalone</h2><p>Run Outpost in the application that owns the business transaction. Write the order and email together. Your application owns database access, provider credentials and worker recovery.</p>
-  <h2>Planned · Shared delivery</h2><p>A remote service cannot join your local transaction. The planned flow starts with a durable local record. A relay forwards it to a shared queue using a stable event key. If the service is unavailable, pending work stays local for retry. A shared outage can delay several projects.</p>
-  <h2>Private preview · Project access</h2><p>The private implementation lets administrators manage MCP machine keys per project. Central messaging and remote MCP are disabled. No Server release or migration is available.</p>`]
+  roadmap: ['Server','Operate email across projects','Outpost Server runs privately for connected applications, including this showcase. Standalone 2.1.1 is the public npm package.',
+  `<h2 id="admin">Set up a project</h2><ol>
+  <li>Create a project with its application origin. Bind a recovered encryption key before enabling traffic.</li>
+  <li>Verify the sending domain directly in Resend. In the Server admin, select approved domains, set the default address and decide whether clients may override it.</li>
+  <li>Sign in with MFA and issue a project machine key. Capture the secret once and store it in the application’s secret manager. Test the replacement before revoking an old key.</li>
+  <li>Start with the owner account. Check sender identity, delivery events and quota before opening delivery to eligible users.</li></ol>
+  <h2>Follow a request</h2><p>A backend sends a project key and a stable event identifier to <code>POST /api/v1/messages</code>. The Server checks policy and recipient eligibility, then persists an encrypted message. A 202 response confirms new admission. A matching retry can return the existing receipt with 200.</p>
+  <p>The Server cannot commit inside another application’s database transaction. When the business event and delivery intent must commit together, persist the intent locally and forward it using the same key on retry.</p>
+  <h2>Dispatch and recovery</h2><p>After commit, the Server signals the Worker with a short-lived identity proof. A minute cron independently checks for pending work. Both use the same database lease. The Service Vault checks authorization for each opening. An administrator can revoke Worker access with a passkey.</p>
+  <p>Review uncertain attempts before resending. A delayed webhook or a lost response can leave a successful send looking incomplete.</p>
+  <h2 id="opens">Read the delivery record</h2><p>Signed Resend events distinguish acceptance from delivery. For eligible showcase account emails, the Server adds a single image with a project-specific token. The owner can review first loads with MFA for up to 30 days. The tracking table stores no IP address or browser details. No links are rewritten.</p>
+  <p>A mail proxy can fetch the image automatically. Blocking images can hide a real open. Use these events as delivery diagnostics rather than proof of reading.</p>
+  <h2>Roadmap</h2><p>Further work includes measuring delivery latency across more traffic and testing recovery under load. The public package remains available for applications that need direct control of storage and dispatch. <a href="/start">Try Standalone →</a></p>`]
 } as const

@@ -1,0 +1,21 @@
+{
+  "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
+  "name": "io.github.tgoliveira11/outpost-mcp",
+  "description": "Queue owner-approved transactional mail through a restricted Outpost Server project.",
+  "version": "1.0.0",
+  "repository": {
+    "url": "https://github.com/tgoliveira11/outpost",
+    "source": "github",
+    "subfolder": "apps/mcp"
+  },
+  "packages": [{
+    "registryType": "npm",
+    "identifier": "@tgoliveira/outpost-mcp",
+    "version": "1.0.0",
+    "transport": {"type": "stdio"},
+    "environmentVariables": [
+      {"name": "OUTPOST_MCP_KEY", "description": "Dedicated Outpost project API key. Require approval for each tool call.", "isRequired": true, "isSecret": true},
+      {"name": "OUTPOST_MCP_RECIPIENT", "description": "Verified owner email for the same project.", "isRequired": true, "isSecret": true}
+    ]
+  }]
+}

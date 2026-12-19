@@ -41,7 +41,7 @@ function initialize() {
   // Pin TLS verification and honor only the dedicated connection coordinates.
   database.search = "";
   const sql = postgres(database.href, {
-    max: 3, prepare: false, ssl: "verify-full", onnotice: () => {},
+    max: 3, prepare: true, ssl: "verify-full", onnotice: () => {},
   });
   const auth = createSecureAuth({
     db: drizzle(sql, { schema: authSchema }),

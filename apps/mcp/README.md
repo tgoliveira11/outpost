@@ -1,36 +1,20 @@
 # Outpost MCP
 
-See [owner mail over local MCP](project-mail.md) for the dedicated project client. The remaining sections describe the separate experimental transport.
+Queue an explicitly approved transactional email through a pre-provisioned Outpost Server project. This local stdio client exposes one tool, `outpost_send_message`, and opens no network listener. Installing it does not create an account or grant sending access.
 
-## Synthetic MCP adapter
+## Configure a trusted host
 
-Run `node --test apps/mcp/index.test.mjs` on Node 26 from the checkout.
-This opt-in experiment follows the [tool contract](../../docs/discovery/OUTPOST-DISC-001/MCP-SPEC.md)
-and [2026-07-28 transport bindings](https://modelcontextprotocol.io/specification/2026-07-28/basic/transports).
-It opens no listener and does not alter the standalone package or its two existing tools.
+Use Node.js 26 or newer. Configure the host to launch `npx` with arguments `-y` and `@tgoliveira/outpost-mcp@1.0.0`. Require a human confirmation on **every** invocation before enabling the tool. Review the recipient, subject and complete text. The CLI has no approval dialog of its own.
 
-A trusted test host creates `createMcp({ authenticate, execute, endpoint, origins })`.
-Use `serveLocal(server, input, output)` with isolated streams. Without an exact HTTPS
-endpoint ending in /mcp, `server.fetch(request)` returns 404. The HTTP fixture accepts
-JSON replies to POST only. It requires an exact Host and allowed Origin or an
-authenticated non-browser identity. No cookies, session continuity or CORS grants.
+Provide two environment variables from your host secret store. Keep them out of prompts, tool arguments, shell history and committed files.
 
-- `authenticate({ transport })` resolves an active bound principal on each local
-  call. HTTP supplies `authorization` and `resource` too. The host must verify tokens,
-  audience, expiry, client, binding, revocation and namespace. Return null
-  on failure. Supply a scopes array and explicit direct, dlq and nonBrowser booleans.
-- `execute(principal, name, args)` must delegate to the same authorized application
-  command as REST. The host owns resource checks, verified destinations and occurrence,
-  content restrictions, quota, replay, sealed approval, dispatch reauthorization and
-  durable evidence. Return a plain structured result per the pinned document.
-  Never pass credentials to the command. Only connect synthetic fixtures.
-- Review the schema subset and grants before updating the digest in schema.mjs.
-  Changes to the discovery JSON fail module loading until reviewed.
+- `OUTPOST_MCP_KEY` holds the dedicated Secure Auth project key.
+- `OUTPOST_MCP_RECIPIENT` holds the project's verified owner address.
 
-## Machine-to-machine boundary
+The client submits to `https://outpost-server.vercel.app/api/v1/messages`. The Server controls eligibility, sender, limits and HTML rendering. Use plain text. Sender overrides, attachments and arbitrary HTML are unavailable.
 
-Use [machineMcp](server.mjs) behind a trusted TLS listener. It constructs the [Secure Auth authority](../server/src/mcp-auth.ts) and verifies the key for every request. Configure the client through [Server administration](../server/portal/README.md). Store the once-visible credential in the calling host secret store. Only that host injects the Authorization Bearer header. Never expose credentials to tools, prompts, source files, URLs or logs. Browser origins and cookies are rejected.
+## Verify and send
 
-The trusted deployment supplies the canonical endpoint, verified network source, bounded source limiter, verifier config, binding pool and resources callback. The callback receives the transaction and verified principal. It must resolve only authorized templates, explicit direct and DLQ capabilities, trusted occurrence, sender, destination MACs and review authorization for that principal. A machine scope alone cannot grant arbitrary addressing, a route or approval. Status is creator-only. Metrics are project-wide. A key cannot provide a namespace. Human review and reauthorization run outside model control.
+Run `tools/list` to verify the launcher without sending mail. For a user-approved operation provide a stable `idempotencyKey` of 8–128 ASCII letters, digits, underscores or hyphens. The `message` object requires `kind` set to `raw`, `to` matching the configured recipient, `subject`, `text` and a UTC `expiresAt` within the next 15 minutes.
 
-[Isolated tests](../../docs/discovery/OUTPOST-DISC-001/G8-STATUS.md) exercise SDK calls and published API keys separately. External listening, application policy provisioning and production grants remain disabled.
+A receipt confirms queue admission or deduplication. Check the Outpost ledger and provider events for delivery. If the outcome is uncertain, reconcile the ledger before retrying with the same key. Revoke the key immediately on suspected exposure.

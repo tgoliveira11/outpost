@@ -11,9 +11,14 @@ Conventions for contributors and agents: [docs/contributing.md](./docs/contribut
 
 ### Added
 
+- Published the restricted local MCP client as `@tgoliveira/outpost-mcp` 1.0.0 and listed it in the Official MCP Registry.
+- Expanded the PostForge showcase with deployment guides, native editorial discovery and three technical articles.
+
 - Private Server reporting of the first image request for new showcase account emails, separate from Resend delivery events.
 
 ### Changed
+
+- Overlap read-only Vault revision lookup with authenticated admission and retain live checks before delivery.
 
 - Wake the production project Worker after a new message commits, retaining the minute cron for recovery.
 - Extended private first-open reporting to the PostForge showcase with separate project authentication and support for HTML fragments.

@@ -17,21 +17,23 @@ beforeEach(()=>{
 mock.module("postgres",{exports:{default:()=>Object.assign(async parts=>{
   const query=parts.join("?");
   queries.push(query);
+  if(query==="select 1")return [];
   if(query.includes("showcase_claim"))return [];
   assert.match(query,/project_mail\.claim\(\)/);
   return [{lease:queue.shift()??null}];
 },{end:async()=>{}})}});
 mock.module("../lib/vault.mjs",{exports:{
+  warmVault:async()=>{},
   verifyWake:async()=>{verified++;if(rejectProof)throw Error("Invalid proof")},
   openForRelay:async(...args)=>{relays.push(args)}
 }});
 const {default:handler}=await import("../api/showcase.js");
-async function invoke(cron=false){
+async function invoke(cron=false,hint,warm=false){
   const req={method:cron?"GET":"POST",url:"/api/showcase",
     headers:cron?{authorization:"Bearer "+cronSecret}:{
       authorization:"Bearer "+["x","y","z"].map(c=>c.repeat(96)).join("."),
       "content-type":"application/json"
-    },body:cron?undefined:{expires:Date.now()+15000}};
+    },body:cron?undefined:{expires:Date.now()+15000,hint,warm}};
   let status;
   await handler(req,{setHeader(){},status(code){status=code;return this},end(){}});
   return status;
@@ -40,10 +42,10 @@ async function invoke(cron=false){
 test("a verified wake takes only one project lease",async()=>{
   const first={id:"first"},second={id:"second"};
   queue.push(first,second);
-  assert.equal(await invoke(),204);
+  assert.equal(await invoke(false,"test-hint"),204);
   assert.equal(verified,1);
   assert.equal(queries.length,1);
-  assert.deepEqual(relays,[[first,true]]);
+  assert.deepEqual(relays,[[first,true,"test-hint"]]);
   assert.deepEqual(queue,[second]);
 });
 
@@ -67,5 +69,14 @@ test("concurrent cron and wake relay a shared lease once",async()=>{
   assert.deepEqual(await Promise.all([invoke(true),invoke()]),[204,204]);
   assert.equal(verified,1);
   assert.ok(queries.some(q=>q.includes("showcase_claim")));
-  assert.deepEqual(relays,[[lease,true]]);
+  assert.equal(relays.length,1);
+  assert.deepEqual(relays[0].slice(0,2),[lease,true]);
+});
+
+test("a warm request cannot take a lease", async()=>{
+  queue.push({id:"untouched"});
+  assert.equal(await invoke(false,undefined,true),204);
+  assert.deepEqual(queries,["select 1"]);
+  assert.equal(relays.length,0);
+  assert.equal(queue.length,1);
 });

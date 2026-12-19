@@ -1,5 +1,7 @@
+import {prepareHint} from "@/lib/revision-hint";
+import {decisionRevision} from "@/lib/service-vault";
 import {after} from "next/server";
-import {wakeWorker} from "@/lib/wake-worker";
+import {warmWorker,wakeWorker} from "@/lib/wake-worker";
 import {projectMode,pilotMode,verifyPilot} from "@/lib/pilot";
 import {randomUUID} from "node:crypto";
 import {createSecureAuth} from "@tgoliveira/secure-auth/next";
@@ -18,13 +20,13 @@ function connect(){
  if(!["postgresql:","postgres:"].includes(u.protocol) || u.username!=="outpost_verifier" || u.pathname!=="/outpost_server" ||
     !u.password || !u.hostname.endsWith(".neon.tech"))throw Error("unavailable");
  u.search="";
- const sql=postgres(u.href,{ssl:"verify-full",max:3,prepare:false,connect_timeout:5,onnotice:()=>{}});
+ const sql=postgres(u.href,{ssl:"verify-full",max:3,prepare:true,connect_timeout:5,onnotice:()=>{}});
  const auth=createSecureAuth({...secureAuth.config,db:drizzle(sql,{schema:authSchema}),apiKeys:{enabled:true}});
  const app=new URL(process.env.DATABASE_URL!);
  if(!["postgresql:","postgres:"].includes(app.protocol)||app.username!=="outpost_server_app"||
    app.pathname!=="/outpost_server"||!app.password||!app.hostname.endsWith(".neon.tech"))throw Error("unavailable");
  app.search="";
- return {sql:postgres(app.href,{ssl:"verify-full",max:3,prepare:false,connect_timeout:5,onnotice:()=>{}}),auth};
+ return {sql:postgres(app.href,{ssl:"verify-full",max:3,prepare:true,connect_timeout:5,onnotice:()=>{}}),auth};
 }
 let instance:ReturnType<typeof connect>|undefined;
 let minute=-1,count=0;
@@ -51,6 +53,7 @@ export async function POST(req:Request){
   const {apiKeyService}=await auth.getServices();
   const key=await apiKeyService.validateKey(token);
   if(!key||key.scopes.length!==1||key.scopes[0]!=="messages:send")return reply(401);
+  let pending:Promise<string|undefined>|undefined;
   const response=await sql.begin(async sql=>{
   await sql`set local role op_api`;
   const [row]=await sql`select project_mail.policy(${key.keyId}) as policy`;
@@ -59,6 +62,10 @@ export async function POST(req:Request){
   if(pilotMode())verifyPilot(cfg.slug,stream,input);
   const id=randomUUID();
   const {recipient,fingerprint,sealed}=await prepareProject(cfg,id,stream,input);
+  if(!pilotMode()){
+    pending=prepareHint(cfg.slug,id,decisionRevision);
+    void warmWorker();
+  }
   if(cfg.full_delivery){
     await withSource(cfg.slug,stream,input,async()=>true);
     await controlDb()`select project_mail.refresh_source(${cfg.slug},${recipient},${stream})`;
@@ -74,7 +81,10 @@ export async function POST(req:Request){
   });
   // postgres.js resolves begin only after COMMIT. A failed hint cannot undo acceptance.
   if(response.status===202){
-    try {after(wakeWorker)} catch {console.warn("Worker scheduling unavailable")}
+    try {after(async()=>{
+      const hint=await Promise.race([pending,new Promise<undefined>(resolve=>setTimeout(resolve,100))]);
+      await wakeWorker(hint);
+    })} catch {console.warn("Worker scheduling unavailable")}
   }
   return response;
  }catch(e){

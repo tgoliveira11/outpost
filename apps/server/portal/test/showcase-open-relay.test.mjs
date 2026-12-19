@@ -10,7 +10,7 @@ test("relay adds one showcase pixel only after registration and never bypasses t
   "@/lib/secure":"export const controlDb=()=>globalThis.mockRelay",
   "@/lib/account-source":"export const withSource=(_,__,___,send)=>send(),verifyAccount=()=>false",
   "@/lib/pilot":"export const pilotMode=()=>false",
-  "@/lib/service-vault":"export const confirmShowcase=()=>true",
+  "@/lib/service-vault":"export const confirmShowcase=async()=>{if(globalThis.denyConfirmation)throw Error()}",
   "@/lib/project-envelope":'export const projectSecret=()=>"test",verifyDelivery=v=>v,showcaseProject="outpost-showcase-v2",mcpProject="outpost-mcp"',
   "@/lib/showcase-worker":"export const workerRequest=r=>r.json(),hash=()=>null,success=()=>new Response(),deny=()=>new Response(null,{status:403})"
  };
@@ -20,12 +20,13 @@ test("relay adds one showcase pixel only after registration and never bypasses t
   return next(id,ctx);
  }});
  const original=globalThis.fetch;
- t.after(()=>{hooks.deregister();globalThis.fetch=original;delete globalThis.mockRelay});
+ t.after(()=>{hooks.deregister();globalThis.fetch=original;delete globalThis.mockRelay;delete globalThis.denyConfirmation});
  process.env.PROJECT_OUTPOST_SHOWCASE_V2_MAC=randomBytes(32).toString("base64");
  process.env.PROJECT_POSTFORGE_SHOWCASE_MAC=randomBytes(32).toString("base64");
  const {POST}=await import("../app/api/project-relay/route.ts");
  const mail={...render({kind:"sign-in"}),to:"owner@example.invalid"};
- for(const mode of ["record","unavailable","invalid","other","postforge"]){
+ for(const mode of ["record","unavailable","invalid","unconfirmed","other","postforge"]){
+  globalThis.denyConfirmation=mode==="unconfirmed";
   const pf=mode==="postforge";
   const originalHtml=pf?'<p>Sign in <a href="https://postforge.tgoliveira11.tech/login">here</a></p>':mail.html;
   const frame={namespace:pf?"postforge-showcase":mode==="other"?"another-app":"outpost-showcase-v2",stream:"account",id:randomUUID(),live:true,mail:{...mail,html:originalHtml},
@@ -38,12 +39,16 @@ test("relay adds one showcase pixel only after registration and never bypasses t
     if(mode==="unavailable")throw Error("tracking unavailable");
     digest=value;
   });
-  globalThis.mockRelay=Object.assign(async()=>[{result:{accepted:true}}],{begin:async fn=>{await fn(tx);committed=true}});
+  globalThis.mockRelay=Object.assign(async parts=>{
+    if(parts.join("").includes("'reserve'")){committed=true;return tx(parts)}
+    return [{result:{accepted:true}}];
+  },{begin:async fn=>{await fn(tx);committed=true}});
   globalThis.fetch=async (_,req)=>{assert.ok(committed);body=JSON.parse(req.body);return Response.json({id:randomUUID()})};
   const response=await POST(new Request("https://example.invalid",{method:"POST",body:JSON.stringify({
     id:frame.id,binding:"a".repeat(64),revision:1,payload:Buffer.from(JSON.stringify(frame)).toString("base64")
   })}));
-  if(mode==="invalid"){assert.equal(response.status,403);assert.equal(body,undefined);continue}
+  if(mode==="unconfirmed")assert.equal(committed,false);
+  if(mode==="invalid"||mode==="unconfirmed"){assert.equal(response.status,403);assert.equal(body,undefined);continue}
   assert.equal(response.status,200);
   assert.equal(body.text,mail.text);
   if(mode==="record"||pf){
