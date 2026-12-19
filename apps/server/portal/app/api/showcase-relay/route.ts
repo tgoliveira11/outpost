@@ -3,6 +3,7 @@ import {controlDb} from "@/lib/secure";
 import {confirmShowcase} from "@/lib/service-vault";
 import {workerRequest,hash,success,deny} from "@/lib/showcase-worker";
 import {readNotice} from "../../../runtime/src/showcase-mail.ts";
+import {providerHeaders} from "../../../runtime/src/senders.ts";
 import {render} from "../../../runtime/mail/render.mjs";
 
 export async function POST(req:Request) {
@@ -15,8 +16,12 @@ export async function POST(req:Request) {
     const bytes=Buffer.from(payload,"base64");
     const raw=new TextDecoder("utf-8",{fatal:true}).decode(bytes);
     bytes.fill(0);
-    const {format,to:recipient,...intent}=JSON.parse(raw);
-    if(format!=="showcase-mail-v1" || recipient!==to || JSON.stringify({format,to,...intent})!==raw) return deny();
+    const {format,to:recipient,...snapshot}=JSON.parse(raw);
+    const {from,replyTo,...intent}=snapshot;
+    if(recipient!==to || JSON.stringify({format,to,...snapshot})!==raw) return deny();
+    const legacy=format==="showcase-mail-v1" && from===undefined && replyTo===undefined;
+    if(!legacy && format!=="showcase-mail-v2") return deny();
+    const delivery=legacy?{from:"server@mail.tgoliveira11.tech"}:providerHeaders({from,replyTo});
     const manual=JSON.stringify(intent)==='{"kind":"validation"}';
     if(!manual) readNotice(Buffer.from(JSON.stringify(intent)));
     const mail=render(intent);
@@ -28,7 +33,7 @@ export async function POST(req:Request) {
     try {
       const response=await fetch("https://api.resend.com/emails",{method:"POST",redirect:"error",cache:"no-store",
         signal:AbortSignal.timeout(8000),headers:{Authorization:"Bearer "+key,"Content-Type":"application/json",
-          "Idempotency-Key":"outpost-showcase/"+id},body:JSON.stringify({from:"server@mail.tgoliveira11.tech",to:[to],...mail})});
+          "Idempotency-Key":"outpost-showcase/"+id},body:JSON.stringify({to:[to],...mail,...delivery})});
       if(response.ok) receipt=z.uuid().parse((await response.json()).id);
     } finally {
       const [result]=await sql`select outpost_leases.showcase_finish(${id},${binding},${receipt}::uuid) as ok`;

@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 
 const source = readFileSync(new URL("../../docs/discovery/OUTPOST-DISC-001/contracts/mcp-tools.json", import.meta.url));
 if (createHash("sha256").update(source).digest("hex") !==
-    "72d06db12e95370c893e95aac727975c3869f061386ca2eae15d5c27ec740ea8") {
+    "59e3a41b6aa2d54cc94b858bbd05367bb49ba28c2576d22ffdebbe34675cb40a") {
   throw new Error("MCP tool contract requires review");
 }
 function freeze(value) {

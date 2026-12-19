@@ -73,7 +73,7 @@ export async function requestReview(db:Connection,keys:Keys,ctx:Context,input:In
   const messageId=c.operation==="send"?randomUUID():c.target;
   let envelope,expiry;
   if(c.operation==="send"){
-    envelope=await snapshot(db,ctx.namespace,messageId,c.prepared,c.canonicalRequest);
+    envelope=await snapshot(db,ctx.namespace,messageId,c.prepared,c.canonicalRequest,g.policyRevision);
     expiry=c.prepared.expiresAt;
   }else{
     if(!g.permits(c.target)) return deny();

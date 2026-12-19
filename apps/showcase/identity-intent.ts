@@ -25,7 +25,7 @@ export function intent(mail: Mail, admin: string, account?: {status:string; veri
   return {kind:verify ? "verify" : "reset",token};
 }
 
-export async function enqueue(message: ReturnType<typeof intent>, key: string) {
+export async function enqueue(message: ReturnType<typeof intent>, key: string, from?:{email:string;name?:string}) {
   // One stable, domain-separated identifier per link while the project key is active.
   let id: string;
   if ("token" in message && message.token) {
@@ -40,7 +40,7 @@ export async function enqueue(message: ReturnType<typeof intent>, key: string) {
     const response = await fetch("https://outpost-server.vercel.app/api/showcase-mail", {
       method:"POST", redirect:"error", cache:"no-store", signal:AbortSignal.timeout(8000),
       headers:{"Content-Type":"application/json", Authorization:"Bearer "+key,"Idempotency-Key":id},
-      body:JSON.stringify(message),
+      body:JSON.stringify({...message,from}),
     });
     await response.body?.cancel();
     if (response.status !== 202) deny();

@@ -1,3 +1,4 @@
+import { resolveSender, type SenderPolicy } from "./senders.ts";
 import { resolveTemplate } from "./registry.ts";
 import { renderIsolated } from "./renderer.ts";
 import { routingFailure } from "./routing.ts";
@@ -25,6 +26,7 @@ type Prepared = {
   expiresAt: Date;
   dueAt?: Date;
   registered?: boolean;
+  projectSender?: boolean;
   templateDigest?: string;
   approvedTemplateLinks?: readonly string[];
 };
@@ -62,13 +64,21 @@ async function checkDestination(db: Connection, grant: Grant, recipient: string,
 
 // Only a newly reserved command needs the registry. The request MAC covers the
 // exact inputs, but the encrypted snapshot contains no variable map or source.
-export async function snapshot(db: Connection, namespace: string, id: string, p: Prepared, request: Uint8Array) {
+export async function snapshot(db: Connection, namespace: string, id: string, p: Prepared, request: Uint8Array, revision?:string):Promise<Awaited<ReturnType<typeof sealMessage>>> {
+  if(p.projectSender) {
+    const {rows:[row]}=await db.query("SELECT op.sender_policy($1) AS settings",[revision]);
+    const input=JSON.parse(new TextDecoder("utf-8",{fatal:true}).decode(request));
+    const resolved=resolveSender(row?.settings as SenderPolicy,input);
+    const data=Buffer.from(JSON.stringify({...input,...resolved}));
+    try {return await snapshot(db,namespace,id,{...p,projectSender:false},data);}
+    finally {data.fill(0)}
+  }
   if (!p.registered) {
     if (p.templateDigest !== undefined) throw new Error("forbidden");
     return sealMessage(namespace, id, request);
   }
   if (!p.templateDigest) throw new Error("forbidden");
-  const {kind, to, senderId, expiresAt, scheduledAt, template} = JSON.parse(new TextDecoder("utf-8",{fatal:true}).decode(request));
+  const {kind, to, senderId, from, replyTo, expiresAt, scheduledAt, template} = JSON.parse(new TextDecoder("utf-8",{fatal:true}).decode(request));
   if (kind !== "template" || !template) throw new Error("invalid");
   const pin = {id:template.id, version:template.version, locale:template.locale, digest:p.templateDigest};
   const manifest = await resolveTemplate(db, pin).catch((error: unknown) => {
@@ -76,7 +86,7 @@ export async function snapshot(db: Connection, namespace: string, id: string, p:
     throw new Error("unavailable");
   });
   const {subject,html,text} = await renderIsolated(manifest, template.vars, p.approvedTemplateLinks);
-  const bytes = Buffer.from(JSON.stringify({kind:"raw", to, senderId, expiresAt, scheduledAt,
+  const bytes = Buffer.from(JSON.stringify({kind:"raw", to, senderId, from, replyTo, expiresAt, scheduledAt,
     subject, html, text, resolvedTemplate:pin}));
   try { return await sealMessage(namespace, id, bytes); }
   finally { bytes.fill(0); }
@@ -95,7 +105,7 @@ async function createMessage(db: Connection, grant: Grant, id: string, correlati
             coalesce($12::timestamptz,now()),$13::timestamptz,$14,$15,$16
      WHERE $13::timestamptz > greatest(clock_timestamp(),$12::timestamptz)`,
     [grant.namespace, id, grant.provider, grant.account, grant.purpose,
-      JSON.stringify(sealed ?? await snapshot(db, grant.namespace, id, p, canonicalRequest)),
+      JSON.stringify(sealed ?? await snapshot(db, grant.namespace, id, p, canonicalRequest, grant.policyRevision)),
       p.recipientMac, p.accountMac, grant.policyRevision, grant.sender, grant.lane,
       p.dueAt ?? null, p.expiresAt, correlation, p.templateDigest ?? null, p.domainMac ?? null],
   );

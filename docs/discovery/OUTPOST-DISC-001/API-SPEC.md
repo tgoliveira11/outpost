@@ -2,13 +2,19 @@
 
 **Proposed** for Server v0.4, with template capabilities gated to v0.6–0.7. [OpenAPI 3.1 draft](contracts/openapi.json) and [synthetic examples](contracts/examples.json) describe a new service. [Local HTTPS and the private installed SDK](G3-STATUS.md) passed scoped checks. No public messaging endpoint or published SDK. Server release numbers and the wire prefix evolve independently. Freeze the wire contract at Server v1.0 after consumer tests. Until then pin a draft per release and block incompatible clients. Thereafter additive optional response fields require tolerant readers and a contract diff. Breaking inputs, error semantics or state changes require a new major path and overlap through migration.
 
+## Project senders
+
+For raw and registered messages, omit `from` for the project default or supply `{"from":{"email":"outpost@mail.tgoliveira11.tech","name":"Outpost"}}`. The optional `replyTo` is one mailbox. Both domains must match an enabled, provider-verified project domain exactly. Supply lowercase ASCII domains. The display name accepts letters, numbers, spaces, periods, hyphens and underscores, up to 64 characters and 96 UTF-8 bytes. The legacy `senderId` selects the preconfigured route and cannot be combined with either field.
+
+The server authenticates the project before policy lookup. A forbidden override fails closed. A missing policy never grants an arbitrary address. The grant sender remains the internal routing identity for quotas, suppressions and leases. The externally visible From and Reply-To are frozen inside the encrypted snapshot. MCP applies the same resolution before sealing a review request. Project settings are administrative configuration and are retained in the policy audit history.
+
 ## Boundary and operations
 
-[Current router](https://github.com/tgoliveira11/outpost/blob/ef131a7d99463a71f685d7454cd58c9b63b79bdf/docs/api.md#authentication) accepts native keys. Its singular replay route, clear message projection, permissive overrides and admin implication remain embedded behavior. Central clients authenticate via TLS Bearer, receive only scoped opaque IDs, state and correlation, and cannot choose tenant, environment, provider, identity, arbitrary headers, priority, metadata or sender address. A verified provider callback has a separate signed ingress, outside this client contract. No public CORS or browser credentials.
+[Current router](https://github.com/tgoliveira11/outpost/blob/ef131a7d99463a71f685d7454cd58c9b63b79bdf/docs/api.md#authentication) accepts native keys. Its singular replay route, clear message projection, permissive overrides and admin implication remain embedded behavior. Central clients authenticate via TLS Bearer, receive only scoped opaque IDs, state and correlation, and cannot choose tenant, environment, provider, identity, arbitrary headers, priority, metadata or an unauthorized sender address. A verified provider callback has a separate signed ingress, outside this client contract. No public CORS or browser credentials.
 
 |Operation|Enforcement after authentication|Success|
 |---|---|---|
-|POST /v1/messages|messages:send, permitted senderId, one permitted mailbox, allowed mode, template, quota and approval policy|202 after transaction commit only, state queued. A repeat returns 200 with original messageId, correlationId and deduplicated=true only|
+|POST /v1/messages|messages:send, project sender policy, one permitted mailbox, allowed mode, template, quota and approval policy|202 after transaction commit only, state queued. A repeat returns 200 with original messageId, correlationId and deduplicated=true only|
 |GET /v1/messages/{messageId}|messages:read and resource grant in derived namespace|200, even if failed. No body, recipient, subject, provider payload or recipient hash|
 |POST /v1/messages/{messageId}/replays|messages:replay, resource grant, audited operator reason from trusted workflow, repeat all current policies. No body|202 after conditional failed → queued, same ID and snapshot, new audit generation. Repeat key returns 200 with the same receipt-only duplicate shape and no transition|
 |PUT /v1/templates|templates:publish, verified CI principal only, bound namespace and provenance|201 or 200 identical, digest and resolved coordinates. No email|
