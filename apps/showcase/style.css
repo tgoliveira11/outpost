@@ -13,8 +13,23 @@ header div,header nav,footer,.actions,.brand,small{display:flex;align-items:cent
 header div{height:82px;gap:14px}
 header a,.actions a,nav a{text-decoration:none}
 .brand{font-weight:bold;font-size:27px;letter-spacing:-1.4px;gap:7px}
-.version{border:1px solid var(--line);border-radius:5px;padding:4px 7px;font:12px var(--mono);color:var(--muted)}
-header nav{margin-left:auto;gap:32px;font-size:15px;font-weight:600}
+header nav[aria-label="Main"]{margin-left:auto;gap:28px;font-size:15px;font-weight:600}
+.versions{margin-left:12px;gap:16px;font-size:13px;font-weight:600}
+.versions a{display:flex;align-items:center;gap:6px;white-space:nowrap;min-height:36px}
+.versions a+a{border-left:1px solid var(--line);padding-left:16px}
+.versions b{font:13px var(--mono);color:var(--muted)}
+.versions span{font:600 11px Arial,sans-serif;color:#9e3008;background:#f9e7da;border-radius:4px;padding:3px 6px}
+@media(max-width:1120px){
+header div{height:auto;flex-wrap:wrap;padding:14px 0;row-gap:9px}
+.versions{order:3;width:100%;margin:0;justify-content:center;border-top:1px solid var(--line);padding-top:9px}
+}
+@media(max-width:620px){
+.versions{justify-content:space-between;gap:4px;align-items:stretch}
+.versions a{flex-direction:column;justify-content:center;gap:2px;flex:1;font-size:12px}
+.versions a+a{padding-left:4px}
+.versions b{font-size:12px}
+.versions span{font-size:10px;padding:1px 4px}
+}
 .launch{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px 16px;margin-top:24px;border-left:3px solid var(--accent);padding:14px 20px;background:#f5ede4;font-size:15px}
 .launch span{margin-left:10px;color:var(--muted)}
 .launch a{font-weight:600}
@@ -68,7 +83,7 @@ footer span:first-child{margin-right:auto}
 }
 @media(max-width:760px){
 header div{height:auto;flex-wrap:wrap;padding:14px 0}
-header nav{width:100%;gap:8px;justify-content:space-between;font-size:14px}
+header nav[aria-label="Main"]{width:100%;gap:8px;justify-content:space-between;font-size:14px}
 .hero,.docs{display:flex;flex-direction:column;gap:35px;align-items:stretch;padding:42px 0}
 .hero h1{font-size:clamp(38px,10.5vw,58px)}
 figure{max-width:440px;margin:auto}
