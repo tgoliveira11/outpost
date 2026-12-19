@@ -12,4 +12,4 @@ Acceptance simulation: replay the same event twice → one proposal. Add an unsu
 
 See [G9 qualification evidence and remaining checks](G9-STATUS.md).
 
-[G10 evaluation B44](G10-STATUS.md) · Draft automation deferred pending owner review.
+[G10 evaluation B44](G10-STATUS.md) · Draft automation deferred at G10 closure.

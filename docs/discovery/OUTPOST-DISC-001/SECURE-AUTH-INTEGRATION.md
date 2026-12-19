@@ -69,4 +69,4 @@ Test two simultaneous generations and one retry, revoke before authorization, af
 
 See [G8 results](G8-STATUS.md) for the isolated tests and [MCP machine credentials](MCP-SPEC.md) for the updated Server authorization decision. No existing consumer changes are required.
 
-[G10 evaluation B41](G10-STATUS.md) · Publisher federation deferred pending owner review.
+[G10 evaluation B41](G10-STATUS.md) · Publisher federation deferred at G10 closure.

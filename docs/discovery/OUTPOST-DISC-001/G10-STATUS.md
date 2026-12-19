@@ -1,6 +1,6 @@
 # G10 · Conditional extensions
 
-Open for owner review after [G9 closure](G9-STATUS.md). All four evaluations ran offline with authorized synthetic inputs. The recommendations below leave every extension disabled. Neither a successful test nor closing this milestone authorizes a rollout. The existing G9 release and recovery exceptions remain open.
+Closed by owner decision after [G9 closure](G9-STATUS.md). All four evaluations ran offline with authorized synthetic inputs. The recorded recommendations keep publisher federation, advanced MCP, all four new channels and release automation deferred. Inline templates are declined. Each future adoption requires a separate decision and explicit approval. Neither a successful test nor closing this milestone authorizes a rollout. The existing G9 release and recovery exceptions remain open.
 
 |Story|Outcome|Decision for review|
 |---|---|---|

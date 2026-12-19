@@ -60,4 +60,4 @@ code --add-mcp '{"name":"outpost","type":"http","url":"https://outpost.example.i
 2. MCP-2 · Deny missing grants, foreign IDs, unauthorized arbitrary recipients, modified tool definitions, injection, replayed approval, invalid Origin/header/issuer/audience and revoked actor between request and dispatch. Verify no unauthorized side effects and no PII in output or traces.
 3. MCP-3 · Race REST and tool requests at the same quota and key. Drop ACK, repeat, mutate input and advance clock through expiry. Expect one debit and row, conflict on mutation and no send after expiry. Verify approval race yields one authorized effect. Simulate transient/permanent provider failures and ambiguous SMTP. Ensure no automatic duplicate call for fenced ambiguity. Verify suppression and callback state via status. See [G8 evidence](G8-STATUS.md) for coverage and pending tests. Future channels need separate capability and consent review.
 
-[G10 evaluation B43](G10-STATUS.md) · Advanced MCP and four channels deferred pending owner review.
+[G10 evaluation B43](G10-STATUS.md) · Advanced MCP and four channels deferred at G10 closure.
