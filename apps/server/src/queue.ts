@@ -1,3 +1,4 @@
+import { routingFailure } from "./routing.ts";
 import { randomBytes, randomUUID } from "node:crypto";
 import { requestPolicy, reservePolicy } from "./message-policy.ts";
 import { transaction, type Connection, type Identity, type Pool } from "./transaction.ts";
@@ -24,14 +25,14 @@ async function audit(db: Connection, identity: Identity, correlation: string, re
 // A trusted host supplies the namespace. No recipient, MAC or envelope leaves SQL.
 // The caller owns the returned ticket until evaluate takes it or it is discarded.
 export async function claimNext(pool: Pool, identity: Identity):
-  Promise<Claim | "idle" | "suppressed" | "expired"> {
+  Promise<Claim | "deferred" | "idle" | "suppressed" | "expired"> {
   return transaction(pool, "worker", identity, db => claimBound(db, identity));
 }
 
 // Transaction-bound variant for the development rollback exercise. Do not use
 // the ticket outside this transaction until its owner confirms commit.
 export async function claimBound(db: Connection, identity: Identity, preferred: "auth" | "standard" = "standard"):
-  Promise<Claim | "idle" | "suppressed" | "expired"> {
+  Promise<Claim | "deferred" | "idle" | "suppressed" | "expired"> {
   const ticket = randomBytes(32);
   let returned = false;
   try {
@@ -65,7 +66,24 @@ export async function claimBound(db: Connection, identity: Identity, preferred: 
       return state;
     }
     // Recheck both suppression scopes inside the atomic ticket issuer.
-    await reservePolicy(db, row.id, ticket);
+    await db.query("SAVEPOINT route_budget");
+    try {
+      await reservePolicy(db, row.id, ticket);
+    } catch (error) {
+      const failure = routingFailure(error);
+      if (!failure) throw error;
+      // Release all tentative debits. Keep the original message lock and route.
+      await db.query("ROLLBACK TO SAVEPOINT route_budget");
+      await db.query("RELEASE SAVEPOINT route_budget");
+      const deferred = await db.query(
+        `UPDATE op.messages SET due_at=least(expires_at,clock_timestamp()+$2::interval)
+          WHERE namespace_id=op.scope() AND id=$1 AND state='queued'`,
+        [row.id, failure === "limited" ? "1 second" : "1 minute"]);
+      if (deferred.rowCount !== 1) throw Error("Queue deferral lost");
+      await audit(db,identity,row.correlation,"route " + failure);
+      return "deferred" as const;
+    }
+    await db.query("RELEASE SAVEPOINT route_budget");
     const [lease] = (await db.query(
       `SELECT generation,fence::text,extract(epoch FROM lease_until)::text AS deadline
          FROM op.messages WHERE namespace_id=op.scope() AND id=$1
@@ -154,22 +172,25 @@ export async function processOne(pool: Pool, identity: Identity,
 
 
 // The scheduler provides an authorized, rotating set of identities. One tick
-// owns no timers after completion. Separate hosts must coordinate their turns.
-export async function drainQueue(pool: Pool, identities: readonly Identity[], signal?: AbortSignal) {
+// owns no timers after completion. Replicas share the lane and namespace cursor.
+export async function drainQueue(pool: Pool, scheduler: Pool, identities: readonly Identity[], signal?: AbortSignal) {
   if (!identities.length || identities.length > 25 ||
       new Set(identities.map(i => i.namespace)).size !== identities.length) throw Error("Invalid queue scope");
   const deadline = performance.now() + 45000;
   const counts = new Map<Awaited<ReturnType<typeof processOne>>, number>();
-  const pending = identities.map(identity => ({ identity, preferAuth: true }));
-  // Pair two turns per namespace, lending the slot when its preferred lane is empty.
-  for (let slot = 0; slot < 25 && pending.length && deadline - performance.now() >= 15000; slot++) {
+  const authorized = new Map(identities.map(identity => [identity.namespace, identity]));
+  for (let slot = 0; slot < 25 && deadline - performance.now() >= 15000; slot++) {
     signal?.throwIfAborted();
-    const next = pending.shift()!;
+    const turn = await transaction(scheduler,"scheduler",undefined,async db =>
+      (await db.query("SELECT * FROM op.next_turn($1::text[])",[[...authorized.keys()]])).rows[0]);
+    if (!turn || deadline - performance.now() < 15000) break;
+    const identity = typeof turn.ns === "string" && authorized.get(turn.ns);
+    if (!identity || (turn.preferred !== "auth" && turn.preferred !== "standard"))
+      throw Error("Invalid scheduling decision");
     const timeout = AbortSignal.timeout(10000);
-    const outcome = await processOne(pool, next.identity, next.preferAuth ? "auth" : "standard",
+    const outcome = await processOne(pool, identity, turn.preferred,
       signal ? AbortSignal.any([signal, timeout]) : timeout);
     counts.set(outcome, (counts.get(outcome) ?? 0) + 1);
-    if (outcome !== "idle") pending.push({ identity: next.identity, preferAuth: !next.preferAuth });
   }
   return Object.fromEntries(counts);
 }

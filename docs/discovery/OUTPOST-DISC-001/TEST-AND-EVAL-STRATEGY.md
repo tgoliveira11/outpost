@@ -31,10 +31,10 @@ For concurrency use actual PostgreSQL with two independent pools, transaction re
 |T19|Roll back local change then simulate lost 202 and verify one sealed committed snapshot by stable key|[Atomic rollback and lost 202 passed](G3-STATUS.md)|
 |T20|Interrupt at each commit and provider boundary, verify recovery or hold and no stale write|[Pre-dispatch checks passed, provider pending](G3-STATUS.md)|
 |T21|Search synthetic markers after retention and restored backup, verify erasure replay and hold exemptions|[Erasure and branch replay passed, backup pending](G3-STATUS.md)|
-|T22|Exercise every dashboard view, revoke operator in flight and reject stale mutation with reason recorded|[Owner overview started](G4-STATUS.md)|
-|T23|Flood one namespace across replicas, enforce account limit and demonstrate progress for another and auth|Pending G4|
-|T24|Observe alerts, restore under RPO/RTO and show distinct sent and delivered counts with no PII|Pending G4|
-|T25|Exercise one synthetic tenant and roll back Server without touching existing routes|Pending G4|
+|T22|Exercise every dashboard view, revoke operator in flight and reject stale mutation with reason recorded|[Dashboard built, active grant pending](G4-STATUS.md)|
+|T23|Flood one namespace across replicas, enforce account limit and demonstrate progress for another and auth|[Missing budget and idle scheduler checked](G4-STATUS.md)|
+|T24|Observe alerts, restore under RPO/RTO and show distinct sent and delivered counts with no PII|[Empty snapshot compared](G4-STATUS.md)|
+|T25|Exercise one synthetic tenant and roll back Server without touching existing routes|[Loopback rollback passed](G4-STATUS.md)|
 |T26|Pass TPL-1 and TPL-4 with concurrent publication and an old deployment|Pending G5|
 |T27|Pass registered API-1 and TPL-2/3, assert zero outbound I/O and identical retry content with registry offline|Pending G5|
 |T28|Compare two clean builds and reject unrepresentable dynamic slots with local rendering guidance|Pending G6|

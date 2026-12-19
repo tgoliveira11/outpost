@@ -38,3 +38,13 @@ POST /api/message-policy is a machine endpoint with a single-use 256-bit bearer 
 ## G4 owner overview
 
 The read-only [access overview](app/admin/overview/page.tsx) is under /admin/overview in the development branch. It uses the existing MFA-protected owner session, control database and broker status. Recheck the same live session before rendering. No production deployment has been performed for this route. See the [B22 evidence and limitations](../../../docs/discovery/OUTPOST-DISC-001/G4-STATUS.md).
+
+## B22 scoped operations
+
+[Operations](app/admin/operations/page.tsx) at /admin/operations requires a fresh verified owner session and an explicit database grant per application environment. Apply [025](../db/025.sql) in an approved owner transaction after 024. No automatic assignments are created. The application login receives only function execution on this surface. The database owner receives schema usage and execution of a restricted aggregate helper. Keep the portal connection private. The portal verifies signed MFA and the owner allowlist before SQL. Database session identifiers alone do not prove MFA.
+
+Only a separate authorized database operator may provision an expiring assignment. Bind its actor UUID to one immutable namespace, tenant, application and environment. Use read-only scope by default. Revoke the assignment rather than repurposing its ID. The dashboard limits reads to 50 grants, 50 services per grant, ten failed message identifiers and ten recent disable decisions. Policy domains reflect stored policy records. Provider bindings do not imply successful delivery. No content or recipient identifiers are projected.
+
+The [disable endpoint](app/api/control/disable/route.ts) requires same-origin JSON, explicit confirmation, a fixed reason code and a five-minute proof bound to session, assignment, target and expected revision. It only permits disabling an existing service. Enabling a service or issuing credentials requires a separate workflow. The database locks the service before rechecking active operator, MFA enrollment, session and scope under shared locks. A successful disable rotates the service revision via migration 013. The audit insert and update share one transaction. A stale revision returns 409 after the reason and rejected decision commit. Authorization failures deny access without appending operator data. Refresh before retrying an ambiguous result.
+
+Local type checking and the Webpack build covered compilation. T22 still requires live authorized views, revocation during a pending request, a successful disable and a stale rejection with audit readback. No live access, assignment, mutation or deployment follows from these checks.

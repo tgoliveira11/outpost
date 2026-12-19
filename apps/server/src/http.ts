@@ -1,3 +1,4 @@
+import { destinationDomainMac } from "./routing.ts";
 import { randomUUID } from "node:crypto";
 import type { IncomingMessage } from "node:http";
 import { TLSSocket } from "node:tls";
@@ -12,6 +13,7 @@ type Host = {
   senderId: string;
   maxLifetimeMs: number;
   limitSource(source: string): Promise<boolean>;
+  domainKey: Uint8Array;
   destination(mailbox: string): {recipientMac: string; accountMac: string};
 };
 const invalid = (): never => { throw new Error("invalid"); };
@@ -76,7 +78,7 @@ function prepare(bytes: Buffer, host: Host) {
       +expiresAt <= now || +expiresAt > now + host.maxLifetimeMs || (dueAt && dueAt >= expiresAt))
     throw new Error("unprocessable");
   return { canonicalRequest: Buffer.from(JSON.stringify(x)),
-    prepared: { ...host.destination(to), expiresAt, dueAt } };
+    prepared: { ...host.destination(to), domainMac: destinationDomainMac(to,host.domainKey), expiresAt, dueAt } };
 }
 
 async function read(req: IncomingMessage, cap: number) {

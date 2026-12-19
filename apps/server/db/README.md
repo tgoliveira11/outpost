@@ -55,3 +55,7 @@ Consumed tickets and provider attempts require reconciliation. A failed row with
 ## G3 development migrations
 
 Apply 022, 023 and 024 in order after 021 in an approved owner transaction. The [queue and retention contract](../provenance/b20-b21.md) requires these schema changes before running the new code. Only disposable Neon children received them. No persistent deployment is authorized. The relay schema is a host concern and must remain isolated from runtime Server credentials.
+
+## G4 development migrations
+
+Apply 025, 026 and 027 after 024 in an approved owner transaction only. The operations panel, routing triggers and metrics require these migrations. No default grants, routes or budgets are seeded. See [G4 evidence](../../../docs/discovery/OUTPOST-DISC-001/G4-STATUS.md) for the disposable branch checks and the limits of rollback.

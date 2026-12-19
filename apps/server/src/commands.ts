@@ -1,3 +1,4 @@
+import { routingFailure } from "./routing.ts";
 import { createHmac, randomUUID, timingSafeEqual } from "node:crypto";
 import { sealMessage } from "./seal.mjs";
 import { transaction, type Connection, type Identity, type Pool } from "./transaction.ts";
@@ -16,6 +17,7 @@ export type Grant = Identity & {
   lane: "standard" | "auth";
 };
 type Prepared = {
+  domainMac?: string;
   recipientMac: string;
   accountMac: string;
   expiresAt: Date;
@@ -62,14 +64,14 @@ async function createMessage(db: Connection, grant: Grant, id: string, correlati
   const inserted = await db.query(
     `INSERT INTO op.messages
        (namespace_id,id,provider,account,purpose,snapshot,recipient_mac,account_mac,
-        policy_revision,sender,lane,state,due_at,expires_at,correlation,template_digest)
+        policy_revision,sender,lane,state,due_at,expires_at,correlation,template_digest,destination_domain_mac)
      SELECT $1,$2,$3,$4,$5,$6::jsonb,$7,$8,$9,$10,$11,'queued',
-            coalesce($12::timestamptz,now()),$13::timestamptz,$14,$15
+            coalesce($12::timestamptz,now()),$13::timestamptz,$14,$15,$16
      WHERE $13::timestamptz > greatest(clock_timestamp(),$12::timestamptz)`,
     [grant.namespace, id, grant.provider, grant.account, grant.purpose,
       JSON.stringify(await sealMessage(grant.namespace, id, canonicalRequest)),
       p.recipientMac, p.accountMac, grant.policyRevision, grant.sender, grant.lane,
-      p.dueAt ?? null, p.expiresAt, correlation, p.templateDigest ?? null],
+      p.dueAt ?? null, p.expiresAt, correlation, p.templateDigest ?? null, p.domainMac ?? null],
   );
   if (!inserted.rowCount) throw new Error("unprocessable");
 }
@@ -133,8 +135,14 @@ export async function acceptBound(db: Connection, keys: Keys, grant: Grant, comm
     if (previous.length !== expected.length || !timingSafeEqual(previous, expected)) throw new Error("conflict");
     return { messageId: String(row.message_id), correlationId: String(row.correlation), deduplicated: true };
   }
-  if (command.operation === "send") await createMessage(db, grant, id, command.correlation, command.prepared, command.canonicalRequest);
-  else await requeue(db, grant, id, command.clearedGeneration);
+  try {
+    if (command.operation === "send") await createMessage(db, grant, id, command.correlation, command.prepared, command.canonicalRequest);
+    else await requeue(db, grant, id, command.clearedGeneration);
+  } catch (error) {
+    const failure = routingFailure(error);
+    if (failure) throw new Error(failure);
+    throw error;
+  }
   const debit = await db.query(
     `UPDATE op.quota SET tokens=tokens-1, updated_at=clock_timestamp()
       WHERE namespace_id=$1 AND bucket='send' AND tokens>0`, [ns]);
