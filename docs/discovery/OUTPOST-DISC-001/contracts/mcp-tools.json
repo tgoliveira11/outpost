@@ -1,0 +1,1069 @@
+[
+  {
+    "name": "outpost_send_message",
+    "inputSchema": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "idempotencyKey": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[A-Za-z0-9_-]{8,128}$"
+        },
+        "message": {
+          "oneOf": [
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "to": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 254,
+                  "format": "email"
+                },
+                "senderId": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 64,
+                  "pattern": "^[a-z][a-z0-9_-]*$"
+                },
+                "expiresAt": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 32,
+                  "format": "date-time"
+                },
+                "scheduledAt": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 32,
+                  "format": "date-time"
+                },
+                "kind": {
+                  "const": "raw"
+                },
+                "subject": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 200,
+                  "pattern": "^[^\\r\\n]+$"
+                },
+                "html": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 65536
+                },
+                "text": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 65536
+                }
+              },
+              "required": [
+                "to",
+                "senderId",
+                "expiresAt",
+                "kind",
+                "subject"
+              ],
+              "anyOf": [
+                {
+                  "required": [
+                    "html"
+                  ]
+                },
+                {
+                  "required": [
+                    "text"
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "to": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 254,
+                  "format": "email"
+                },
+                "senderId": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 64,
+                  "pattern": "^[a-z][a-z0-9_-]*$"
+                },
+                "expiresAt": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 32,
+                  "format": "date-time"
+                },
+                "scheduledAt": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 32,
+                  "format": "date-time"
+                },
+                "kind": {
+                  "const": "template"
+                },
+                "template": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 64,
+                      "pattern": "^[a-z][a-z0-9_-]*$"
+                    },
+                    "version": {
+                      "type": "integer",
+                      "minimum": 1,
+                      "maximum": 2147483647
+                    },
+                    "locale": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 5,
+                      "pattern": "^[a-z]{2}(-[A-Z]{2})?$"
+                    },
+                    "vars": {
+                      "type": "object",
+                      "propertyNames": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 64,
+                        "pattern": "^[a-z][a-z0-9_-]*$"
+                      },
+                      "maxProperties": 32,
+                      "additionalProperties": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 2048
+                      }
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "version",
+                    "locale",
+                    "vars"
+                  ]
+                }
+              },
+              "required": [
+                "to",
+                "senderId",
+                "expiresAt",
+                "kind",
+                "template"
+              ]
+            }
+          ]
+        }
+      },
+      "required": [
+        "idempotencyKey",
+        "message"
+      ]
+    },
+    "outputSchema": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "oneOf": [
+        {
+          "oneOf": [
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "correlationId": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 36,
+                  "format": "uuid"
+                },
+                "messageId": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 36,
+                  "format": "uuid"
+                },
+                "state": {
+                  "const": "queued"
+                }
+              },
+              "required": [
+                "correlationId",
+                "messageId",
+                "state"
+              ]
+            },
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "correlationId": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 36,
+                  "format": "uuid"
+                },
+                "messageId": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 36,
+                  "format": "uuid"
+                },
+                "deduplicated": {
+                  "const": true
+                }
+              },
+              "required": [
+                "correlationId",
+                "messageId",
+                "deduplicated"
+              ]
+            },
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "correlationId": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 36,
+                  "format": "uuid"
+                },
+                "state": {
+                  "const": "pending_approval"
+                },
+                "requestId": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 36,
+                  "format": "uuid"
+                }
+              },
+              "required": [
+                "correlationId",
+                "state",
+                "requestId"
+              ]
+            }
+          ]
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "correlationId": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 36,
+              "format": "uuid"
+            },
+            "code": {
+              "type": "string",
+              "enum": [
+                "invalid",
+                "unauthenticated",
+                "forbidden",
+                "not_found",
+                "conflict",
+                "too_large",
+                "unprocessable",
+                "limited",
+                "unavailable",
+                "internal"
+              ]
+            },
+            "retryable": {
+              "type": "boolean"
+            }
+          },
+          "required": [
+            "correlationId",
+            "code",
+            "retryable"
+          ]
+        }
+      ]
+    }
+  },
+  {
+    "name": "outpost_get_message_status",
+    "inputSchema": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "messageId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 36,
+          "format": "uuid"
+        }
+      },
+      "required": [
+        "messageId"
+      ]
+    },
+    "outputSchema": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "oneOf": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "correlationId": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 36,
+              "format": "uuid"
+            },
+            "messageId": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 36,
+              "format": "uuid"
+            },
+            "state": {
+              "type": "string",
+              "enum": [
+                "queued",
+                "sending",
+                "sent",
+                "delivered",
+                "bounced",
+                "complained",
+                "failed",
+                "suppressed",
+                "expired"
+              ]
+            }
+          },
+          "required": [
+            "correlationId",
+            "messageId",
+            "state"
+          ]
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "correlationId": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 36,
+              "format": "uuid"
+            },
+            "code": {
+              "type": "string",
+              "enum": [
+                "invalid",
+                "unauthenticated",
+                "forbidden",
+                "not_found",
+                "conflict",
+                "too_large",
+                "unprocessable",
+                "limited",
+                "unavailable",
+                "internal"
+              ]
+            },
+            "retryable": {
+              "type": "boolean"
+            }
+          },
+          "required": [
+            "correlationId",
+            "code",
+            "retryable"
+          ]
+        }
+      ]
+    }
+  },
+  {
+    "name": "outpost_list_templates",
+    "inputSchema": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {},
+      "required": []
+    },
+    "outputSchema": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "oneOf": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "correlationId": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 36,
+              "format": "uuid"
+            },
+            "templates": {
+              "type": "array",
+              "maxItems": 50,
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "id": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 64,
+                    "pattern": "^[a-z][a-z0-9_-]*$"
+                  },
+                  "version": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 2147483647
+                  },
+                  "locale": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 5,
+                    "pattern": "^[a-z]{2}(-[A-Z]{2})?$"
+                  }
+                },
+                "required": [
+                  "id",
+                  "version",
+                  "locale"
+                ]
+              }
+            },
+            "truncated": {
+              "type": "boolean"
+            }
+          },
+          "required": [
+            "correlationId",
+            "templates",
+            "truncated"
+          ]
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "correlationId": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 36,
+              "format": "uuid"
+            },
+            "code": {
+              "type": "string",
+              "enum": [
+                "invalid",
+                "unauthenticated",
+                "forbidden",
+                "not_found",
+                "conflict",
+                "too_large",
+                "unprocessable",
+                "limited",
+                "unavailable",
+                "internal"
+              ]
+            },
+            "retryable": {
+              "type": "boolean"
+            }
+          },
+          "required": [
+            "correlationId",
+            "code",
+            "retryable"
+          ]
+        }
+      ]
+    }
+  },
+  {
+    "name": "outpost_get_template_schema",
+    "inputSchema": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "pattern": "^[a-z][a-z0-9_-]*$"
+        },
+        "version": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 2147483647
+        },
+        "locale": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 5,
+          "pattern": "^[a-z]{2}(-[A-Z]{2})?$"
+        }
+      },
+      "required": [
+        "id",
+        "version",
+        "locale"
+      ]
+    },
+    "outputSchema": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "oneOf": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "correlationId": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 36,
+              "format": "uuid"
+            },
+            "id": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 64,
+              "pattern": "^[a-z][a-z0-9_-]*$"
+            },
+            "version": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 2147483647
+            },
+            "locale": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 5,
+              "pattern": "^[a-z]{2}(-[A-Z]{2})?$"
+            },
+            "variables": {
+              "type": "object",
+              "maxProperties": 32,
+              "propertyNames": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 64,
+                "pattern": "^[a-z][a-z0-9_-]*$"
+              },
+              "additionalProperties": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "type": {
+                    "const": "string"
+                  },
+                  "maxLength": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 2048
+                  }
+                },
+                "required": [
+                  "type",
+                  "maxLength"
+                ]
+              }
+            }
+          },
+          "required": [
+            "correlationId",
+            "id",
+            "version",
+            "locale",
+            "variables"
+          ]
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "correlationId": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 36,
+              "format": "uuid"
+            },
+            "code": {
+              "type": "string",
+              "enum": [
+                "invalid",
+                "unauthenticated",
+                "forbidden",
+                "not_found",
+                "conflict",
+                "too_large",
+                "unprocessable",
+                "limited",
+                "unavailable",
+                "internal"
+              ]
+            },
+            "retryable": {
+              "type": "boolean"
+            }
+          },
+          "required": [
+            "correlationId",
+            "code",
+            "retryable"
+          ]
+        }
+      ]
+    }
+  },
+  {
+    "name": "outpost_preview_message",
+    "inputSchema": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "template": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "id": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 64,
+              "pattern": "^[a-z][a-z0-9_-]*$"
+            },
+            "version": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 2147483647
+            },
+            "locale": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 5,
+              "pattern": "^[a-z]{2}(-[A-Z]{2})?$"
+            },
+            "vars": {
+              "type": "object",
+              "propertyNames": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 64,
+                "pattern": "^[a-z][a-z0-9_-]*$"
+              },
+              "maxProperties": 32,
+              "additionalProperties": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 2048
+              }
+            }
+          },
+          "required": [
+            "id",
+            "version",
+            "locale",
+            "vars"
+          ]
+        }
+      },
+      "required": [
+        "template"
+      ]
+    },
+    "outputSchema": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "oneOf": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "correlationId": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 36,
+              "format": "uuid"
+            },
+            "valid": {
+              "const": true
+            },
+            "bytes": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 65536
+            }
+          },
+          "required": [
+            "correlationId",
+            "valid",
+            "bytes"
+          ]
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "correlationId": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 36,
+              "format": "uuid"
+            },
+            "code": {
+              "type": "string",
+              "enum": [
+                "invalid",
+                "unauthenticated",
+                "forbidden",
+                "not_found",
+                "conflict",
+                "too_large",
+                "unprocessable",
+                "limited",
+                "unavailable",
+                "internal"
+              ]
+            },
+            "retryable": {
+              "type": "boolean"
+            }
+          },
+          "required": [
+            "correlationId",
+            "code",
+            "retryable"
+          ]
+        }
+      ]
+    }
+  },
+  {
+    "name": "outpost_request_replay",
+    "inputSchema": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "messageId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 36,
+          "format": "uuid"
+        },
+        "idempotencyKey": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[A-Za-z0-9_-]{8,128}$"
+        }
+      },
+      "required": [
+        "messageId",
+        "idempotencyKey"
+      ]
+    },
+    "outputSchema": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "oneOf": [
+        {
+          "oneOf": [
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "correlationId": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 36,
+                  "format": "uuid"
+                },
+                "messageId": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 36,
+                  "format": "uuid"
+                },
+                "state": {
+                  "const": "queued"
+                }
+              },
+              "required": [
+                "correlationId",
+                "messageId",
+                "state"
+              ]
+            },
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "correlationId": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 36,
+                  "format": "uuid"
+                },
+                "messageId": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 36,
+                  "format": "uuid"
+                },
+                "deduplicated": {
+                  "const": true
+                }
+              },
+              "required": [
+                "correlationId",
+                "messageId",
+                "deduplicated"
+              ]
+            },
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "correlationId": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 36,
+                  "format": "uuid"
+                },
+                "state": {
+                  "const": "pending_approval"
+                },
+                "requestId": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 36,
+                  "format": "uuid"
+                }
+              },
+              "required": [
+                "correlationId",
+                "state",
+                "requestId"
+              ]
+            }
+          ]
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "correlationId": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 36,
+              "format": "uuid"
+            },
+            "code": {
+              "type": "string",
+              "enum": [
+                "invalid",
+                "unauthenticated",
+                "forbidden",
+                "not_found",
+                "conflict",
+                "too_large",
+                "unprocessable",
+                "limited",
+                "unavailable",
+                "internal"
+              ]
+            },
+            "retryable": {
+              "type": "boolean"
+            }
+          },
+          "required": [
+            "correlationId",
+            "code",
+            "retryable"
+          ]
+        }
+      ]
+    }
+  },
+  {
+    "name": "outpost_get_health",
+    "inputSchema": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {},
+      "required": []
+    },
+    "outputSchema": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "oneOf": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "correlationId": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 36,
+              "format": "uuid"
+            },
+            "health": {
+              "type": "string",
+              "enum": [
+                "ready",
+                "degraded"
+              ]
+            }
+          },
+          "required": [
+            "correlationId",
+            "health"
+          ]
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "correlationId": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 36,
+              "format": "uuid"
+            },
+            "code": {
+              "type": "string",
+              "enum": [
+                "invalid",
+                "unauthenticated",
+                "forbidden",
+                "not_found",
+                "conflict",
+                "too_large",
+                "unprocessable",
+                "limited",
+                "unavailable",
+                "internal"
+              ]
+            },
+            "retryable": {
+              "type": "boolean"
+            }
+          },
+          "required": [
+            "correlationId",
+            "code",
+            "retryable"
+          ]
+        }
+      ]
+    }
+  },
+  {
+    "name": "outpost_get_metrics",
+    "inputSchema": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {},
+      "required": []
+    },
+    "outputSchema": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "oneOf": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "correlationId": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 36,
+              "format": "uuid"
+            },
+            "queued": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 2147483647
+            },
+            "failed": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 2147483647
+            },
+            "asOf": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 32,
+              "format": "date-time"
+            }
+          },
+          "required": [
+            "correlationId",
+            "queued",
+            "failed",
+            "asOf"
+          ]
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "correlationId": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 36,
+              "format": "uuid"
+            },
+            "code": {
+              "type": "string",
+              "enum": [
+                "invalid",
+                "unauthenticated",
+                "forbidden",
+                "not_found",
+                "conflict",
+                "too_large",
+                "unprocessable",
+                "limited",
+                "unavailable",
+                "internal"
+              ]
+            },
+            "retryable": {
+              "type": "boolean"
+            }
+          },
+          "required": [
+            "correlationId",
+            "code",
+            "retryable"
+          ]
+        }
+      ]
+    }
+  }
+]

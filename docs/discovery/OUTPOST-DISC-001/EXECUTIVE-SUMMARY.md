@@ -1,0 +1,20 @@
+# OUTPOST-DISC-001 · Owner review
+
+**G0 · READY_FOR_REVIEW.** The owner clarified the showcase, cost and rollout scope. Approval of the discovery and permission to implement or deploy remain outstanding.
+
+## Confirmed scope
+
+- Build a new public showcase on Vercel at [outpost.tgoliveira11.tech](https://outpost.tgoliveira11.tech). This is the intended destination. No production site, domain binding or performance score is claimed.
+- Deliver Outpost Server independently. Leave the standalone package, its applications, databases, keys, queues and schedules unchanged. Use synthetic tenants for integration, recovery and acceptance. Consider migrations only after the centralized version is deployed and its readiness has been demonstrated.
+- Defer cost analysis. No pricing assumptions, financial projections, savings claims or proposed budget inform this decision.
+- Maintain all new documentation, code, examples and repository updates in English. Keep each change aligned with its contracts, tests, release status and evidence in the repository.
+
+## Recommendation
+
+Compose the centralized service around the existing published Core through separate adapters. Begin with PostgreSQL as the durable ledger, isolated tenant policies, scoped authentication and recovery polling. Require evidence of verified identity, authorization, callback ownership and recovery before enabling any production sends. Retain application ownership of business intent and template source.
+
+A published-package test reused the original row after the subject changed under the same key. Server should reject conflicting payloads. A stale lease can still lead to a second external call. The identity package is experimental. Its registry evidence matches the source run, but release metadata still needs reconciliation.
+
+## Decisions requested
+
+Review the [22 proposed ADRs](ADRS.md), particularly identity hardening, isolation, generation checks and the Server package boundary. Confirm whether to proceed to G1 in a separate authorization. The [roadmap](ROADMAP.md), [backlog](CONSOLIDATED-BACKLOG.md) and [trace](REQUIREMENTS-TRACEABILITY.md) preserve the original IDs. Consult the [validation record](VALIDATION-REPORT.md) and [review findings](INDEPENDENT-REVIEW.md) for evidence limits. No consumer selection or financial decision is requested.
