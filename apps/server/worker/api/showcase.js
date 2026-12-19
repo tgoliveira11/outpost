@@ -1,0 +1,30 @@
+import {timingSafeEqual} from "node:crypto";
+import postgres from "postgres";
+import {openForRelay} from "../lib/vault.mjs";
+
+function allowed(header,secret) {
+  if(!/^[a-f0-9]{64}$/.test(secret??"") || !/^Bearer [a-f0-9]{64}$/.test(header??"")) return false;
+  return timingSafeEqual(Buffer.from(header),Buffer.from("Bearer "+secret));
+}
+export default async function handler(req,res) {
+  res.setHeader("Cache-Control","private, no-store");
+  const scheduled=req.method==="GET" && allowed(req.headers.authorization,process.env.CRON_SECRET);
+  const manual=req.method==="POST" && allowed(req.headers.authorization,process.env.SHOWCASE_OPERATOR_SECRET)
+    && req.headers["content-type"]==="application/json" &&
+    /^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/.test(req.body?.id);
+  if(process.env.VERCEL_ENV!=="production" || process.env.OUTPOST_SHOWCASE_MAIL!=="enabled" ||
+    req.headers.origin || req.url.includes("?") || !(scheduled || manual)) return res.status(403).end();
+  let sql;
+  try {
+    const url=new URL(process.env.SHOWCASE_WORKER_DATABASE_URL);
+    if(url.username!=="outpost_mail_worker" || !url.hostname.endsWith(".neon.tech") ||
+      url.pathname!=="/outpost_server" || !url.password) throw Error("Unavailable");
+    url.search="";
+    sql=postgres(url.href,{ssl:"verify-full",max:1,prepare:false,connect_timeout:5,onnotice:()=>{}});
+    const [row]=await sql`select * from outpost_leases.showcase_claim(${manual?req.body.id:null})`;
+    if(!row) return res.status(manual?409:204).end();
+    await openForRelay(row);
+    return res.status(200).json({accepted:true});
+  } catch {return res.status(503).end()}
+  finally {await sql?.end({timeout:1})}
+}

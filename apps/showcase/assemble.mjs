@@ -7,9 +7,13 @@ const revision = "0c780d94c08211231dc2d7dbb0789ec518a82c20";
 const digest = "b6de7c9fab6349120455aeaab66edbc2c282f31a3837e8d6601e2a4138b3a631";
 const editorial = process.argv.includes("--editorial");
 const portal = process.argv.includes("--portal");
+
+if (process.argv.includes("--server-mail") && !portal) throw Error("Server mail requires the portal");
 if (portal && editorial) throw Error("Choose one build profile");
-const root = portal ? ".portal/" : editorial ? ".postforge/" : ".reader/";
+const root = portal ? ".server-portal/" : editorial ? ".postforge/" : ".reader/";
+if (portal && existsSync(root)) throw Error("Use a fresh Server mail build directory");
 const privateRoutes = portal ? [
+  "api/cron/outpost",
   "api/mcp","api/admin/article-mcp","admin/article-mcp","admin/analytics","admin/import",
   "api/analytics","api/media","api/assets","api/auth/package-health","api/auth/login/trace","(public)/mcp",
 ] : ["account-deleted","admin","api","check-email","forgot-password","login","register","reset-password","settings","verify-email","(public)/mcp"];
@@ -24,7 +28,9 @@ if (portal || !existsSync(root)) {
   mkdirSync(root,{recursive:true});
   const omit = editorial ? [] : [...privateRoutes.map(name => "*/src/app/"+name),
     "*/src/app/(public)/*legacyPath*", ...(portal ? ["*/src/app/admin/posts/*/analytics"] : ["*/src/proxy.ts"]), "*/vercel.ts"];
-  execFileSync("tar",["xzf","-","--strip-components=1","-C",root,...omit.map(pattern=>"--exclude="+pattern)],{input: archive});
+  execFileSync("tar",["xzf","-","--strip-components=1","-C",root,...omit.map(pattern=>"--exclude="+pattern),
+    ...(portal ? ["--exclude=*/src/lib/email","--exclude=*.test.ts","--exclude=*.test.tsx",
+      ...["src","public","LICENSE",".npmrc","package.json","package-lock.json","tsconfig.json","next.config.ts","postcss.config.mjs"].map(file=>"postforge-"+revision+"/"+file)] : [])],{input: archive});
   save(".source",digest);
 }
 if (read(".source") !== digest) throw Error("Use a fresh build directory for a template upgrade");
@@ -36,6 +42,18 @@ pkg.private=true;
 lock.version=lock.packages[""].version=pkg.version;
 lock.packages[""].dependencies=pkg.dependencies;
 Object.assign(lock.packages,overlay);
+if (portal) {
+  pkg.scripts = {build:"next build", typecheck:"tsc --noEmit", start:"next start"};
+  for (const name of ["@tgoliveira/outpost","resend"]) {
+    delete pkg.dependencies[name];
+    for (const path of Object.keys(lock.packages))
+      if (path === "node_modules/"+name || path.startsWith("node_modules/"+name+"/")) delete lock.packages[path];
+  }
+  mkdirSync(root+"src/lib/email",{recursive:true});
+  save("src/db/schema.ts",'export * from "@tgoliveira/secure-auth/drizzle/schema";\nexport * from "./blog-schema";\n');
+  save("src/lib/env.ts",read("src/lib/env.ts").replace(/export type EmailProviderName = .*;/,'export type EmailProviderName = "outpost-server";')
+    .replace(/export function readResendApiKey[^}]+}/,""));
+}
 save("package.json",encode(pkg));
 save("package-lock.json",encode(lock));
 const dest="src/outpost/";
@@ -56,7 +74,7 @@ for (const path of ["src/app/layout.tsx","src/modules/public/blog-config.ts","sr
   save(path,read(path).replaceAll("PostForge","Outpost").replaceAll("Markdown-based blog publishing platform","Transactional email for PostgreSQL and Node.js").replace('appSlug: "postforge"','appSlug: "outpost"'));
 }
 // The template's console provider logs auth email contents. Disable delivery until configured.
-save("src/lib/email/dev-email-provider.ts",`import type { EmailProvider } from "@tgoliveira/secure-auth/email";
+if (!portal) save("src/lib/email/dev-email-provider.ts",`import type { EmailProvider } from "@tgoliveira/secure-auth/email";
 export const devEmailProvider: EmailProvider = {
   async send() { throw new Error("Email delivery disabled"); }
 };
@@ -114,7 +132,7 @@ if (!editorial) {
       '    ...Object.keys(pages).map(slug => ({ url: baseUrl + "/" + slug, changeFrequency: "monthly" as const, priority: 0.5 })),'));
   }
   save("vercel.json",encode({
-    ...(portal ? {crons: [{path:"/api/cron/outpost",schedule:"*/30 * * * *"}]} : {}),
+
     framework: "nextjs", regions: ["gru1"],
     installCommand: "npm ci --ignore-scripts", buildCommand: "npm run build && node check-routes.mjs"
   }));
@@ -127,11 +145,13 @@ if (!editorial) {
 if (portal) {
   const { configureAuth } = await import("./portal-auth.mjs");
   await configureAuth(root);
+  for (const file of ["server-mail.ts", "identity-intent.ts"])
+    copyFileSync(file,root+"src/lib/email/"+file);
   save("next.config.ts", read("next.config.ts").replace("  turbopack:", "  experimental: { authInterrupts: true },\n  turbopack:"));
   save(dest+"Showcase.tsx",read(dest+"Showcase.tsx").replace("</footer>",
     '<a href="/login">Sign in</a><a href="/register">Create account</a></footer>'));
   save("check-routes.mjs", read("check-routes.mjs")
-    .replace("const routes = [", "const routes = [..." + readFileSync("portal-routes.json","utf8") + ",")
+    .replace("const routes = [", "const routes = [..." + encode(JSON.parse(readFileSync("portal-routes.json","utf8"))) + ",")
     .replace("reader allowlist","portal allowlist"));
 }
 

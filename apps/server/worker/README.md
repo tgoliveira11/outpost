@@ -10,6 +10,15 @@ POST /api/decision accepts only application/json containing claim and proof, wit
 
 The Worker forwards the claim and Server proof to the fixed Broker workload endpoint with a fresh nonce and a separate Worker OIDC proof bound to that entire request. The Broker owns the authoritative decision and replay records. A regular decision makes one call. A Server-signed exercise sends the same request concurrently twice, requires one decision and one request conflict, then requires a lease conflict for a fresh nonce. Invalid, stale, repeated or inconclusive requests fail closed. An uncertain network result may have consumed the binding. Reconcile against the audit before considering another lease.
 
-Only the revision, authorization boolean, disabled delivery state and applicable exercise outcomes are returned. Never log proof tokens or request bodies. The Worker has no decryption, provider credentials, database connection or dispatch scheduler.
+Only the revision, authorization boolean, disabled delivery state and applicable exercise outcomes are returned. Never log proof tokens or request bodies. The policy decision route never schedules mail or returns plaintext.
 
 Use the repository checkout with project root `apps/server/worker`, Node 26, Other framework and public output. Source access outside this directory is disabled. Git previews remain enabled. The checked-in configuration disables automatic deployments from main once merged. Keep the production deployment pin exclusive to production. Never inherit the portal environment.
+
+
+## Showcase delivery
+
+The independent showcase consumer uses a dedicated outpost_mail_worker connection with EXECUTE on showcase_claim only. GET /api/showcase requires the production cron secret. Each invocation leases at most one eligible ordinary message. A separate operator POST selects a single message ID and requires a different credential. The regular schedule excludes manual validation. Each claim is fenced for at most 85 seconds. Lost responses require operator reconciliation.
+
+The Server validates the pinned Worker deployment and signs the row, namespace, active key, policy revision, binding, snapshot digest and deadline. The Broker validates both OIDC proofs under its policy lock, consumes the binding and returns the opened payload to this Worker. Relay the opaque base64 string only to the authenticated Server over TLS. The Server verifies the payload digest with the Broker, consumes confirmation, checks the recipient, intent, lease, manual permission and suppression, renders the template and sends using its existing Resend credential. Neither the Worker nor the showcase receives that credential. A receipt indicates acceptance only. Never retry a held or uncertain delivery automatically.
+
+Deploy the Server first, then set SERVER_DEPLOYMENT_ID on the Worker. Pin both IDs in outpost_leases.showcase_release and on the Broker through SERVICE_RELEASE_SERVER and SERVICE_RELEASE_WORKER. Set the Broker project root to service-keys and stage only that directory under a clean parent. Confirm API functions are present before promotion. Global policy health remains decision-only.

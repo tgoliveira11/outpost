@@ -1,5 +1,7 @@
 # Server message storage and isolated custody
 
+**Follow-up after PR #44.** [B16 reopened for showcase delivery](SHOWCASE-CUTOVER.md). The later owner decision replaces the prior cancellation and two-person requirement with two independent credentials controlled by one owner. Earlier records below are historical.
+
 ## Mandatory storage rule
 
 The centralized Server uses the published Outpost 2.1.1 ML-KEM-768 adapter with HKDF-SHA-256 and AES-256-GCM. See [ADR 0010](../../adr/0010-ml-kem-768-at-rest.md) and [FIPS 203](https://csrc.nist.gov/pubs/fips/203/final). No Standalone configuration changes are included.

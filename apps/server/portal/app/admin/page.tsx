@@ -1,3 +1,5 @@
+import { issuance } from "@/lib/machine-keys";
+import { enabled } from "@/lib/showcase-host";
 import { storageStatus } from "../../runtime/src/seal.mjs";
 import { redirect } from "next/navigation";
 import { requireOwner } from "@/lib/secure";
@@ -22,11 +24,12 @@ export default async function Admin() {
     <p>Your email and second factor are verified.</p>
     <a href="/admin/overview">View access overview</a> · <a href="/admin/operations">Operations</a>
     <dl>
-      <dt>Central messaging</dt><dd>Disabled</dd>
+      <dt>General messaging</dt><dd>Disabled</dd>
+      <dt>Showcase admission</dt><dd>{enabled()?"Configured":"Disabled"}</dd>
       <dt>Message storage</dt><dd>{storageStatus() === "ml-kem-768" ? "ML-KEM-768" : "Blocked"}</dd>
-      <dt>API key issuance</dt><dd>Disabled</dd>
+      <dt>Machine key issuance</dt><dd>{issuance()?"Showcase only":"Disabled"}</dd>
     </dl>
-    <a href="/admin/mcp-clients">Manage MCP clients</a>
+    <a href="/admin/machine-keys">Manage machine keys</a> · <a href="/admin/mcp-clients">Manage MCP clients</a>
     <ServiceVault initial={vault} proof={issueProof(verified, vaultPurpose)} />
     <h2>G2 validation keys</h2>
     {!keys ? <p role="alert">Key list unavailable. <a href="/admin">Reload</a></p>

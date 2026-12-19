@@ -25,7 +25,7 @@ For concurrency use actual PostgreSQL with two independent pools, transaction re
 |T13|Match attestation, tag and archive then show disabled or missing flags deny without local fallback|[Passed release and independent guard checks](G2-STATUS.md)|
 |T14|Require state-free duplicate receipts. Deny each wrong scope, sender, tenant and expired binding including admin-as-sender|[Passed message scope and incident replay checks](G2-STATUS.md)|
 |T15|Benchmark prescribed matrix, reject revoked secrets immediately and confirm no password changes|[Rotation, revocation and rollups passed, comparison deferred](G2-STATUS.md)|
-|T16|Take mail offline, recover with dual control, verify no decrypt grant on API and test prior key restore|[Canceled by owner, recovery unverified](G2-STATUS.md)|
+|T16|Take mail offline, recover with two independent owner credentials, verify no decrypt grant on API and test prior key restore|[Reopened · production recovery unverified](SHOWCASE-CUTOVER.md)|
 |T17|Pass raw API-1/2 with suppressed, expired, malformed and unauthorized input|[HTTPS passed locally, API-1/2 gaps](G3-STATUS.md)|
 |T18|Pass API-3 including cancellation and identical retry bytes|[Installed SDK and Edge preflight passed](G3-STATUS.md)|
 |T19|Roll back local change then simulate lost 202 and verify one sealed committed snapshot by stable key|[Atomic rollback and lost 202 passed](G3-STATUS.md)|

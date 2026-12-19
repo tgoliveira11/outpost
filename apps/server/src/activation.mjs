@@ -22,3 +22,13 @@ export function requireApiKeys(apiKeysEnabled) {
 export function requirePublishedKeys(apiKeyService) {
   if (apiKeyService?.isEnabled?.() !== true) refuse("service");
 }
+
+// This exception grants no general API access. Recovery evidence is pinned
+// by the release operator and removed on rollback or key rotation.
+export function showcaseActivation(keyId) {
+  return process.env.VERCEL_ENV === "production" &&
+    process.env.VERCEL_PROJECT_ID === "prj_0zkKIErG8DPoqUAqwQsy564kKST3" &&
+    process.env.OUTPOST_SHOWCASE_MAIL === "enabled" &&
+    typeof keyId === "string" && /^v[1-9]\d*-[a-f0-9]{64}$/.test(keyId) &&
+    process.env.SHOWCASE_RECOVERY_KEY_ID === keyId;
+}

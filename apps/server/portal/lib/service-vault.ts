@@ -74,3 +74,8 @@ export async function decisionRevision() {
   const state = await requestBroker({action:"revision",nonce:randomUUID()});
   return z.strictObject({revision:z.int().nonnegative(), delivery:z.literal(false)}).parse(state).revision;
 }
+
+export async function confirmShowcase(binding:string,revision:number,payloadDigest:string) {
+  const result=await requestBroker({action:"confirm-showcase",nonce:randomUUID(),binding,revision,payloadDigest});
+  z.strictObject({confirmed:z.literal(true),revision:z.literal(revision)}).parse(result);
+}

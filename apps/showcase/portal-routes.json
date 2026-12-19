@@ -46,7 +46,6 @@
   "/api/auth/reset-password/route",
   "/api/auth/verify-email/confirm/route",
   "/api/auth/verify-email/resend/route",
-  "/api/cron/outpost/route",
   "/check-email/page",
   "/forgot-password/page",
   "/login/2fa/page",
