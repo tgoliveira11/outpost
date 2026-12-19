@@ -9,10 +9,10 @@ export async function reservePolicy(db: Pick<Connection,"query">, messageId:stri
   await db.query("select op.claim_policy($1,$2)",[messageId,digest]);
 }
 
-export async function requestPolicy(ticket:Buffer) {
+export async function requestPolicy(ticket:Buffer, signal?:AbortSignal) {
   if (ticket.length !== 32) throw Error("Invalid ticket");
   return fetch("https://outpost-server.vercel.app/api/message-policy", {
-    method:"POST",redirect:"error",cache:"no-store",signal:AbortSignal.timeout(58000),
+    method:"POST",redirect:"error",cache:"no-store",signal:signal ?? AbortSignal.timeout(58000),
     headers:{Authorization:"Bearer "+ticket.toString("hex")}
   });
 }
