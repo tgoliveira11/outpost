@@ -1,17 +1,26 @@
 {
   "id": "gate-closed",
-  "version": 1,
-  "variables": {"gate": {"type": "string", "maxLength": 12}},
+  "version": 2,
+  "variables": {
+    "gate": {
+      "type": "string",
+      "maxLength": 12
+    },
+    "next": {
+      "type": "string",
+      "maxLength": 12
+    }
+  },
   "locales": {
     "en": {
       "subject": "Outpost · {{gate}} closed",
-      "text": "The owner closed {{gate}} and deferred the remaining checks. Message delivery remains disabled.",
-      "html": "<p>The owner closed <strong>{{gate}}</strong> and deferred the remaining checks.</p><p>Message delivery remains disabled.</p>"
+      "text": "The owner closed {{gate}} and deferred the remaining checks. Message delivery remains disabled. Work continues on {{next}}.",
+      "html": "<p>The owner closed <strong>{{gate}}</strong> and deferred the remaining checks.</p><p>Message delivery remains disabled.</p><p>Work continues on {{next}}.</p>"
     },
     "pt-BR": {
       "subject": "Outpost · {{gate}} encerrado",
-      "text": "O responsável encerrou o {{gate}} e adiou as verificações restantes. O envio de mensagens continua desativado.",
-      "html": "<p>O responsável encerrou o <strong>{{gate}}</strong> e adiou as verificações restantes.</p><p>O envio de mensagens continua desativado.</p>"
+      "text": "O responsável encerrou o {{gate}} e adiou as verificações restantes. O envio de mensagens continua desativado. O trabalho continua no {{next}}.",
+      "html": "<p>O responsável encerrou o <strong>{{gate}}</strong> e adiou as verificações restantes.</p><p>O envio de mensagens continua desativado.</p><p>O trabalho continua no {{next}}.</p>"
     }
   }
 }
