@@ -1,6 +1,6 @@
 # D04 · Outpost Server data plane
 
-**Proposed** for Server v0.4, with template capabilities gated to v0.6–0.7. [OpenAPI 3.1 draft](contracts/openapi.json) and [synthetic examples](contracts/examples.json) describe a new service. No live endpoint or client package. Server release numbers and the wire prefix evolve independently. Freeze the wire contract at Server v1.0 after consumer tests. Until then pin a draft per release and block incompatible clients. Thereafter additive optional response fields require tolerant readers and a contract diff. Breaking inputs, error semantics or state changes require a new major path and overlap through migration.
+**Proposed** for Server v0.4, with template capabilities gated to v0.6–0.7. [OpenAPI 3.1 draft](contracts/openapi.json) and [synthetic examples](contracts/examples.json) describe a new service. [Local HTTPS and the private installed SDK](G3-STATUS.md) passed scoped checks. No public messaging endpoint or published SDK. Server release numbers and the wire prefix evolve independently. Freeze the wire contract at Server v1.0 after consumer tests. Until then pin a draft per release and block incompatible clients. Thereafter additive optional response fields require tolerant readers and a contract diff. Breaking inputs, error semantics or state changes require a new major path and overlap through migration.
 
 ## Boundary and operations
 
@@ -81,3 +81,11 @@ The central policy rejects an already prohibited destination at admission with g
 ### Client conformance example
 
 For the synthetic raw input in contracts/examples.json, use POST /v1/messages with a server-supplied bearer, application/json and Idempotency-Key event_0001 in a fresh namespace. On 202 persist messageId. On lost reply repeat the same bytes and key. A 200 duplicate lacks state. Only use GET with messages:read. Use another occurrence for the template example. The examples in the MCP fixture are independent scenarios, not a sequence sharing one live namespace. A stub fetch test must demonstrate no cross-origin redirect, one stable client correlationId across retries, a distinct server trace per attempt and a new correlationId for independent operations and identical server error decoding on Node and Edge.
+
+## Registered admission status
+
+The private adapter accepts pinned templates under a digest-bound policy. [G5 evidence](G5-STATUS.md) records the remaining checks before public activation.
+
+## Private publisher
+
+PUT /v1/templates requires both proof headers in the OpenAPI draft and a dedicated Secure Auth bearer. [Admission details](../../../apps/server/provenance/B29.md) define the trust pins and signed audience. The endpoint remains unmounted.

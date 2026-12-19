@@ -3,7 +3,7 @@ import { bind, type Connection } from "./transaction.ts";
 
 import type { Principal } from "./secure-auth.ts";
 
-export type Intent = { sender: string; command: Command; reason?: "incident" | "operator_retry" };
+export type Intent = { requireApproval?: true; sender: string; command: Command; reason?: "incident" | "operator_retry" };
 const scopes = new Set(["messages:send","messages:read","messages:replay","suppressions:read",
   "suppressions:write","templates:read","templates:preview","templates:publish","metrics:read","admin:manage"]);
 const present = (s: unknown): s is string => typeof s === "string" && s.trim().length > 0;
@@ -17,7 +17,7 @@ const present = (s: unknown): s is string => typeof s === "string" && s.trim().l
  */
 export function boundAdmission(db: Connection, p: Principal, keys: Keys, audience: string) {
   async function run<T>(scope: string, sender: string,
-    action: (grant: Grant, check: (recipient: unknown, template: unknown, existing?: boolean) => void) => Promise<T>) {
+    action: (grant: Grant, check: (recipient: unknown, template: unknown, existing?: boolean) => void, policy: Record<string,unknown>) => Promise<T>) {
     if (p?.enabled !== true || p.active !== true || !present(audience) || p.audience !== audience ||
         ![p.keyId,p.serviceAccountId,p.namespace,p.tenantId,p.applicationId,p.environment,p.grantRevision].every(present) ||
         !Number.isSafeInteger(p.expiresAt) || p.expiresAt <= Date.now()) throw new Error("unauthorized");
@@ -45,7 +45,7 @@ export function boundAdmission(db: Connection, p: Principal, keys: Keys, audienc
           !(template === null || present(template)) || template !== policy.templateDigest)
         throw new Error(existing ? "not_found" : "forbidden");
     };
-    const result = await action(grant, check);
+    const result = await action(grant, check, policy);
     if (Math.min(p.expiresAt, Number(policy.expiresAt)) <= Date.now()) throw new Error("unauthorized");
     return result;
   }
@@ -66,11 +66,30 @@ export function boundAdmission(db: Connection, p: Principal, keys: Keys, audienc
       return { messageId: id, state: r.state };
     }),
     submit: (intent: Intent) => {
-      const { command: c, sender, reason } = intent;
-      return run("messages:" + c.operation, sender, async (g,check) => {
+      const { sender } = intent;
+      let { command: c, reason } = intent;
+      return run("messages:" + c.operation, sender, async (g,check,policy) => {
+        // Managed mutations must pass through the independent review gateway.
+        if (p.audience === "outpost-mcp" || policy.humanReview === true || policy.agentManaged === true) throw Error("forbidden");
         if (c.operation === "send") {
+          // The authenticated grant selects the exact digest. Clients supply only coordinates.
+          const digest = policy.templateDigest;
+          if (c.prepared.registered) {
+            if (typeof digest !== "string" || !/^[0-9a-f]{64}$/.test(digest)) throw new Error("forbidden");
+            const links = policy.approvedTemplateLinks ?? [];
+            if (!Array.isArray(links) || !links.every(link => typeof link === "string")) throw new Error("forbidden");
+            c = {...c, prepared:{...c.prepared, templateDigest:digest, approvedTemplateLinks:[...links]}};
+          } else if (c.prepared.templateDigest !== undefined) throw new Error("forbidden");
           check(c.prepared.recipientMac,c.prepared.templateDigest ?? null);
         } else {
+          if (intent.requireApproval) {
+            const a = policy.replayApproval as Record<string,unknown> | undefined;
+            if (!a || a.target !== c.target || a.key !== c.key || !g.permits(c.target) ||
+                !Number.isSafeInteger(a.generation) || Number(a.generation) < 1 ||
+                (a.reason !== "incident" && a.reason !== "operator_retry")) throw new Error("not_found");
+            reason = a.reason;
+            c = {...c, clearedGeneration: Number(a.generation)};
+          }
           if (reason !== "incident" && reason !== "operator_retry") throw new Error("forbidden");
           if (!g.permits(c.target)) throw new Error("not_found");
           const r = await resource(g,c.target);

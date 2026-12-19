@@ -2,9 +2,27 @@ export const github = 'https://github.com/tgoliveira11/outpost'
 export const tag = github + '/blob/v2.1.1/'
 export const npm = 'https://registry.npmjs.org/@tgoliveira/outpost/2.1.1'
 const doc = (slug: string, title: string) => `<a href="${tag}docs/${slug}.md">${title} ↗</a>`
+export const origin = "https://outpost.tgoliveira11.tech"
+export const example = `import { createOutpost } from "@tgoliveira/outpost";
+import { FakeEmailProvider, inMemoryRepositories }
+  from "@tgoliveira/outpost/testing";
+
+const client = createOutpost({
+  repositories: inMemoryRepositories(),
+  providers: [new FakeEmailProvider()],
+  recipientHmacKey: "local-test-example-only",
+});
+await client.send({
+  idempotencyKey: "receipt-order-42",
+  to: "customer@example.com",
+  subject: "Order received",
+  html: "Thanks for your order.",
+});
+console.log(await client.tickSend());`
 export const pages = {
   start: ['Quickstart', 'Queue your first email', 'Install Outpost and connect PostgreSQL and a worker.',
   `<h2>Install the standalone release</h2><pre>npm install @tgoliveira/outpost@2.1.1</pre>
+  <h2>Try a local dispatch</h2><p>Use Node.js ≥18.17. Save this as receipt.mjs and run node receipt.mjs. The test provider accepts one message in memory. No email leaves your machine.</p><pre><code>${example}</code></pre>
   <h2>Connect PostgreSQL</h2><p>Use a stable recipient HMAC key from your secret manager. Select <a href="/security">encryption</a> before storing sensitive content.</p>
   <p>Install drizzle-orm ≥0.45.2 and your database driver. Generate and apply migrations from outpostSchema before traffic. For an existing installation, check the webhook identity and agent action migrations in the ${doc('database','database guide')}.</p>
   <p>Inside your business transaction, pass createDrizzleSendScope(tx) to sendWithin as the second argument. A rollback then removes the order and receipt together.</p>
@@ -45,8 +63,10 @@ GET DELETE /suppressions/:hash
 POST       /webhooks/:provider</pre>
   <p>New messages return 202, duplicates return 200. Reject unverified events. Check the HTTP error mapping in your installed build. Signed ignored events can return 200 without a lifecycle transition.</p>${doc('api','API contract')}`],
   community: ['Community','Build with Outpost','This guide covers the shipped standalone npm release 2.1.1 under the MIT license.',
-  `<h2>Can I run without a worker?</h2><p>Enqueue works independently. Delivery needs a polling worker or scheduled tick.</p><h2>Does a successful send guarantee delivery?</h2><p>No. Enqueue, provider acceptance and delivery are separate. Review <a href="/providers/">provider limits</a>.</p>
-  <h2>Project links</h2><ul>${[['npm release metadata (JSON)',npm],['Changelog',tag+'CHANGELOG.md'],['License',tag+'LICENSE'],['Contributing',tag+'CONTRIBUTING.md'],['Security reporting',tag+'SECURITY.md'],['Roadmap','/roadmap/']].map(([label,url])=>`<li><a href="${url}">${label}</a></li>`).join('')}</ul>`],
-  roadmap: ['Roadmap','Outpost Server is in development','The initial storage layer passed review (G1). Shared operations, remote enqueue and remote agent approvals are planned. No Server release is available. Standalone users have nothing to migrate.',
-  `<h2>Identity and credentials</h2><p>Work is underway to integrate the published Secure Auth package with isolated Server grants.</p>`]
+  `<h2>Can I run without a worker?</h2><p>Enqueue works independently. Delivery needs a polling worker or scheduled tick.</p><h2>Does a successful send guarantee delivery?</h2><p>No. Enqueue, provider acceptance and delivery are separate. Review <a href="/providers">provider limits</a>.</p>
+  <h2>Project links</h2><ul>${[['npm release metadata (JSON)',npm],['Changelog',tag+'CHANGELOG.md'],['License',tag+'LICENSE'],['Contributing',tag+'CONTRIBUTING.md'],['Security reporting',tag+'SECURITY.md'],['Roadmap','/roadmap']].map(([label,url])=>`<li><a href="${url}">${label}</a></li>`).join('')}</ul>`],
+  roadmap: ['Roadmap','Outpost Server is in development','Standalone 2.1.1 is available today. Outpost Server remains private. Its health endpoint does not accept messages.',
+  `<h2>Shipped · Standalone</h2><p>Run Outpost in the application that owns the business transaction. Write the order and email together. Your application owns database access, provider credentials and worker recovery.</p>
+  <h2>Planned · Shared delivery</h2><p>A remote service cannot join your local transaction. The planned flow starts with a durable local record. A relay forwards it to a shared queue using a stable event key. If the service is unavailable, pending work stays local for retry. A shared outage can delay several projects.</p>
+  <h2>Private preview · Project access</h2><p>The private implementation lets administrators manage MCP machine keys per project. Central messaging and remote MCP are disabled. No Server release or migration is available.</p>`]
 } as const

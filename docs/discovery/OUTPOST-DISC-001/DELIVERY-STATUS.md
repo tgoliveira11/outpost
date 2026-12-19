@@ -13,10 +13,21 @@ The owner approved G0 and authorized Codex development of the 44-story roadmap a
 |B13–B14|Passed|[Release, independent guards, scoped message authorization and incident replay](G2-STATUS.md) passed. Production message admission remains closed.|
 |B15|[G2 closed with follow-up](G2-STATUS.md#follow-up-g2-t15)|[Usage aggregation and lifecycle](../../../apps/server/provenance/B15.md) passed development rollback checks. Comparative performance remains unverified.|
 |B16|Canceled by owner|Historical [owner MFA](G2-STATUS.md) and [Vault controls](SERVER-KEY-CUSTODY.md) remain in place. Recovery remains unverified.|
-|B17–B38|Queued by gate|[B20 partial evidence](SERVER-KEY-CUSTODY.md#ordinary-queue-and-failure-recovery) covers ordinary Worker recovery before dispatch. G2 cleared the way for G3 development.|
-|B39|Portal live|[Showcase](https://outpost.tgoliveira11.tech) on Vercel with Cloudflare DNS. [PostForge publisher](../../../apps/showcase/README.md) sign-in confirmed. Embedded Outpost recorded Resend acceptance. Editorial publication and rollback checks remain open.|
-|B40|Queued|Final release checks after dependencies.|
-|B41–B44|Conditional|Separate decision per extension.|
+|B17–B18|[G3 closed with deferred checks](G3-STATUS.md)|Local raw HTTPS, installed SDK and Edge preflight passed. Full deployed parity remains open.|
+|B19|T19 passed in isolation|[Atomic rollback and lost 202](G3-STATUS.md#execution-record) passed using the encrypted host ledger.|
+|B20–B21|Implemented, partial evidence|[Queue and retention](G3-STATUS.md) passed bounded pre-dispatch checks and erasure replay on a temporary copy. Provider and independent backup exercises remain open.|
+|B22–B25|[G4 closed with deferred checks](G4-STATUS.md)|Scoped controls, distributed routing, metrics and isolated rollback implemented. Active grants, traffic, positive alerts and independent recovery remain unverified.|
+|B26–B27|[G5 closed with deferred checks](G5-STATUS.md)|Private registry and registered rendering. Acceptance remains partial.|
+|B28–B29|[G6 closed with deferred checks](G6-STATUS.md)|Compiler and protected publisher implemented. Live provenance pending.|
+|B30–B31|[G7 closed with deferred checks](G7-STATUS.md)|Local wake recovery passed. Full capacity trials remain open.|
+|B32–B37|[G8 closed with deferred checks](G8-STATUS.md)|Synthetic fault checks, MCP compatibility, approval and project key lifecycle tested locally.|
+|B38|G9 closed · Distribution locally exercised|[G9 evidence and remaining work](G9-STATUS.md)|
+|B39|G9 closed · Portal promoted with metrics deferred|[G9 evidence and remaining work](G9-STATUS.md)|
+|B40|G9 closed · Local restore exercised|[G9 evidence and remaining work](G9-STATUS.md)|
+|B41|G10 closed|[Publisher federation deferred](G10-STATUS.md)|
+|B42|G10 closed|[Inline declined](G10-STATUS.md)|
+|B43|G10 closed|[Advanced MCP and four channels deferred](G10-STATUS.md)|
+|B44|G10 closed|[Draft automation deferred](G10-STATUS.md)|
 
 ## Historical G1 verification and exceptions
 

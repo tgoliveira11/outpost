@@ -20,11 +20,13 @@ export default async function Admin() {
   return <>
     <h1>Server access</h1>
     <p>Your email and second factor are verified.</p>
+    <a href="/admin/overview">View access overview</a> · <a href="/admin/operations">Operations</a>
     <dl>
       <dt>Central messaging</dt><dd>Disabled</dd>
       <dt>Message storage</dt><dd>{storageStatus() === "ml-kem-768" ? "ML-KEM-768" : "Blocked"}</dd>
       <dt>API key issuance</dt><dd>Disabled</dd>
     </dl>
+    <a href="/admin/mcp-clients">Manage MCP clients</a>
     <ServiceVault initial={vault} proof={issueProof(verified, vaultPurpose)} />
     <h2>G2 validation keys</h2>
     {!keys ? <p role="alert">Key list unavailable. <a href="/admin">Reload</a></p>

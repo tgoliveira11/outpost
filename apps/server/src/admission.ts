@@ -1,3 +1,4 @@
+import { messageResponse } from "./message-responses.ts";
 import type { Keys } from "./commands.ts";
 import { boundAdmission, type Intent } from "./bound-admission.ts";
 import { secureAuthAuthority } from "./secure-auth.ts";
@@ -29,9 +30,14 @@ export function centralAdmission(host: Host) {
       return result;
     });
   }
+  const status = (t: Transport, sender: string, id: string) => run(t, port => port.status(sender, id));
+  const submit = (t: Transport, intent: Intent) => run(t, port => port.submit(intent));
   return {
     flushUsage: authority.flushUsage,
-    status: (t: Transport, sender: string, id: string) => run(t, port => port.status(sender, id)),
-    submit: (t: Transport, intent: Intent) => run(t, port => port.submit(intent)),
+    status, submit,
+    statusResponse: (t: Transport, sender: string, id: string, correlation?: string) =>
+      messageResponse({ kind: "status", read: () => status(t, sender, id) }, correlation),
+    submitResponse: (t: Transport, intent: Intent) =>
+      messageResponse({ kind: "write", commit: () => submit(t, intent) }, intent.command.correlation),
   };
 }

@@ -1,6 +1,13 @@
 {
-  "framework":"nextjs",
-  "regions":["gru1"],
-  "installCommand":"npm ci --ignore-scripts",
-  "buildCommand":"npm run build"
+  "framework": "nextjs",
+  "regions": [
+    "gru1"
+  ],
+  "installCommand": "npm ci --ignore-scripts",
+  "buildCommand": "npm run prepare:runtime && npm run build",
+  "git": {
+    "deploymentEnabled": {
+      "main": false
+    }
+  }
 }

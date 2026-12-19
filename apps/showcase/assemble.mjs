@@ -134,3 +134,22 @@ if (portal) {
     .replace("const routes = [", "const routes = [..." + readFileSync("portal-routes.json","utf8") + ",")
     .replace("reader allowlist","portal allowlist"));
 }
+
+if (!editorial) {
+  const settings = "src/modules/public/blog-config.ts";
+  save(settings, read(settings)
+    .replace(/  const publicOrigin = \[[\s\S]*?\.find\(.*?;\n/, "")
+    .replace('import { parsePublicHttpUrl } from "./site-origin";', 'import { origin } from "@/outpost/guides";')
+    .replace("baseUrl: publicOrigin ? new URL(publicOrigin).origin : DEFAULT_CONFIG.baseUrl,", "baseUrl: origin,")
+    .replace(/    language: readSettingOrEnv.*$/m, '    language: "en",'));
+  const discovery = "src/modules/public/ai-discovery.ts";
+  if (!read(discovery).includes("@/outpost/guides")) {
+    save(discovery, 'import { pages as guides } from "@/outpost/guides";\n'+read(discovery)
+      .replace('["Home", "/"],', '["Home", "/"],\n    ...Object.entries(guides).map(([slug, [label]]) => ["Outpost Standalone 2.1.1 · " + label, "/" + slug] as const),'));
+  }
+  const next = read("next.config.ts");
+  if (!next.includes("X-Robots-Tag")) save("next.config.ts", next.replace(
+    "headers: getSecurityHeaders()",
+    'headers: [...getSecurityHeaders(), ...(process.env.VERCEL_ENV === "preview" ? [{key: "X-Robots-Tag", value: "noindex, nofollow"}] : [])]'
+  ));
+}

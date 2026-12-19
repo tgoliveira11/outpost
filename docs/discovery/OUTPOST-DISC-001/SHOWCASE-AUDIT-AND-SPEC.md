@@ -45,3 +45,5 @@ The [showcase](../../../apps/showcase/README.md) has an independent build and Ve
 1. After approval, build the standalone pages first. Mark unreleased Server capabilities as planned. Validate the public reader build against the published package and run WEB-1 through WEB-4 on an isolated preview.
 2. Use English for all text, alt text, examples and metadata. Set canonical URLs and sitemap entries to https://outpost.tgoliveira11.tech, prevent preview indexing and check links, redirects and TLS. Verify the intended hostname and DNS ownership before any separately authorized binding. Preserve existing application aliases.
 3. Require explicit approval for production promotion. Check homepage, quickstarts, sitemap and an intentional 404 after publication. Roll back to the last reviewed artifact on failure. For the first publication, withdraw only the new site under operator approval if no prior build exists. Record release SHA and verification in the repository.
+
+See [G9 qualification evidence and remaining checks](G9-STATUS.md).

@@ -51,3 +51,23 @@ Consumed tickets and provider attempts require reconciliation. A failed row with
 ## B15 telemetry
 
 [022.sql](022.sql) was exercised only in a rolled-back development transaction. It has no persistent deployment. Apply once after 021 in an owner transaction only after rollout approval. See [B15](../provenance/B15.md) for privileges, flush ownership, retention and limitations.
+
+## G3 development migrations
+
+Apply 022, 023 and 024 in order after 021 in an approved owner transaction. The [queue and retention contract](../provenance/b20-b21.md) requires these schema changes before running the new code. Only disposable Neon children received them. No persistent deployment is authorized. The relay schema is a host concern and must remain isolated from runtime Server credentials.
+
+## G4 development migrations
+
+Apply 025, 026 and 027 after 024 in an approved owner transaction only. The operations panel, routing triggers and metrics require these migrations. No default grants, routes or budgets are seeded. See [G4 evidence](../../../docs/discovery/OUTPOST-DISC-001/G4-STATUS.md) for the disposable branch checks and the limits of rollback.
+
+## G5 development migration
+
+Apply 028 after 027 in one owner transaction on an approved isolated copy. Keep op_template_ci without members. The migration also replaces the 019 consume function to check quarantine before ticket consumption. See [registry controls](../provenance/B26.md).
+
+## G7 optional wake migration
+
+Apply [030](030.sql) after 028 in one owner transaction. No 029 database migration is required. Only a disposable local installation has been exercised. See [B30](../provenance/B30.md) before enabling any loop.
+
+## G8 private migrations
+
+Apply [034](034.sql) and [035](035.sql) after 030 in separate owner transactions on a disposable installation. Only the private review flow writes the review table. The MCP management flag defaults to false. Review the [key boundaries](../provenance/MCP-KEYS.md) before activation. No hosted installation has been migrated for G8.

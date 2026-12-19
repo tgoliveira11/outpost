@@ -64,3 +64,9 @@ Bind each sensitive sender grant and namespace to a pre-approved host resolver i
 3. The last local check and an external send cannot be atomic. Revocation before consumption cancels the permit. After consumption a provider call may still complete. Invalidate the old credential in the host transaction regardless of delivery. If the host requires serialization through the provider call, preserve its existing protected dispatch path until equivalent coordination and ambiguous-call handling are proved. Do not enable a weaker cohort.
 
 Test two simultaneous generations and one retry, revoke before authorization, after permit issuance, during provider I/O and before delayed webhook. Drop resolver replies, substitute a foreign revision, replay a consumed permit and expire the lease. Require no provider call on denial or unavailable resolver, no second call on uncertain outcome, one durable command per occurrence and rejection of the replaced token even if mail arrives.
+
+## G8 evidence
+
+See [G8 results](G8-STATUS.md) for the isolated tests and [MCP machine credentials](MCP-SPEC.md) for the updated Server authorization decision. No existing consumer changes are required.
+
+[G10 evaluation B41](G10-STATUS.md) · Publisher federation deferred at G10 closure.

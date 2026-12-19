@@ -41,6 +41,9 @@ figure img{width:100%;height:auto;display:block}
 .docs{display:grid;grid-template-columns:220px minmax(0,730px);gap:6%;padding:72px 0}
 .docs nav{display:flex;flex-direction:column;gap:11px;border-right:1px solid var(--line);font-weight:bold;font-size:16px}
 article{overflow-wrap:anywhere}
+article a,.release a{text-decoration:underline}
+.release{flex-basis:100%;font:13px/1.6 var(--mono)}
+pre code{white-space:inherit;overflow-wrap:anywhere}
 article h1{font-size:clamp(39px,5vw,63px)}
 article h1+p{font-size:21px}
 article h2{font-size:32px;margin:42px 0 16px;letter-spacing:-.037em}

@@ -13,3 +13,7 @@ Use one synthetic deployment with a controlled fake transport. Compare indexed p
 |Burst and failure|50 per second for 60 seconds, interrupt wake publication and delay provider responses|Backpressure, recovery interval, ambiguous attempts and unmatched ledger entries|
 
 Repeat each case three times with the same pinned build. Report technical limits and variance against [operating objectives](OPERATIONS-AND-RECOVERY.md). Reject changes that lose committed work or weaken isolation. If technical evidence is inconclusive, retain the simplest passing configuration. T06 checks that no financial assumptions enter the roadmap. No managed resource or test environment is authorized by this document.
+
+## G7 evidence
+
+See [local wake recovery and shortened capacity trials](G7-STATUS.md) for the measured boundaries and remaining acceptance criteria.

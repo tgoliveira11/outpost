@@ -1,3 +1,6 @@
+import { resolveTemplate } from "./registry.ts";
+import { renderIsolated } from "./renderer.ts";
+import { routingFailure } from "./routing.ts";
 import { createHmac, randomUUID, timingSafeEqual } from "node:crypto";
 import { sealMessage } from "./seal.mjs";
 import { transaction, type Connection, type Identity, type Pool } from "./transaction.ts";
@@ -16,11 +19,14 @@ export type Grant = Identity & {
   lane: "standard" | "auth";
 };
 type Prepared = {
+  domainMac?: string;
   recipientMac: string;
   accountMac: string;
   expiresAt: Date;
   dueAt?: Date;
+  registered?: boolean;
   templateDigest?: string;
+  approvedTemplateLinks?: readonly string[];
 };
 export type Command = {
   key: string;
@@ -33,7 +39,7 @@ export type Keys = { current: string; get(version: string): Uint8Array | undefin
 export type Receipt = { messageId: string; correlationId: string } &
   ({ state: "queued" } | { deduplicated: true });
 
-function fingerprint(keys: Keys, version: string, ns: string, command: Command) {
+export function fingerprint(keys: Keys, version: string, ns: string, command: Command) {
   const key = keys.get(version);
   if (!key || key.length < 32) throw new Error("unavailable");
   const mac = createHmac("sha256", key);
@@ -54,7 +60,29 @@ async function checkDestination(db: Connection, grant: Grant, recipient: string,
   if (result.rows[0]?.denied !== false) throw new Error("forbidden");
 }
 
-async function createMessage(db: Connection, grant: Grant, id: string, correlation: string, p: Prepared, canonicalRequest: Uint8Array) {
+// Only a newly reserved command needs the registry. The request MAC covers the
+// exact inputs, but the encrypted snapshot contains no variable map or source.
+export async function snapshot(db: Connection, namespace: string, id: string, p: Prepared, request: Uint8Array) {
+  if (!p.registered) {
+    if (p.templateDigest !== undefined) throw new Error("forbidden");
+    return sealMessage(namespace, id, request);
+  }
+  if (!p.templateDigest) throw new Error("forbidden");
+  const {kind, to, senderId, expiresAt, scheduledAt, template} = JSON.parse(new TextDecoder("utf-8",{fatal:true}).decode(request));
+  if (kind !== "template" || !template) throw new Error("invalid");
+  const pin = {id:template.id, version:template.version, locale:template.locale, digest:p.templateDigest};
+  const manifest = await resolveTemplate(db, pin).catch((error: unknown) => {
+    if (error instanceof Error && error.message === "not_found") throw error;
+    throw new Error("unavailable");
+  });
+  const {subject,html,text} = await renderIsolated(manifest, template.vars, p.approvedTemplateLinks);
+  const bytes = Buffer.from(JSON.stringify({kind:"raw", to, senderId, expiresAt, scheduledAt,
+    subject, html, text, resolvedTemplate:pin}));
+  try { return await sealMessage(namespace, id, bytes); }
+  finally { bytes.fill(0); }
+}
+
+async function createMessage(db: Connection, grant: Grant, id: string, correlation: string, p: Prepared, canonicalRequest: Uint8Array, sealed?: object) {
   if (!p.recipientMac || !p.accountMac) {
     throw new Error("invalid");
   }
@@ -62,14 +90,14 @@ async function createMessage(db: Connection, grant: Grant, id: string, correlati
   const inserted = await db.query(
     `INSERT INTO op.messages
        (namespace_id,id,provider,account,purpose,snapshot,recipient_mac,account_mac,
-        policy_revision,sender,lane,state,due_at,expires_at,correlation,template_digest)
+        policy_revision,sender,lane,state,due_at,expires_at,correlation,template_digest,destination_domain_mac)
      SELECT $1,$2,$3,$4,$5,$6::jsonb,$7,$8,$9,$10,$11,'queued',
-            coalesce($12::timestamptz,now()),$13::timestamptz,$14,$15
+            coalesce($12::timestamptz,now()),$13::timestamptz,$14,$15,$16
      WHERE $13::timestamptz > greatest(clock_timestamp(),$12::timestamptz)`,
     [grant.namespace, id, grant.provider, grant.account, grant.purpose,
-      JSON.stringify(await sealMessage(grant.namespace, id, canonicalRequest)),
+      JSON.stringify(sealed ?? await snapshot(db, grant.namespace, id, p, canonicalRequest)),
       p.recipientMac, p.accountMac, grant.policyRevision, grant.sender, grant.lane,
-      p.dueAt ?? null, p.expiresAt, correlation, p.templateDigest ?? null],
+      p.dueAt ?? null, p.expiresAt, correlation, p.templateDigest ?? null, p.domainMac ?? null],
   );
   if (!inserted.rowCount) throw new Error("unprocessable");
 }
@@ -104,11 +132,23 @@ export async function acceptBound(db: Connection, keys: Keys, grant: Grant, comm
   if (!/^[A-Za-z0-9_-]{8,128}$/.test(command.key)) throw new Error("invalid");
   // Keep the sealed bytes and the idempotency MAC on the same immutable input.
   if (command.operation === "send") command = { ...command, canonicalRequest: Buffer.from(command.canonicalRequest), prepared: {...command.prepared} };
+  try { return await reserve(db, keys, grant, command, authorizeReceipt); }
+  finally { if (command.operation === "send") command.canonicalRequest.fill(0); }
+}
+
+// Only a trusted review transaction can supply a presealed, ID-bound snapshot.
+type Reviewed = { id: string; version: string; digest: Buffer; envelope: object };
+export async function commitReviewed(db: Connection, keys: Keys, grant: Grant, command: Command, review: Reviewed) {
+  return reserve(db, keys, grant, command, async () => {throw Error("conflict")}, review);
+}
+
+async function reserve(db: Connection, keys: Keys, grant: Grant, command: Command,
+  authorizeReceipt: (id: string) => Promise<void>, reviewed?: Reviewed): Promise<Receipt> {
   const ns = grant.namespace;
   const target = command.operation === "replay" ? command.target : null;
-  const id = target ?? randomUUID();
-  const version = keys.current;
-  const digest = fingerprint(keys, version, ns, command);
+  const id = target ?? reviewed?.id ?? randomUUID();
+  const version = reviewed?.version ?? keys.current;
+  const digest = reviewed?.digest ?? fingerprint(keys, version, ns, command);
   // The unique constraint waits for concurrent writers. The next statement gets
   // a fresh READ COMMITTED snapshot, including the winner after its commit.
   const reserved = await db.query(
@@ -133,8 +173,14 @@ export async function acceptBound(db: Connection, keys: Keys, grant: Grant, comm
     if (previous.length !== expected.length || !timingSafeEqual(previous, expected)) throw new Error("conflict");
     return { messageId: String(row.message_id), correlationId: String(row.correlation), deduplicated: true };
   }
-  if (command.operation === "send") await createMessage(db, grant, id, command.correlation, command.prepared, command.canonicalRequest);
-  else await requeue(db, grant, id, command.clearedGeneration);
+  try {
+    if (command.operation === "send") await createMessage(db, grant, id, command.correlation, command.prepared, command.canonicalRequest, reviewed?.envelope);
+    else await requeue(db, grant, id, command.clearedGeneration);
+  } catch (error) {
+    const failure = routingFailure(error);
+    if (failure) throw new Error(failure);
+    throw error;
+  }
   const debit = await db.query(
     `UPDATE op.quota SET tokens=tokens-1, updated_at=clock_timestamp()
       WHERE namespace_id=$1 AND bucket='send' AND tokens>0`, [ns]);

@@ -1,0 +1,122 @@
+name: Outpost templates
+on:
+  workflow_call:
+    inputs:
+      source:
+        required: true
+        type: string
+      goldens:
+        required: true
+        type: string
+      previous_sha:
+        type: string
+        default: ''
+      previous_lock:
+        type: string
+        default: ''
+      publish:
+        type: boolean
+        default: false
+    outputs:
+      verified_lock:
+        description: SHA-256 of the complete acknowledged release or empty
+        value: ${{ jobs.publish.outputs.verified_lock }}
+permissions: {}
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    outputs:
+      changed: ${{ steps.plan.outputs.changed }}
+      lock: ${{ steps.digest.outputs.lock }}
+      artifact: ${{ steps.upload.outputs.artifact-id }}
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          repository: tgoliveira11/outpost
+          ref: a784bd3101ef39e77cb4cbb574d3a251eafe34f7
+          path: tools
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38
+        with:
+          node-version: '26.14.0'
+          package-manager-cache: false
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          ref: ${{ github.sha }}
+          path: consumer
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        if: inputs.previous_sha != ''
+        with:
+          ref: ${{ inputs.previous_sha }}
+          path: previous
+          persist-credentials: false
+      - name: Require a dependency-free compiler
+        run: |
+          node --input-type=module <<'NODE'
+          import pkg from './tools/apps/compiler/package.json' with {type:'json'}
+          for(const key of ['dependencies','optionalDependencies','peerDependencies','devDependencies'])
+            if(Object.keys(pkg[key] ?? {}).length) throw Error('Review compiler dependencies before adoption')
+          NODE
+      - name: Compile static inputs without application code
+        env:
+          SOURCE: ${{ inputs.source }}
+          GOLDENS: ${{ inputs.goldens }}
+        run: |
+          env -i "$(command -v node)" tools/apps/compiler/build.mjs "consumer/$SOURCE" "consumer/$GOLDENS" "$GITHUB_SHA" bundle
+      - id: plan
+        env:
+          SOURCE: ${{ inputs.source }}
+          GOLDENS: ${{ inputs.goldens }}
+          BASE: ${{ inputs.previous_sha }}
+          PREVIOUS_LOCK: ${{ inputs.previous_lock }}
+        run: node tools/apps/template-publisher/plan.mjs
+      - id: digest
+        run: |
+          LOCK_HASH=$(sha256sum bundle/lock.json | cut -d' ' -f1)
+          LOCK_HASH="$LOCK_HASH" node tools/apps/template-publisher/publish.mjs verify
+          echo "lock=$LOCK_HASH" >> "$GITHUB_OUTPUT"
+      - id: upload
+        if: inputs.publish && github.event_name == 'push' && github.ref_protected && steps.plan.outputs.changed == 'true'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: templates-${{ steps.digest.outputs.lock }}-${{ github.run_attempt }}
+          path: bundle/
+          if-no-files-found: error
+          retention-days: 1
+  publish:
+    needs: build
+    if: inputs.publish && github.event_name == 'push' && github.ref_protected && needs.build.outputs.changed == 'true'
+    environment: outpost-templates
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      id-token: write
+    outputs:
+      verified_lock: ${{ steps.send.outputs.verified_lock }}
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          repository: tgoliveira11/outpost
+          ref: a784bd3101ef39e77cb4cbb574d3a251eafe34f7
+          path: tools
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38
+        with:
+          node-version: '26.14.0'
+          package-manager-cache: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          artifact-ids: ${{ needs.build.outputs.artifact }}
+          merge-multiple: true
+          path: bundle
+      - id: send
+        env:
+          LOCK_HASH: ${{ needs.build.outputs.lock }}
+          OUTPOST_PUBLISH_KEY: ${{ secrets.OUTPOST_PUBLISH_KEY }}
+        run: node tools/apps/template-publisher/publish.mjs publish

@@ -11,7 +11,7 @@ Never send anyone the password, setup image, enrollment secret, codes, email lin
 
 ## Deployment
 
-Use Node 26. From this directory run `npm ci --ignore-scripts`, `npm run prepare:runtime`, `npm run typecheck` and `npm audit`. The prepare step copies the reviewed health handler and its local dependencies, including the storage indicator into an ignored runtime folder. Vercel builds this directory alone for the outpost-server project. Preserve the existing health route and production database secrets. Run `npm run check:portal` from the parent directory after promotion. Check authenticated behavior separately with the authorized owner. Roll back to the prior health-only deployment if an access boundary fails.
+Use Node 26. From this directory run `npm ci --ignore-scripts`, `npm run prepare:runtime`, `npm run typecheck` and `npm audit`. The prepare step copies the reviewed health handler and its local dependencies, including the storage indicator into an ignored runtime folder. Vercel uses the portal as its project root within the repository. Preserve the existing health route and production database secrets. Run `npm run check:portal` from the parent directory after promotion. Check authenticated behavior separately with the authorized owner. Roll back to the prior health-only deployment if an access boundary fails.
 
 Apply [016](../db/016.sql) once per authorized branch after runtime grants. Use a dedicated outpost_control TLS connection to outpost_server in SERVER_AUTH_DATABASE_URL. The login cannot access the showcase, application messaging, machine credentials or user role updates. The dashboard permission is application-level. Do not grant database administration.
 
@@ -34,3 +34,29 @@ GET /api/vault/health checks the Broker public key internally against the config
 ## Message decision endpoint
 
 POST /api/message-policy is a machine endpoint with a single-use 256-bit bearer ticket, no origin, query parameters or request body. Never place tickets in URLs, retries or logs. The Server consumes the reservation via the scoped database function before asking for the current Service Vault revision. It obtains a Vercel OIDC token for the exact claim and sends it to the pinned Worker origin. The Worker separately authenticates to the Broker. The response is a policy decision only. All successful responses require delivery=false. No API accepts a caller-provided message identity, expiry or exercise flag at the Server.
+
+## G4 owner overview
+
+The read-only [access overview](app/admin/overview/page.tsx) is under /admin/overview in the development branch. It uses the existing MFA-protected owner session, control database and broker status. Recheck the same live session before rendering. No production deployment has been performed for this route. See the [B22 evidence and limitations](../../../docs/discovery/OUTPOST-DISC-001/G4-STATUS.md).
+
+## B22 scoped operations
+
+[Operations](app/admin/operations/page.tsx) at /admin/operations requires a fresh verified owner session and an explicit database grant per application environment. Apply [025](../db/025.sql) in an approved owner transaction after 024. No automatic assignments are created. The application login receives only function execution on this surface. The database owner receives schema usage and execution of a restricted aggregate helper. Keep the portal connection private. The portal verifies signed MFA and the owner allowlist before SQL. Database session identifiers alone do not prove MFA.
+
+Only a separate authorized database operator may provision an expiring assignment. Bind its actor UUID to one immutable namespace, tenant, application and environment. Use read-only scope by default. Revoke the assignment rather than repurposing its ID. The dashboard limits reads to 50 grants, 50 services per grant, ten failed message identifiers and ten recent disable decisions. Policy domains reflect stored policy records. Provider bindings do not imply successful delivery. No content or recipient identifiers are projected.
+
+The [disable endpoint](app/api/control/disable/route.ts) requires same-origin JSON, explicit confirmation, a fixed reason code and a five-minute proof bound to session, assignment, target and expected revision. It only permits disabling an existing service. Enabling a service or issuing credentials requires a separate workflow. The database locks the service before rechecking active operator, MFA enrollment, session and scope under shared locks. A successful disable rotates the service revision via migration 013. The audit insert and update share one transaction. A stale revision returns 409 after the reason and rejected decision commit. Authorization failures deny access without appending operator data. Refresh before retrying an ambiguous result.
+
+Local type checking and the Webpack build covered compilation. T22 still requires live authorized views, revocation during a pending request, a successful disable and a stale rejection with audit readback. No live access, assignment, mutation or deployment follows from these checks.
+
+## MCP machine credentials
+
+The owner can open **Manage MCP clients** from Server access. This development feature stays disabled until both reviewed release activation and central authentication are enabled. No change to the existing G2 credentials is required.
+
+With activation and the scoped database grants in place, select an eligible project, enter a non-sensitive client name and choose only the required scopes. Confirm the project and scopes before issuing. Save the credential directly in the trusted MCP host’s secret manager. The panel clears the display after one minute or dismissal. If creation is uncertain or the credential is lost, reload the list and revoke the affected client before creating another. Expand a client and confirm its ID to revoke it.
+
+The panel uses POST /api/control/mcp-clients for list, create and revoke. Requests require current owner MFA, same-origin JSON and a five-minute session-bound proof. Refresh the page if the proof expires. This endpoint does not accept machine credentials.
+
+### Vercel monorepo settings
+
+Use the repository checkout with project root `apps/server/portal`, Node 26, Next.js and access to parent source files for [runtime preparation](prepare.mjs). The build runs preparation before Next.js. Uploading the portal directory alone cannot supply the parent files. Use a clean checkout. Keep automatic Git deployments from main disabled after merge, allow isolated previews and coordinate the deployment pins with the [Worker](../worker/README.md). Production credentials must stay in their original project and environment.
