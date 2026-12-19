@@ -19,7 +19,8 @@ function digest(token:string) {
 
 export function makePixel(html:string):{html:string,digest:string} {
   const body=/<\/body\s*>/i.exec(html);
-  if(!body || html.includes(pixelPrefix))throw Error("Invalid pixel template");
+  // Publisher templates are image-free. Never add a second image.
+  if(!body || /<img\b/i.test(html))throw Error("Invalid pixel template");
   const nonce=randomBytes(32);
   const token=Buffer.concat([nonce,authenticate(nonce)]).toString("base64url");
   const tag='<img src="'+pixelPrefix+token+'" width="1" height="1" alt="" aria-hidden="true">';

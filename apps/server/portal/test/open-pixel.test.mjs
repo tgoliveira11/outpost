@@ -20,6 +20,9 @@ test("one fresh authenticated pixel leaves links and body markup intact",()=>{
   assert.equal(pixelDigest(token),createHash("sha256").update(token).digest("hex"));
   assert.equal(pixelDigest(token),out.digest);
   assert.throws(()=>makePixel(out.html));
+  assert.throws(()=>makePixel("<body><IMG src='cid:existing'></body>"));
+  const link='<a href="'+pixelPrefix+'">Help</a>';
+  assert.ok(makePixel("<body>"+link+"</body>").html.includes(link));
   assert.throws(()=>makePixel("<p>fragment</p>"));
 });
 
