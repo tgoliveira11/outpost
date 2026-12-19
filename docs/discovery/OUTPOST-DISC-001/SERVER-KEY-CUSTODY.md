@@ -39,7 +39,7 @@ One application owns each instance, key pair and policy database. The Outpost in
 
 The [portal](../../../apps/server/portal/README.md) uses Secure Auth 0.15.0 for fresh owner MFA and CSRF-bound actions. The Broker checks the pinned owner hash and verifies discoverable WebAuthn credentials with user verification on the portal origin. The first registration trusts the MFA portal until the first credential is committed. Further registration requires an existing assertion. Authorization and revocation require separate assertions bound to action, session, policy revision, worker and key. Challenges expire in two minutes. A policy lock serializes successful changes with request consumption and audit. The Broker runtime and database operators remain trusted. A compromised service login can add credentials and modify policy. Protect releases and database access independently.
 
-The [Worker](../../../apps/server/worker/README.md) holds no provider or database credential. Its internal policy inquiry binds the message claim by digest. The Broker cannot independently verify the underlying lease in this release. Policy authorization does not release a key, plaintext or delivery grant. No production message was opened. Recovery, rotation, underlying claim replay protection and dispatch remain gated.
+The [Worker](../../../apps/server/worker/README.md) holds no provider or database credential. Its internal policy inquiry binds the message claim by digest. The initial release used only a Worker assertion. The permanent release now requires independent Server evidence as described below. Policy authorization does not release a key, plaintext or delivery grant. No production message was opened. Recovery, rotation and dispatch remain gated.
 
 ### Production checks
 
@@ -79,4 +79,27 @@ For each lease, one concurrent request succeeded with the expected policy boolea
 
 The signer exited and both original deployments were promoted again. Both temporary validation routes returned 404 on the production aliases. OIDC health, cross-role denials and internal key verification passed after restoration. The final policy was revoked at revision 4.
 
-This establishes policy and replay behavior for the temporary signed exercise only. The development operator attested each lease. The Broker did not independently query a production ledger. Permanent claim verification, replay protection in the dispatch path, recovery and opening remain release prerequisites. No production key was used to open a message.
+This establishes policy and replay behavior for the temporary signed exercise only. The development operator attested each lease. The Broker did not independently query a production ledger. The permanent decision path below supersedes this exercise. Recovery and dispatch remain gated. No production key was used to open a message.
+
+## Permanent message policy
+
+The [Server](../../../apps/server/src/message-policy.ts), [Worker](../../../apps/server/worker/lib/vault.mjs) and [Broker](https://github.com/tgoliveira11/vault-broker/tree/6a8d465d97a251c8a0e13b1940a0051150c45773/service-keys) now enforce one decision per reservation. The Server owns the ledger check. The Broker verifies the Server assertion and Worker identity independently without a Server database login. The Worker cannot choose another namespace, exercise mode or policy version for a signed claim.
+
+1. [019](../../../apps/server/db/019.sql) claims a due row in the caller's scoped namespace, checks both suppression layers and fixes an 85-second maximum lease. A random capability is linked to one message, generation and fence. The Server consumes its digest under lock and requires a current production reservation, the exact deadline and a valid protected envelope. No network request holds the database locks.
+2. The [machine endpoint](../../../apps/server/portal/app/api/message-policy/route.ts) checks the key pin and gets the current policy revision. Its claim includes a digest over the namespace, ID, generation, fence, deadline, encrypted snapshot, key ID and routing context. Vercel signs the claim digest for the dedicated /claim audience. Only the Worker receives this proof. The Worker verifies it before obtaining its own token over the complete decision request.
+3. The Vault verifies both proofs against the production issuer, pinned projects, deployment identities, audiences, request digests and expiry. The policy row lock serializes authorization and revocation. A durable unique binding and request digest are recorded with the decision and audit in one transaction. A repeated request or another nonce for the same binding cannot create a second decision. The key and plaintext stay inaccessible.
+4. Stage the Server first. Pin its ID in Worker SERVER_DEPLOYMENT_ID and set both IDs in Broker SERVICE_CONFIG before promotion. Preserve both ledgers across deployments. Timeouts and unknown outcomes must fail closed. Check the audit before creating another lease. A new lease is a separate decision. No grant survives as permission to deliver.
+
+### Production evidence
+
+The owner authorized three real encrypted confirmations in the [isolated policy lane](../../../apps/server/db/020.sql). The [operator](../../../apps/server/provenance/permanent-policy.mjs) committed each reservation before calling the permanent Server endpoint. Only the database-derived exercise flag enabled the two additional Worker probes.
+
+|Revision|Owner policy|Server ticket reuse|Identical concurrent Worker request|Fresh nonce, same lease|Delivery|
+|---|---|---|---|---|---|
+|4|Revoked|403|409 request|409 lease|Off|
+|5|Authorized by passkey|403|409 request|409 lease|Off|
+|6|Revoked by passkey|403|409 request|409 lease|Off|
+
+The Server recorded three encrypted rows under the pinned ML-KEM key, three consumed tickets, six reservation and closure audit entries, zero delivery attempts and three expired rows with cleared leases. The Vault recorded exactly one durable decision and one matching Worker audit per revision. Revision 5 returned authorized=true and delivery=false. The final state is revoked. The original health, role separation, anonymous key denial and public messaging closure checks passed.
+
+The exercise used operator authority for insertion and reservation, with dedicated per-exercise MACs. It did not exercise public ingestion, matching against a real suppression entry, the ordinary restricted Worker pool or crash recovery. The Server attests a point-in-time ledger check. A future sender must recheck live authorization, suppression and fencing immediately before delivery. No provider dispatch or production decryption was enabled. G2 remains open.

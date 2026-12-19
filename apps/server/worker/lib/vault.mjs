@@ -1,20 +1,25 @@
 import { createHash, randomUUID } from "node:crypto";
+import { createRemoteJWKSet, jwtVerify } from "jose";
 import { getVercelOidcToken } from "@vercel/oidc";
 
 const broker = "https://outpost-key-broker.vercel.app";
 const keyId = "v1-c07f9e0f291df77ed5d199fcc88d91747a4ea679aeac318fa22c8b2c3f2cdd5b";
 const hash = value => createHash("sha256").update(value).digest("hex");
 
-async function call(body,route="workload") {
+async function prepare(body,route="workload") {
   if (process.env.VERCEL_ENV !== "production") throw Error("Worker disabled");
   const raw = JSON.stringify(body);
   const token = await getVercelOidcToken({
     audience: broker+"/"+route, jti:hash(raw), signal:AbortSignal.timeout(6000)
   });
-  const response = await fetch(broker+"/api/"+route,{
+  return () => fetch(broker+"/api/"+route,{
     method:"POST",redirect:"error",cache:"no-store",signal:AbortSignal.timeout(10000),
     headers:{"Content-Type":"application/json",Authorization:"Bearer "+token},body:raw
   });
+}
+
+async function call(body,route="workload") {
+  const response = await (await prepare(body,route))();
   if (route !== "workload") {
     if (response.status !== 401) throw Error("Expected isolation");
     return;
@@ -33,15 +38,60 @@ export async function health() {
   return {verified:true,delivery:false};
 }
 
-// Internal only. The future consumer must verify live lease and suppression first.
-// A policy decision cannot grant access to message plaintext in this release.
-export async function inspectClaim({namespace,id,generation,fence,leaseUntil,snapshotDigest}) {
-  if (![namespace,id].every(v=>typeof v==="string" && v.length) ||
-      !Number.isSafeInteger(generation) || generation<1 || !/^[1-9]\d*$/.test(String(fence)) ||
-      !Number.isSafeInteger(leaseUntil) || leaseUntil<=Date.now() || !/^[a-f0-9]{64}$/.test(snapshotDigest))
-    throw Error("Invalid claim");
-  const action = "open-for-delivery";
-  const binding = hash(JSON.stringify([namespace,id,"body",generation,String(fence),leaseUntil,snapshotDigest,keyId,action]));
-  const result = await call({action,keyId,binding,nonce:randomUUID()});
-  return {authorized:result.authorized===true, delivery:false};
+const issuer = "https://oidc.vercel.com/tgoliveira11";
+const jwks = createRemoteJWKSet(new URL(issuer+"/.well-known/jwks"),{timeoutDuration:4000});
+const audience = broker+"/claim";
+const subject = "owner:tgoliveira11:project:outpost-server:environment:production";
+const check = ok => { if (!ok) throw Error("Decision denied"); };
+const exact = (obj,fields) => obj && typeof obj === "object" && !Array.isArray(obj) &&
+  Object.keys(obj).length === fields.length && fields.every(k=>Object.hasOwn(obj,k));
+
+async function authenticate(body) {
+  const deployment = process.env.SERVER_DEPLOYMENT_ID;
+  check(process.env.VERCEL_ENV === "production" && /^dpl_[\w-]+$/.test(deployment) &&
+    exact(body,["claim","proof"]));
+  const {claim,proof} = body;
+  const now = Date.now();
+  check(exact(claim,["purpose","binding","expires","revision","keyId","exercise"]) &&
+    claim.purpose === "message-policy" && claim.keyId === keyId && typeof claim.exercise === "boolean" &&
+    typeof claim.binding === "string" && /^[a-f0-9]{64}$/.test(claim.binding) &&
+    Number.isSafeInteger(claim.revision) && claim.revision >= 0 &&
+    Number.isSafeInteger(claim.expires) && claim.expires > now && claim.expires <= now+90000 &&
+    typeof proof === "string" && /^[\w.-]{64,8192}$/.test(proof));
+  const {payload:p} = await jwtVerify(proof,jwks,{
+    issuer,audience,subject,algorithms:["RS256"],requiredClaims:["iat","exp","jti","deployment_id"]
+  });
+  check(p.aud === audience && p.owner === "tgoliveira11" && p.owner_id === "team_cYOYC1tM91CEhDC1x56dgL1y" &&
+    p.project === "outpost-server" && p.project_id === "prj_0zkKIErG8DPoqUAqwQsy564kKST3" &&
+    p.deployment_id === deployment && p.environment === "production" && !p.custom_environment_id &&
+    p.jti === hash(JSON.stringify(claim)) && p.iat <= Date.now()/1000+5 &&
+    p.exp > p.iat && p.exp-p.iat <= 7200 && p.exp*1000 >= claim.expires && Date.now() < claim.expires);
+}
+
+async function expectConflict(response,reason) {
+  check(response?.status === 409);
+  const result = await response.json();
+  check(exact(result,["reason"]) && result.reason === reason);
+}
+
+export async function decide(body) {
+  await authenticate(body);
+  const {claim,proof} = body;
+  const issue = () => prepare({action:"decide",claim,proof,nonce:randomUUID()});
+  const send = await issue();
+  const results = claim.exercise ? await Promise.all([send(),send()]) : [await send()];
+  const accepted = results.find(r=>r.status===200);
+  check(accepted);
+  const result = await accepted.json();
+  check(exact(result,["revision","authorized","delivery"]) && result.revision === claim.revision &&
+    typeof result.authorized === "boolean" && result.delivery === false);
+  if (claim.exercise) {
+    await expectConflict(results.find(r=>r!==accepted),"request");
+    await expectConflict(await (await issue())(),"lease");
+  }
+  check(Date.now() < claim.expires);
+  return {
+    revision:claim.revision,authorized:result.authorized,delivery:false,
+    ...(claim.exercise ? {exactReplay:"denied",freshNonce:"denied"} : {})
+  };
 }

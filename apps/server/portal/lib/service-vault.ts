@@ -69,3 +69,8 @@ export async function control(owner: Owner, body: z.infer<typeof command>) {
 export async function vaultStatus(owner: Owner) {
   return status.parse(await control(owner, { action: "status", phase: "begin" }));
 }
+
+export async function decisionRevision() {
+  const state = await requestBroker({action:"revision",nonce:randomUUID()});
+  return z.strictObject({revision:z.int().nonnegative(), delivery:z.literal(false)}).parse(state).revision;
+}

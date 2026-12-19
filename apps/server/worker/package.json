@@ -2,7 +2,14 @@
   "name": "outpost-worker",
   "private": true,
   "type": "module",
-  "engines": {"node":"26.x"},
-  "scripts": {"validate":"node --check api/health.js && node --check lib/vault.mjs"},
-  "dependencies":{"@vercel/oidc":"6.0.5"}
+  "engines": {
+    "node": "26.x"
+  },
+  "scripts": {
+    "validate": "node --check api/health.js && node --check api/decision.js && node --check lib/vault.mjs && node -e \"import('./api/decision.js')\""
+  },
+  "dependencies": {
+    "@vercel/oidc": "6.0.5",
+    "jose": "6.3.1"
+  }
 }

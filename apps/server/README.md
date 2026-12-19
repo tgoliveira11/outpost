@@ -62,3 +62,5 @@ See [delivery evidence](../../docs/discovery/OUTPOST-DISC-001/DELIVERY-STATUS.md
 ## Service Vault integration
 
 The [owner panel](portal/README.md) and [Worker](worker/README.md) have separate deployment-bound OIDC identities. Coordinate promotions with the [Service Vault](../../docs/discovery/OUTPOST-DISC-001/SERVER-KEY-CUSTODY.md). Run node provenance/service-vault.mjs and node provenance/broker.mjs against production. No personal vault or Standalone participates.
+
+The permanent [message policy caller](src/message-policy.ts) requests a one-use [database reservation](db/019.sql), then submits the capability to the [Server endpoint](portal/app/api/message-policy/route.ts). [Worker verification](worker/README.md) and Broker enforcement remain independent of permission to send. See the [production evidence](../../docs/discovery/OUTPOST-DISC-001/SERVER-KEY-CUSTODY.md#permanent-message-policy).
