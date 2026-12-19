@@ -22,14 +22,19 @@ test("relay adds one showcase pixel only after registration and never bypasses t
  const original=globalThis.fetch;
  t.after(()=>{hooks.deregister();globalThis.fetch=original;delete globalThis.mockRelay});
  process.env.PROJECT_OUTPOST_SHOWCASE_V2_MAC=randomBytes(32).toString("base64");
+ process.env.PROJECT_POSTFORGE_SHOWCASE_MAC=randomBytes(32).toString("base64");
  const {POST}=await import("../app/api/project-relay/route.ts");
  const mail={...render({kind:"sign-in"}),to:"owner@example.invalid"};
- for(const mode of ["record","unavailable","invalid","other"]){
-  const frame={namespace:mode==="other"?"another-app":"outpost-showcase-v2",stream:"account",id:randomUUID(),live:true,mail,
+ for(const mode of ["record","unavailable","invalid","other","postforge"]){
+  const pf=mode==="postforge";
+  const originalHtml=pf?'<p>Sign in <a href="https://postforge.tgoliveira11.tech/login">here</a></p>':mail.html;
+  const frame={namespace:pf?"postforge-showcase":mode==="other"?"another-app":"outpost-showcase-v2",stream:"account",id:randomUUID(),live:true,mail:{...mail,html:originalHtml},
     recipient:"mac",expiry:Date.now()+60000,sender:{from:{email:"sender@example.invalid"}}};
   let committed=false,digest,body;
   const tx=async parts=>parts[0]==="select 1"?[]:[{ticket:{namespace:frame.namespace,recipientMac:mode==="invalid"?"wrong":"mac",stream:"account",expiry:frame.expiry}}];
-  tx.savepoint=fn=>fn(async (parts,id,binding,value)=>{
+  tx.savepoint=fn=>fn(async (parts,...values)=>{
+    if(pf)assert.equal(values.shift(),"postforge-showcase");
+    const [id,binding,value]=values;
     if(mode==="unavailable")throw Error("tracking unavailable");
     digest=value;
   });
@@ -41,9 +46,9 @@ test("relay adds one showcase pixel only after registration and never bypasses t
   if(mode==="invalid"){assert.equal(response.status,403);assert.equal(body,undefined);continue}
   assert.equal(response.status,200);
   assert.equal(body.text,mail.text);
-  if(mode==="record"){
-    assert.equal(pixelDigest(body.html.split(pixelPrefix)[1].split('"')[0]),digest);
-    assert.equal(body.html.replace(/<img [^>]+>/,""),mail.html);
+  if(mode==="record"||pf){
+    assert.equal(pixelDigest(body.html.split(pixelPrefix)[1].split('"')[0],frame.namespace),digest);
+    assert.equal(body.html.replace(/<img [^>]+>/,""),originalHtml);
   }else{assert.equal(body.html,mail.html);assert.equal(digest,undefined)}
  }
 });

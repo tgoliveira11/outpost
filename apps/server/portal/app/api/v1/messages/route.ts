@@ -1,3 +1,5 @@
+import {after} from "next/server";
+import {wakeWorker} from "@/lib/wake-worker";
 import {projectMode,pilotMode,verifyPilot} from "@/lib/pilot";
 import {randomUUID} from "node:crypto";
 import {createSecureAuth} from "@tgoliveira/secure-auth/next";
@@ -49,7 +51,7 @@ export async function POST(req:Request){
   const {apiKeyService}=await auth.getServices();
   const key=await apiKeyService.validateKey(token);
   if(!key||key.scopes.length!==1||key.scopes[0]!=="messages:send")return reply(401);
-  return await sql.begin(async sql=>{
+  const response=await sql.begin(async sql=>{
   await sql`set local role op_api`;
   const [row]=await sql`select project_mail.policy(${key.keyId}) as policy`;
   const cfg=row!.policy as Config;
@@ -70,6 +72,11 @@ export async function POST(req:Request){
   const receipt=result!.receipt;
   return reply(receipt.deduplicated?200:202,{...receipt,correlationId:randomUUID()});
   });
+  // postgres.js resolves begin only after COMMIT. A failed hint cannot undo acceptance.
+  if(response.status===202){
+    try {after(wakeWorker)} catch {console.warn("Worker scheduling unavailable")}
+  }
+  return response;
  }catch(e){
   const code=(e as {code?:string}).code;
   if(e instanceof SyntaxError || (e instanceof Error && (e.name==="ZodError"||e.message==="invalid")))return reply(400);

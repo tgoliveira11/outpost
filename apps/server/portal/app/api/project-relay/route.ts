@@ -1,4 +1,4 @@
-import {makePixel} from "@/lib/open-pixel";
+import {makePixel,postforgeProject} from "@/lib/open-pixel";
 import {renderMcpHtml} from "../../../runtime/mail/render.mjs";
 import {verifyAccount,withSource} from "@/lib/account-source";
 import {pilotMode} from "@/lib/pilot";
@@ -31,11 +31,14 @@ export async function POST(req:Request) {
       const [row]=await tx`select project_mail.fence(${id},${binding},'reserve',null,null) as ticket`;
       if(row?.ticket?.namespace!==sealed.namespace || row.ticket.recipientMac!==sealed.recipient ||
          row.ticket.stream!==sealed.stream || row.ticket.expiry!==sealed.expiry)throw Error("Invalid reservation");
-      if(sealed.namespace===showcaseProject && sealed.stream==="account" && html){
+      const project=sealed.namespace;
+      if((project===showcaseProject || project===postforgeProject) && sealed.stream==="account" && html){
         try {
-          const pixel=makePixel(html);
+          const pixel=makePixel(html,project);
           await tx.savepoint(async sp=>{
-            await sp`select project_mail.track_prepare(${id},${binding},${pixel.digest})`;
+            if(project===postforgeProject)
+              await sp`select project_mail.track_prepare(${project}::text,${id},${binding},${pixel.digest})`;
+            else await sp`select project_mail.track_prepare(${id},${binding},${pixel.digest})`;
           });
           html=pixel.html;
         } catch {

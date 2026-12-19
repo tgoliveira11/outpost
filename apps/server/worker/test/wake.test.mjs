@@ -1,0 +1,71 @@
+import {test, mock, beforeEach} from "node:test";
+import assert from "node:assert/strict";
+
+const cronSecret="a".repeat(64);
+Object.assign(process.env,{
+  VERCEL_ENV:"production",OUTPOST_SHOWCASE_MAIL:"enabled",PROJECT_MAIL:"enabled",
+  CRON_SECRET:cronSecret,SHOWCASE_WORKER_DATABASE_URL:"postgres://outpost_mail_worker:unused@test.neon.tech/outpost_server"
+});
+const queue=[],relays=[],queries=[];
+let rejectProof,verified;
+beforeEach(()=>{
+  queue.length=relays.length=queries.length=verified=0;
+  rejectProof=false;
+});
+
+// Simulate an atomic dequeue. SQL locking needs a separate multi-session test.
+mock.module("postgres",{exports:{default:()=>Object.assign(async parts=>{
+  const query=parts.join("?");
+  queries.push(query);
+  if(query.includes("showcase_claim"))return [];
+  assert.match(query,/project_mail\.claim\(\)/);
+  return [{lease:queue.shift()??null}];
+},{end:async()=>{}})}});
+mock.module("../lib/vault.mjs",{exports:{
+  verifyWake:async()=>{verified++;if(rejectProof)throw Error("Invalid proof")},
+  openForRelay:async(...args)=>{relays.push(args)}
+}});
+const {default:handler}=await import("../api/showcase.js");
+async function invoke(cron=false){
+  const req={method:cron?"GET":"POST",url:"/api/showcase",
+    headers:cron?{authorization:"Bearer "+cronSecret}:{
+      authorization:"Bearer "+["x","y","z"].map(c=>c.repeat(96)).join("."),
+      "content-type":"application/json"
+    },body:cron?undefined:{expires:Date.now()+15000}};
+  let status;
+  await handler(req,{setHeader(){},status(code){status=code;return this},end(){}});
+  return status;
+}
+
+test("a verified wake takes only one project lease",async()=>{
+  const first={id:"first"},second={id:"second"};
+  queue.push(first,second);
+  assert.equal(await invoke(),204);
+  assert.equal(verified,1);
+  assert.equal(queries.length,1);
+  assert.deepEqual(relays,[[first,true]]);
+  assert.deepEqual(queue,[second]);
+});
+
+test("a rejected proof cannot claim work",async()=>{
+  rejectProof=true;
+  assert.equal(await invoke(),403);
+  assert.equal(verified,1);
+  assert.deepEqual(queries,[]);
+  assert.deepEqual(relays,[]);
+});
+
+test("a late wake with no eligible work is harmless",async()=>{
+  assert.equal(await invoke(),204);
+  assert.equal(queries.length,1);
+  assert.deepEqual(relays,[]);
+});
+
+test("concurrent cron and wake relay a shared lease once",async()=>{
+  const lease={id:"shared"};
+  queue.push(lease);
+  assert.deepEqual(await Promise.all([invoke(true),invoke()]),[204,204]);
+  assert.equal(verified,1);
+  assert.ok(queries.some(q=>q.includes("showcase_claim")));
+  assert.deepEqual(relays,[[lease,true]]);
+});

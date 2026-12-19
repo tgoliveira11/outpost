@@ -15,6 +15,8 @@ Conventions for contributors and agents: [docs/contributing.md](./docs/contribut
 
 ### Changed
 
+- Wake the production project Worker after a new message commits, retaining the minute cron for recovery.
+- Extended private first-open reporting to the PostForge showcase with separate project authentication and support for HTML fragments.
 - The private Server now delivers MCP notifications using the Outpost HTML template and a plain-text alternative.
 
 ### Fixed

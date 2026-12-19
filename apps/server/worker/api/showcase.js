@@ -1,6 +1,6 @@
 import {timingSafeEqual} from "node:crypto";
 import postgres from "postgres";
-import {openForRelay} from "../lib/vault.mjs";
+import {openForRelay,verifyWake} from "../lib/vault.mjs";
 
 function allowed(header,secret) {
   if(!/^[a-f0-9]{64}$/.test(secret??"") || !/^Bearer [a-f0-9]{64}$/.test(header??"")) return false;
@@ -12,8 +12,14 @@ export default async function handler(req,res) {
   const manual=req.method==="POST" && allowed(req.headers.authorization,process.env.SHOWCASE_OPERATOR_SECRET)
     && req.headers["content-type"]==="application/json" &&
     /^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/.test(req.body?.id);
+  const wake=req.method==="POST" && !manual && process.env.PROJECT_MAIL==="enabled" &&
+    req.headers["content-type"]==="application/json";
   if(process.env.VERCEL_ENV!=="production" || process.env.OUTPOST_SHOWCASE_MAIL!=="enabled" ||
-    req.headers.origin || req.url.includes("?") || !(scheduled || manual)) return res.status(403).end();
+    req.headers.origin || req.url.includes("?") || !(scheduled || manual || wake)) return res.status(403).end();
+  if(wake){
+    try {await verifyWake(req.body,req.headers.authorization)}
+    catch {return res.status(403).end()}
+  }
   let sql;
   try {
     const url=new URL(process.env.SHOWCASE_WORKER_DATABASE_URL);
@@ -21,6 +27,11 @@ export default async function handler(req,res) {
       url.pathname!=="/outpost_server" || !url.password) throw Error("Unavailable");
     url.search="";
     sql=postgres(url.href,{ssl:"verify-full",max:1,prepare:false,connect_timeout:5,onnotice:()=>{}});
+    if(wake){
+      const [item]=await sql`select project_mail.claim() as lease`;
+      if(item?.lease) await openForRelay(item.lease,true);
+      return res.status(204).end();
+    }
     const [row]=await sql`select * from outpost_leases.showcase_claim(${manual?req.body.id:null})`;
     if(scheduled && process.env.PROJECT_MAIL==="enabled"){
       const started=Date.now();

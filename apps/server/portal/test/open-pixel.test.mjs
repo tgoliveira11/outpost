@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import {createHash,createHmac,randomBytes} from "node:crypto";
 import {registerHooks} from "node:module";
 import test from "node:test";
-import {makePixel,pixelDigest,pixelPrefix} from "../lib/open-pixel.ts";
+import {makePixel,pixelDigest,pixelPrefix,postforgeProject} from "../lib/open-pixel.ts";
 
 const key=randomBytes(32);
 const env="PROJECT_OUTPOST_SHOWCASE_V2_MAC";
@@ -89,4 +89,15 @@ test("GET submits only the authenticated digest, including replay, and HEAD neve
   assert.equal(calls.length,0);
   for(let i=0;i<3;i++)assert.deepEqual(await get(),expected);
   assert.deepEqual(calls,Array(3).fill(["select project_mail.track_open(?::text)",out.digest]));
+  process.env.PROJECT_POSTFORGE_SHOWCASE_MAC=key.toString("base64");
+  const fragment="<p>Notice</p><!-- </body> -->";
+  assert.ok(makePixel(fragment,postforgeProject).html.startsWith(fragment+"<img "));
+  const doc='<body><p title="</body>">Notice</p>';
+  assert.ok(makePixel(doc+"</body></html>",postforgeProject).html.startsWith(doc+"<img "));
+  const pf=makePixel("<p>Notice</p>",postforgeProject);
+  await get(pixelPrefix+"pf."+tokenOf(out));
+  await get(pixelPrefix+tokenOf(pf).slice(3));
+  assert.equal(calls.length,3);
+  assert.deepEqual(await get(pixelPrefix+tokenOf(pf)),expected);
+  assert.deepEqual(calls[3],["select project_mail.track_open(?::text,?::text)",postforgeProject,pf.digest]);
 });
