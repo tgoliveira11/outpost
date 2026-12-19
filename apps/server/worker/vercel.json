@@ -1,1 +1,14 @@
-{"framework":null,"regions":["gru1"],"installCommand":"npm ci --ignore-scripts","buildCommand":"npm run validate","outputDirectory":"public"}
+{
+  "framework": null,
+  "regions": [
+    "gru1"
+  ],
+  "installCommand": "npm ci --ignore-scripts",
+  "buildCommand": "npm run validate",
+  "outputDirectory": "public",
+  "git": {
+    "deploymentEnabled": {
+      "main": false
+    }
+  }
+}

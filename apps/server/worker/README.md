@@ -12,4 +12,4 @@ The Worker forwards the claim and Server proof to the fixed Broker workload endp
 
 Only the revision, authorization boolean, disabled delivery state and applicable exercise outcomes are returned. Never log proof tokens or request bodies. The Worker has no decryption, provider credentials, database connection or dispatch scheduler.
 
-Use the repository checkout with project root `apps/server/worker`, Node 26, Other framework and public output. Source access outside this directory and automatic Git deployments are disabled. Keep the production deployment pin exclusive to production. Never inherit the portal environment.
+Use the repository checkout with project root `apps/server/worker`, Node 26, Other framework and public output. Source access outside this directory is disabled. Git previews remain enabled. The checked-in configuration disables automatic deployments from main once merged. Keep the production deployment pin exclusive to production. Never inherit the portal environment.

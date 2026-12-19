@@ -59,4 +59,4 @@ The panel uses POST /api/control/mcp-clients for list, create and revoke. Reques
 
 ### Vercel monorepo settings
 
-Use the repository checkout with project root `apps/server/portal`, Node 26, Next.js and access to parent source files for [runtime preparation](prepare.mjs). The build runs preparation before Next.js. Uploading the portal directory alone cannot supply the parent files. Use a clean checkout. Keep automatic Git deployments disabled and coordinate the deployment pins with the [Worker](../worker/README.md). Production credentials must stay in their original project and environment.
+Use the repository checkout with project root `apps/server/portal`, Node 26, Next.js and access to parent source files for [runtime preparation](prepare.mjs). The build runs preparation before Next.js. Uploading the portal directory alone cannot supply the parent files. Use a clean checkout. Keep automatic Git deployments from main disabled after merge, allow isolated previews and coordinate the deployment pins with the [Worker](../worker/README.md). Production credentials must stay in their original project and environment.
