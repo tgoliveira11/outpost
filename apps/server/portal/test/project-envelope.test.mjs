@@ -34,3 +34,8 @@ test("reject active content and unapproved destinations",()=>{
  for(const html of ['<a href="javascript:alert(1)">go</a>','<img src="https://other.invalid/a">','<p onclick="x()">x</p>','<p style="background:url(https://other.invalid)">x</p>','<script>bad</script>'])
   assert.throws(()=>checkMarkup(html,["https://example.invalid"]));
 });
+test("accept fixed email metadata and reject redirects",()=>{
+ checkMarkup('<html lang="en"><head><meta charset="utf-8"></head></html>',[]);
+ checkMarkup('<meta http-equiv="Content-Type" content="text/html; charset=UTF-8" />',[]);
+ for(const html of ['<meta http-equiv="refresh" content="0;url=https://other.invalid"/>','<meta http-equiv="Content-Type" content="other"/>','<body data-local-marker="true">x</body>'])assert.throws(()=>checkMarkup(html,[]));
+});

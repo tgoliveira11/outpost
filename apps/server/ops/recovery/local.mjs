@@ -52,7 +52,8 @@ function readPassword(prompt) {
   return value
 }
 async function main(){
-  requireOk(process.stdin.isTTY && process.stdout.isTTY && process.argv.length===2 && !process.env.VERCEL)
+  const batch=process.argv[2]==='--projects' && process.argv.length===3
+  requireOk(process.stdin.isTTY && process.stdout.isTTY && (batch || process.argv.length===2) && !process.env.VERCEL)
   const dir=join(homedir(),'Documents','Outpost Recovery')
   process.umask(0o077)
   if (!existsSync(dir)) mkdirSync(dir,{mode:0o700})
@@ -62,6 +63,7 @@ async function main(){
   const create=!existsSync(path)
   const save=(file,obj)=>writeFileSync(file,JSON.stringify(obj)+'\n',{mode:0o600,flag:'wx'})
   const read=file=>{const s=lstatSync(file);requireOk(s.isFile() && s.nlink===1 && s.uid===process.getuid() && !(s.mode & 0o077) && s.size<65536);return JSON.parse(readFileSync(file,'utf8'))}
+  if(batch)requireOk(!create)
   if(create) requireOk(!existsSync(backup) && !existsSync(join(dir,'public.json')))
   console.log(create?'Create two recovery credentials. Keep the passwords in separate places.':'Verify recovery credentials locally.')
   console.log('Use two different long passwords (20+ characters each). Input is hidden. Never share them.')
@@ -85,6 +87,24 @@ async function main(){
     const pub=join(dir,'public.json')
     if(!existsSync(pub)) save(pub,manifest)
     requireOk(JSON.stringify(read(pub))===JSON.stringify(manifest))
+    if(batch){
+      const pins=read(join(dir,'project-pins.json'))
+      requireOk(Array.isArray(pins) && pins.length>0 && pins.length<=32)
+      const ids=new Set([productionKeyId]),projects=new Set()
+      for(const {slug,keyId,archive} of pins){
+        requireOk(typeof slug==='string' && /^[a-z][a-z0-9-]{2,47}$/.test(slug) && !projects.has(slug))
+        requireOk(typeof keyId==='string' && /^v1-[a-f0-9]{64}$/.test(keyId) && !ids.has(keyId))
+        const file=join(dir,slug+'-v1.sealed.json')
+        const envelope=read(file)
+        requireOk(createHash('sha256').update(readFileSync(file)).digest('hex')===archive)
+        await restore(envelope,keys,keyId)
+        projects.add(slug)
+        ids.add(keyId)
+        console.log('Offline challenge passed for',slug)
+      }
+      save(join(dir,'projects-verified-'+Date.now()+'.json'),{pins,checkedAt:new Date().toISOString()})
+      return console.log('Project recovery verified. Keep the entire recovery folder offline.')
+    }
     if(!existsSync(backup)) return console.log('Credentials ready. Backup and restore are still pending.')
     await restore(read(backup),keys,productionKeyId)
     save(join(dir,'verified-'+Date.now()+'.json'),{keyId:productionKeyId,archive:createHash('sha256').update(readFileSync(backup)).digest('hex'),checkedAt:new Date().toISOString()})

@@ -41,7 +41,9 @@ BEGIN
     WHERE t.receipt_id=r::text
   ) x;
   PERFORM set_config('op.namespace_id',coalesce(previous_scope,''),true);
- EXCEPTION WHEN no_data_found THEN RETURN;
+ EXCEPTION WHEN no_data_found THEN
+   PERFORM set_config('op.namespace_id',coalesce(previous_scope,''),true);
+   RETURN;
  END;
  WITH attached AS (
    UPDATE op.resend_events SET namespace_id=rec.namespace_id,message_id=rec.id

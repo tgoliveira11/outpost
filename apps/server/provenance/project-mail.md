@@ -18,3 +18,7 @@ POST /api/v1/messages over HTTPS with Bearer authentication, Idempotency-Key (8â
 ## Operations
 
 Measure oldest age and outcomes per namespace without exporting bodies. The project loop has three lanes, at most four attempts per lane per wake and a time budget. Measure real latency and peak load before selecting a quota. Stop admissions on integrity failures. Keep confirmed, held and pending history isolated. Roll back the route for future occurrences only. Never wake old queues on rollback.
+
+## Offline project verification
+
+Run the local recovery tool with the --projects flag on the trusted owner machine. Keep the original owner credentials, public manifest and original archive untouched. Store a private project-pins.json array of slug, keyId and archive (SHA-256 hex of the complete sealed file) with each corresponding `<slug>-v1.sealed.json` in the existing recovery directory. Compare pins with the independently retained generation record. The command requires two hidden passwords once and rejects duplicate key IDs or project names. It performs an offline challenge for every recovered key and writes one receipt only after all challenges succeed. Verify the receipt against the original generation record before setting Broker recovery markers. Preserve the complete directory on offline media. Never commit recovery files or passwords.

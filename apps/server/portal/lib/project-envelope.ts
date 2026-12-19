@@ -30,6 +30,8 @@ export function checkMarkup(html:string,origins:string[]){
   if(!("tagName" in node)) continue;
   if(!tags.has(node.tagName))deny();
   for(const {name,value} of node.attrs){
+   if(node.tagName==="meta" && name==="http-equiv" && value==="Content-Type" &&
+      node.attrs.some(a=>a.name==="content" && a.value==="text/html; charset=UTF-8"))continue;
    if((node.tagName==="a" && name==="href") || (node.tagName==="img" && name==="src"))link(value,origins);
    else if(!attrs.has(name) || (name==="style" && /url|expression|@|\\|\/\*|behavior|binding|image-set/i.test(value)))deny();
   }
