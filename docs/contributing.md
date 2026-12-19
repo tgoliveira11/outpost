@@ -15,7 +15,7 @@ Before starting work, also check:
 ## Branching
 
 - Branch from **`main`** — there is no `develop` branch.
-- Use a typed prefix: `feature/`, `fix/`, `docs/`, or `chore/` (e.g.
+- Use a typed prefix: `feature/`, `fix/`, `docs/`, `chore/`, or `codex/` (e.g.
   `feature/admin-observability`, `fix/redos-email-validation`).
 - CI enforces these prefixes on pull requests (see
   [repo-settings.md](./repo-settings.md)).
