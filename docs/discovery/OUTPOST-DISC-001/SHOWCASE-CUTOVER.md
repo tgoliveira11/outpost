@@ -31,7 +31,7 @@ The first manual admission returned 202. The insert-only audit role could not re
 
 The production PostForge publisher has no local queue consumer, Outpost package or direct Resend transport. The public route checks passed and the old cron returned 404. The former editorial records remain available for audit. Removed the legacy queue, HMAC, scheduler and Resend environment secrets from the showcase after acceptance. This does not revoke historical credentials at the provider. The Worker schedule runs every minute. [Migration 038](../../../apps/server/db/038.sql) enforces 30 ordinary admissions in a rolling hour independently of manual authorization. Monitor queue latency because one invocation claims at most one message and the snapshot TTL is five minutes.
 
-[Machine keys](https://outpost-server.vercel.app/admin/machine-keys) requires current owner MFA. Authenticated listing displayed the active showcase service and the revoked temporary grant. The initial binding expires on 2027-01-17. Rotate beforehand and transfer the replacement to the showcase within one hour. No live rotation was performed. Local PostgreSQL validation covered issuance, renewal, revocation, role separation and quota limits. [Owner enrollment](../../../apps/server/ops/pin-showcase-owner.sql) follows 037 with a transaction-local deployment owner. Do not grant access to other projects.
+[Machine keys](https://outpost-server.vercel.app/admin/machine-keys) requires current owner MFA. Authenticated listing displayed the active showcase service and the revoked temporary grant. The initial binding was scheduled to expire on 2027-01-17 and was subsequently rotated as recorded below. Local PostgreSQL validation covered issuance, renewal, revocation, role separation and quota limits. [Owner enrollment](../../../apps/server/ops/pin-showcase-owner.sql) follows 037 with a transaction-local deployment owner. Do not grant access to other projects.
 
 The Webpack build normalizes the CommonJS credentials provider for the published Secure Auth import. The prior build returned 500 on session lookup. Anonymous checks now return 200 for session and 307 to login for the owner console. Two earlier MFA attempts each received duplicate verification submissions. The challenge succeeded but the pending token was unused. A subsequent owner session succeeded. The form lock reduces accidental repeats without changing server-side single use.
 
@@ -43,3 +43,10 @@ The isolated [native test](../../../apps/server/ops/showcase-native.mjs) verifie
 
 
 The active Broker project is outpost-key-broker with Root Directory service-keys. Its three production functions were inspected in iad1, retained at the owner's request. Production delivery is isolated to the showcase. The central Worker schedule is enabled every minute. Temporary validation credentials were revoked or removed, and the public publisher retains no direct delivery credentials. The source branches are codex/showcase-server-mail in Outpost and codex/outpost-recovery in Vault Broker.
+
+
+## Production rotation on 2026-12-19
+
+The owner selected Never expires through the MFA-protected panel. The local operator verified the replacement through published Secure Auth and the production showcase resolver before transferring it to the sensitive production environment variable. Vercel updated the secret at 09:28:38 UTC. Deployment dpl_DzcADHv6uUAdctStBnjE1EuHj81V was promoted and the portal, anonymous access, excluded routes and Server readiness checks passed before the previous credential was revoked at 09:30:16 UTC.
+
+Post-rotation verification found one permanent credential and no active finite binding. The grant permits only messages:send for showcase identity mail. MCP and administrator authorization checks failed as expected. No additional email was sent in this rotation. The earlier mailbox confirmation predates this credential. Revocation or another manual rotation is required to end its lifetime.
