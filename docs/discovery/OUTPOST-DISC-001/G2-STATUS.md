@@ -70,3 +70,5 @@ The [44-story crosswalk](REQUIREMENTS-TRACEABILITY.md) and [milestone board](htt
 [Storage and custody boundaries](SERVER-KEY-CUSTODY.md) apply independently of G2 acceptance.
 
 The isolated production broker published v1 and the Server passed its pinned ML-KEM-768 storage check. Production recovery, opening and dispatch remain unvalidated and disabled.
+
+Service Vault production OIDC and cross-project denials passed for the pinned Server and Worker. Owner passkey enrollment, authorization, revocation and replay checks still require the owner. Read the [release evidence](SERVER-KEY-CUSTODY.md). G2 stays open for the compatible verifier benchmark and independent recovery. No dispatch, message opening or personal vault changes.

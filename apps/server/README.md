@@ -58,3 +58,7 @@ The suite starts a temporary cluster on a private Unix socket with TCP disabled,
 - Roll back a local experiment by discarding its isolated cluster. For a future persistent installation freeze writes, preserve scoped readers and reconcile the ledger before changing revisions. This schema has no destructive down migration.
 
 See [delivery evidence](../../docs/discovery/OUTPOST-DISC-001/DELIVERY-STATUS.md).
+
+## Service Vault integration
+
+The [owner panel](portal/README.md) and [Worker](worker/README.md) have separate deployment-bound OIDC identities. Coordinate promotions with the [Service Vault](../../docs/discovery/OUTPOST-DISC-001/SERVER-KEY-CUSTODY.md). Run node provenance/service-vault.mjs and node provenance/broker.mjs against production. No personal vault or Standalone participates.

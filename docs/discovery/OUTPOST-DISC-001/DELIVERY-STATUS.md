@@ -29,3 +29,7 @@ Four showcase tests passed including executable Markdown examples. Local browser
 ## Independent review
 
 Separate Codex sessions handled schema, packed compatibility, showcase and review. The reviewer requested current resource checks on duplicate receipts, neutral handling of foreign replay targets, callback size and type validation, retention of original dispositions on conflict, scheduler isolation, stronger crash evidence and a shared receipt lock. The coordinator revised the code and regression tests and removed an unsupported HTTP status claim. The reviewer also checked the draft export for side effects. Review does not authorize deployment.
+
+### Service Vault
+
+The [production integration](SERVER-KEY-CUSTODY.md) verifies project-specific access and keeps delivery off. Owner WebAuthn validation remains pending. G2 remains open.

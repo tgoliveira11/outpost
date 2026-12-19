@@ -21,8 +21,10 @@
     "typescript": "5.9.3"
   },
   "dependencies": {
+    "@simplewebauthn/browser": "13.3.0",
     "@tgoliveira/outpost": "2.1.1",
     "@tgoliveira/secure-auth": "0.15.0",
+    "@vercel/oidc": "6.0.5",
     "drizzle-orm": "0.45.4",
     "next": "16.5.1",
     "next-auth": "4.24.15",

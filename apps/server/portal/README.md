@@ -24,3 +24,9 @@ After [017](../db/017.sql), only operator-enrolled, owner-bound, unexpired metri
 The exercise was completed once. Do not reissue the key or clear enrollment history to repeat it. A future credential or broader delegation needs a new decision. If the panel reports an uncertain result, check the audit and reload before retrying.
 
 The storage indicator describes the Server message ledger. Blocked means the production public key or required runtime is unavailable. The identity emails for enrollment and password reset go directly to Resend and are outside that ledger.
+
+## Service Vault
+
+Open [Server access](https://outpost-server.vercel.app/admin) after fresh owner MFA. Choose **Register first passkey**, then **Create passkey**. Use a discoverable credential with local user verification on the exact production hostname. Add a backup passkey on an independent device using **Add a backup passkey** and an existing passkey assertion. Owner registration does not authorize the Worker. Confirm **Authorize Outpost Worker** or **Revoke worker access** with a fresh passkey. Reload after five minutes for a new CSRF proof. Each ceremony expires after two minutes. Opening and delivery remain blocked.
+
+GET /api/vault/health checks the Broker public key internally against the configured SPKI and independent production fingerprint, verifies the control identity, and requires denial by the workload API. The public result contains only verification and delivery booleans. Never forward credentials or key material to the browser. See [release coordination](../../../docs/discovery/OUTPOST-DISC-001/SERVER-KEY-CUSTODY.md) before deploying a new Server version.

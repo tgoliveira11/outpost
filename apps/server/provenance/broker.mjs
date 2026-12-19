@@ -1,14 +1,14 @@
-// Verify the public, pinned SPKI before promoting it to the Server.
-import { serverSealer, productionKeyId } from "../src/seal.mjs";
-const response = await fetch("https://outpost-key-broker.vercel.app/api/public-key", {
-  redirect:"error", signal:AbortSignal.timeout(10000)
+// The pinned Server performs the authenticated SPKI comparison internally.
+import assert from "node:assert/strict";
+const origin = "https://outpost-key-broker.vercel.app";
+for (const [method,status] of [["GET",405],["HEAD",405],["POST",401]]) {
+  const res = await fetch(origin+"/api/public-key",{method,redirect:"error",signal:AbortSignal.timeout(15000)});
+  assert.equal(res.status,status);
+  assert.equal(await res.text(),"");
+}
+const res = await fetch("https://outpost-server.vercel.app/api/vault/health",{
+  redirect:"error",signal:AbortSignal.timeout(25000)
 });
-if(!response.ok)throw Error("Key service unavailable");
-const key=await response.json();
-if(key.keyId!==productionKeyId || key.algorithm!=="ML-KEM-768" ||
-    key.version!=="v1" || key.encoding!=="spki-der-base64") throw Error("Unexpected service key");
-delete process.env.OUTPOST_KEY_CONTEXT;
-process.env.OUTPOST_MLKEM_PUBLIC_V1=key.publicKey;
-serverSealer();
-if(process.argv[2]==="--print-public")process.stdout.write(key.publicKey);
-else console.log("PASS broker version, fingerprint and public-only ML-KEM sealer");
+assert.equal(res.status,200);
+assert.deepEqual(await res.json(),{verified:true,delivery:false});
+console.log("PASS anonymous key denial and Server-mediated pin verification");

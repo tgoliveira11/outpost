@@ -1,0 +1,5 @@
+# Outpost Worker identity
+
+Deploy this directory alone to the isolated Node 26 production project. Run npm ci --ignore-scripts, npm run validate and npm audit. The only HTTP handler is GET /api/health. It exchanges Vercel OIDC tokens with request-specific audiences and body hashes. Success requires a verified workload response, rejection by both Server routes and delivery=false. There is no user-selectable destination, payload, provider credential, database connection, scheduler or private key.
+
+The internal inspectClaim adapter hashes the namespace, ID, column, generation, fence, lease expiry, snapshot digest, pinned key and purpose. It only requests a policy decision and cannot authorize opening. It has no caller until the queue consumer can verify a live claim. A new nonce alone cannot establish single-use processing of the underlying message. Keep the delivery gate closed until the independent release requirements in the [custody contract](../../../docs/discovery/OUTPOST-DISC-001/SERVER-KEY-CUSTODY.md) pass.

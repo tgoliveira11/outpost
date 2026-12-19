@@ -23,6 +23,30 @@ No external cloud KMS, cost forecast or managed-hardware assurance is assumed.
 
 ## Verified production state
 
-The [isolated service module](https://github.com/tgoliveira11/vault-broker/tree/ef946554c87f66644658b9a4f94ad901cda3f642/service-keys) runs in outpost-key-broker on Node 26. The [public record](https://outpost-key-broker.vercel.app/api/public-key) matched the independently recorded production pin `v1-c07f9e0f291df77ed5d199fcc88d91747a4ea679aeac318fa22c8b2c3f2cdd5b`. GET and HEAD succeeded and POST returned 405. The release check requires X-Outpost-Storage to equal ml-kem-768. This passed after the Server received the public key. Public messaging remained unavailable.
+The initial [isolated service module](https://github.com/tgoliveira11/vault-broker/tree/ef946554c87f66644658b9a4f94ad901cda3f642/service-keys) runs in outpost-key-broker on Node 26. The original public record matched the independently recorded production pin `v1-c07f9e0f291df77ed5d199fcc88d91747a4ea679aeac318fa22c8b2c3f2cdd5b`. The former anonymous read contract was retired in the Service Vault release below. The release check requires X-Outpost-Storage to equal ml-kem-768. This passed after the Server received the public key. Public messaging remained unavailable.
 
 Environment metadata confirmed SERVICE_MLKEM_PRIVATE_V1 as sensitive in Broker production and OUTPOST_MLKEM_PUBLIC_V1 on Server production. The provisioner generated the pair in memory. No independent recovery copy was created. The Broker derives the public record from the private variable and clears its temporary DER buffer. This cannot erase the environment or guarantee erasure of all runtime copies. [Build and runtime access](https://vercel.com/docs/environment-variables) make production code deployment a custody privilege. No exclusive human access was established. Before use, review effective team and automation permissions, establish independent recovery and demonstrate restoration against the pinned public key without exposing private bytes. Keep opening and delivery disabled.
+
+## Service Vault release
+
+One application owns each instance, key pair and policy database. The Outpost instance accepts exactly two workload identities with different roles. A client cannot select another project by path, query parameter or request field. Each JWT must match the pinned team issuer, RS256 signing keys, subject, production environment, team ID, project ID, deployment ID, route audience and SHA-256 body digest in jti. [Vercel OIDC](https://vercel.com/docs/oidc/reference) includes deployment identities for builds and functions. Protect both. A change of deployment requires a coordinated update of SERVICE_CONFIG.
+
+|Caller|Control|Public key|Workload policy|Private key or opening|
+|---|---|---|---|---|
+|Pinned production Server|Owner MFA and WebAuthn for changes after bootstrap|Internal read|Denied|Denied|
+|Pinned production Worker|Denied|Denied|Policy inquiry only|Denied|
+|Other projects, deployments, environments and anonymous callers|Denied|Denied|Denied|Denied|
+
+The [portal](../../../apps/server/portal/README.md) uses Secure Auth 0.15.0 for fresh owner MFA and CSRF-bound actions. The Broker checks the pinned owner hash and verifies discoverable WebAuthn credentials with user verification on the portal origin. The first registration trusts the MFA portal until the first credential is committed. Further registration requires an existing assertion. Authorization and revocation require separate assertions bound to action, session, policy revision, worker and key. Challenges expire in two minutes. A policy lock serializes successful changes with request consumption and audit. The Broker runtime and database operators remain trusted. A compromised service login can add credentials and modify policy. Protect releases and database access independently.
+
+The [Worker](../../../apps/server/worker/README.md) holds no provider or database credential. Its internal policy inquiry binds the message claim by digest. The Broker cannot independently verify the underlying lease in this release. Policy authorization does not release a key, plaintext or delivery grant. No production message was opened. Recovery, rotation, underlying claim replay protection and dispatch remain gated.
+
+### Production checks
+
+Both signed health flows returned verified=true and delivery=false. Server validated its pinned SPKI internally and required HTTP 401 on the workload endpoint. Worker required HTTP 401 on both Server-only endpoints with its own real tokens. Anonymous public-key GET and HEAD returned 405 and POST returned 401. Both prior Broker deployment URLs redirected anonymous reads under Vercel Deployment Protection. These checks cover the current roles and anonymous paths. The original public key was previously readable. Restricting future access cannot withdraw copies.
+
+The isolated outpost_vault database started at revision zero with zero credentials and authorization off. The restricted login could lock the policy row and read credential counts. It lacked CONNECT to outpost_server and outpost_showcase, audit deletion and owner-pin update. No owner ceremony, policy change or recovery drill is claimed. Run [identity checks](../../../apps/server/provenance/service-vault.mjs) and [pin checks](../../../apps/server/provenance/broker.mjs) after each release.
+
+Stage both production clients without domain promotion. Update the Broker's serverDeployment and workerDeployment pins to the reviewed versions. Publish the Broker and promote both clients. Verify immediately. For rollback restore matching secure releases and pins together. Never roll back to anonymous key publication. Keep sending disabled throughout.
+
+The reviewed [Broker implementation and protocol](https://github.com/tgoliveira11/vault-broker/tree/a25965916fc88d00c0a37f4970520bd19dc1d479/service-keys) are maintained separately.
