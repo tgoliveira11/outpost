@@ -1,6 +1,6 @@
 # OUTPOST-MIG-001 implementation record
 
-The owner approved implementation and restricted the migration to future events. No historical dispatch, replay, import or deletion. The production control plane and a four-project owner delivery pilot are verified. Ordinary client traffic remains on the existing release. Temporary pilot authorizations have been closed. The checklist in [the plan](MIGRATION-PLAN.md) tracks live acceptance. Source changes and rehearsals are recorded separately below.
+The owner approved implementation and restricted the migration to future events. No historical dispatch, replay, import or deletion. The production control plane and a four-project owner delivery pilot are verified. See the designated account update below for subsequent traffic changes. Temporary pilot authorizations have been closed. The checklist in [the plan](MIGRATION-PLAN.md) tracks live acceptance. Source changes and rehearsals are recorded separately below.
 
 |Item|Implemented and exercised|Outstanding evidence|
 |---|---|---|
@@ -65,3 +65,29 @@ The central webhook subscribes to ten outbound email event types. No inbound eve
 Root `npm run validate` on Node 20.20.2 passed with 288 tests passed and five skipped. `npm run smoke:pq-install` passed for ESM and CommonJS on Node 20 and 24. `npm run audit:security` reported zero vulnerabilities. The 200-file dry run excluded the Server and pilot code. No package was published.
 
 An offline installed-package check simulated HTTP 422. The message failed on the first dispatch with `provider_permanent` across package entry points. The initial assertion expected `attempts` to be one, but it remained zero. Direct instrumentation counted one provider call across two worker ticks. Use provider receipts to count real submissions.
+
+## Designated account update
+
+The owner authorized a first ordinary cohort with the existing transports retained. This section supersedes the pilot snapshot for current deployment status. No historic replay or additional test campaign was authorized. The observation window starts separately for each application on its first real account delivery.
+
+- The Server applied 047 and 048. The owner authenticated with MFA. A read-only reconciliation found four active account authorizations with one live credential per project. Repeating the single-use action may report unavailable. The updated projects page reads the persisted state and separates activation from stopping.
+- Four dedicated source roles passed the privilege review, including denial of direct application table access. Restricted connections confirmed the account and rejected mismatched projects. A subsequent database change restricted each predicate to the designated address. The owner connection verified positive and negative results and retained EXECUTE grants. Server credentials are production-only. This release supports an existing verified active account only.
+- The initial canary limit is six account submissions per project per rolling hour including prior pilot submissions. A refresh lasts 16 minutes and applies only to the owner MAC. Delivery requires a new source check. An ambiguous provider result requires reconciliation. No alternate transport retry is permitted.
+- The published Server, Worker and Broker use matched deployment pins. Immediately after promotion the Vault health endpoint returned 503 once. Both health endpoints subsequently returned 200. The Worker retained revision 7. This health probe does not establish a real account delivery.
+- Local PostgreSQL 16 ran `node --conditions=react-server ops/project-native.mjs` against the published Secure Auth package. Invalid sessions, wrong targets, duplicate activation, unauthorized refresh, stop and post-stop denial passed. The portal passed `npm run typecheck` and six tests via `node --test test/*.mjs`. Two exact profile links are permitted for the personal site. Other paths on those hosts, redirects via query parameters and image use were rejected in the local markup tests.
+- Root Node 20 validation passed via `npm run validate` with 288 passed and five skipped. The owner subsequently authorized merging client changes without rerunning failed Actions. Automatic workflows may run on repository events.
+
+### Production verification checkpoint
+
+| Client | Release evidence | Ordinary delivery evidence |
+|---|---|---|
+| M10 | Seven checks passed. Production alias matched the merged SHA. Login returned HTTP 200. | One submission, one acceptance and one signed delivery event. |
+| M20 | Twelve checks passed. Canonical alias matched the merged SHA. Login redirected to the canonical host and returned HTTP 200. | No ordinary event observed. |
+| M30 | The first owner route included authentication links. The prior deployment was restored with zero observed central submissions. A follow-up limits the cohort to five recognized link-free notices. Its checks subsequently passed. Production alias matched the corrected SHA. | No ordinary event observed. Token-bearing messages stay on their previous route. |
+| M40 | Thirteen local tests and the type check passed. Billing blocked three jobs and a fourth required check was missing. With explicit owner approval, administrator enforcement was suspended for a single pinned merge and immediately restored. The required checks were unchanged and enforcement was verified twice. | No ordinary event observed. Only the designated verified account is in scope. |
+
+The owner approved M40 starting with the designated account's authentication messages. This application does not enable login notifications. Waitlist, alerts, incidents and emergency workflows remain on their previous routes. The M30 and M40 sequencing decisions are distinct. The first M10 signed delivery arrived on 2026-12-19 at 17:08:31 UTC. It does not establish human readership or other clients' outcomes.
+
+Each observation window requires at least 24 hours, one complete business cycle and positive evidence for the relevant paths. The fixed pilot deliveries are excluded. No stage advances automatically. Do not retire the existing transports, remove suppression records, replay pending messages or expand eligibility based on these results. Full cutover still requires source lifecycle coverage, cancellation, durable occurrence identity and independent recovery checks.
+
+All four production hostnames were checked against the intended Vercel projects and Git SHAs. M40 was rebuilt after setting the account selector. The production hostname matched the second deployment ID and the login route returned HTTP 200. This proves deployment identity. Ordinary delivery evidence remains limited to M10.

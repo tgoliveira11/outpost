@@ -15,9 +15,9 @@ export const message=z.strictObject({
 export type Config={slug:string;key_id:string;revision:number;origins:string[];settings:SenderPolicy;streams:string[]};
 const tags=new Set("html head body meta title table tbody thead tfoot tr td th p a b strong em i br h1 h2 h3 span div hr ul ol li small img center".split(" "));
 const attrs=new Set("class lang dir style role cellspacing cellpadding border align valign width height bgcolor color alt target rel charset name content aria-hidden title".split(" "));
-function link(s:string,origins:string[]){
+function link(s:string,origins:string[],anchor=true){
  const u=new URL(s);
- if(u.protocol!=="https:" || u.username || u.password || !origins.includes(u.origin)) deny();
+ if(u.protocol!=="https:" || u.username || u.password || (!origins.includes(u.origin) && !(anchor && s===u.href && origins.includes(s)))) deny();
 }
 export function checkMarkup(html:string,origins:string[]){
  const stack:DefaultTreeAdapterMap["node"][]=[parse(html,{onParseError:e=>{
@@ -32,7 +32,7 @@ export function checkMarkup(html:string,origins:string[]){
   for(const {name,value} of node.attrs){
    if(node.tagName==="meta" && name==="http-equiv" && value==="Content-Type" &&
       node.attrs.some(a=>a.name==="content" && a.value==="text/html; charset=UTF-8"))continue;
-   if((node.tagName==="a" && name==="href") || (node.tagName==="img" && name==="src"))link(value,origins);
+   if((node.tagName==="a" && name==="href") || (node.tagName==="img" && name==="src"))link(value,origins,node.tagName==="a");
    else if(!attrs.has(name) || (name==="style" && /url|expression|@|\\|\/\*|behavior|binding|image-set/i.test(value)))deny();
   }
  }

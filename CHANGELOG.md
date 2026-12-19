@@ -11,6 +11,8 @@ Conventions for contributors and agents: [docs/contributing.md](./docs/contribut
 
 ### Added
 
+- Add MFA controls for the designated account release, live source checks before submission and relay, and exact HTTPS profile link permissions.
+
 - Add a single-use MFA project delivery pilot and an offline verifier for multiple recovery archives. Use typed JSONB bindings for message and sender objects.
 
 - Stage isolated project mail admission, MFA key management, encrypted dispatch and signed Resend events. See the [migration record](docs/discovery/OUTPOST-DISC-001/MIGRATION-REPORT.md).

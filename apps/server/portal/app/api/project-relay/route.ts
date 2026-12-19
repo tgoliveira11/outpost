@@ -1,3 +1,5 @@
+import {verifyAccount} from "@/lib/account-source";
+import {pilotMode} from "@/lib/pilot";
 import {z} from "zod";
 import {controlDb} from "@/lib/secure";
 import {confirmShowcase} from "@/lib/service-vault";
@@ -16,6 +18,7 @@ export async function POST(req:Request) {
     bytes.fill(0);
     if(sealed.id!==id || !sealed.sender || !sealed.mail)return deny();
     const {to,subject,html,text}=sealed.mail;
+    if(!pilotMode() && await verifyAccount(sealed.namespace,sealed.stream,to)!==sealed.recipient)return deny();
     const headers=providerHeaders(sealed.sender);
     const key=projectSecret(sealed.namespace,"RESEND_KEY");
     const [row]=await sql`select project_mail.fence(${id},${binding},'reserve',null,null) as ticket`;

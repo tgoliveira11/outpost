@@ -1,3 +1,4 @@
+import {verifyAccount} from "@/lib/account-source";
 import {redirect} from "next/navigation";
 import {controlDb,requireOwner} from "@/lib/secure";
 import {managed,owned,showcase} from "@/lib/projects";
@@ -24,12 +25,36 @@ async function authorize(form:FormData){
   redirect("/admin/projects?pilot=authorized");
 }
 
+async function startAccount(form:FormData){
+  "use server";
+  const owner=await requireOwner(true);
+  if(!owner?.mfaEnabled || process.env.PROJECT_MAIL!=="enabled")redirect("/login");
+  const stop=form.get("mode")==="stop";
+  const ns=String(form.get("project"));
+  try {
+    if(!(await owned(owner)).includes(ns)||!validProof(owner,(stop?"stop/v1/":"account/v1/")+ns,String(form.get("proof"))))throw Error("Denied");
+    if(stop)await controlDb()`select project_mail.stop_canary(${ns},${owner.id},${owner.sessionId})`;
+    else {
+      const mac=await verifyAccount(ns,"account",owner.email);
+      await controlDb()`select project_mail.start_canary(${ns},${owner.id},${owner.sessionId},${mac})`;
+    }
+  }catch{redirect("/admin/projects?pilot=denied")}
+  redirect(stop?"/admin/projects?pilot=stopped":"/admin/projects?pilot=started");
+}
+
 export default async function Projects({searchParams}:{searchParams:Promise<{pilot?:string}>}) {
   const owner=await requireOwner(true);
   if(!owner?.mfaEnabled) redirect("/login");
   const registered=await owned(owner).catch(()=>null);
   const projects=[...(managed(showcase)?[showcase]:[]),...(registered??[])];
   const status=(await searchParams).pilot;
+  const states=new Map<string,string>();
+  if(process.env.PROJECT_MAIL==="enabled"){
+    for(const ns of registered??[]){
+      const rows=await controlDb()`select project_mail.canary_state(${ns},${owner.id},${owner.sessionId}) as state`.catch(()=>[]);
+      states.set(ns,rows[0]?.state??"unavailable");
+    }
+  }
   const active=pilotMode() && registered?.length===4 &&
     (await controlDb()`select project_mail.pilot_active(${owner.id},${owner.sessionId}) as live`)[0]?.live===true;
   return <>
@@ -47,8 +72,24 @@ export default async function Projects({searchParams}:{searchParams:Promise<{pil
         </form>}
       {status==="unavailable" && <p role="alert">Pilot unavailable. Check the session and approval record before retrying.</p>}
     </section>}
+    {status==="stopped" && <p role="status">Account canary stopped</p>}
+    {status==="started" && <p role="status">Account canary authorized</p>}
+    {status==="denied" && <p role="alert">Account canary unavailable. Check enrollment and MFA.</p>}
     {projects.map(project=><article key={project}>
       <h2>{project}</h2>
+      {states.has(project) && <p>Account canary · {states.get(project)}</p>}
+      {states.get(project)==="ready" && <form action={startAccount}>
+        <p>Only your verified account can receive new account messages. Limit of six per hour including recent tests.</p>
+        <input type="hidden" name="proof" value={issueProof(owner,"account/v1/"+project)}/>
+        <input type="hidden" name="project" value={project}/>
+        <button>Authorize account canary for {project}</button>
+      </form>}
+      {states.get(project)==="active" && <form action={startAccount}>
+        <input type="hidden" name="proof" value={issueProof(owner,"stop/v1/"+project)}/>
+        <input type="hidden" name="mode" value="stop"/>
+        <input type="hidden" name="project" value={project}/>
+        <button>Stop account canary for {project}</button>
+      </form>}
       <a href={"/admin/machine-keys?project="+project}>Machine keys</a> ·{" "}
       <a href={"/admin/senders?project="+project}>Senders</a>
     </article>)}

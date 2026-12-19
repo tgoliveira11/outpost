@@ -4,7 +4,8 @@ import {createSecureAuth} from "@tgoliveira/secure-auth/next";
 import {authSchema} from "@tgoliveira/secure-auth/drizzle/schema";
 import {drizzle} from "drizzle-orm/postgres-js";
 import postgres from "postgres";
-import {secureAuth} from "@/lib/secure";
+import {verifyAccount} from "@/lib/account-source";
+import {controlDb,secureAuth} from "@/lib/secure";
 import {hosted} from "@/lib/projects";
 import {type Config,message,prepareProject} from "@/lib/project-envelope";
 
@@ -56,6 +57,11 @@ export async function POST(req:Request){
   if(pilotMode())verifyPilot(cfg.slug,stream,input);
   const id=randomUUID();
   const {recipient,fingerprint,sealed}=await prepareProject(cfg,id,stream,input);
+  if(!pilotMode()){
+    const mac=await verifyAccount(cfg.slug,stream,input.to);
+    if(mac!==recipient)throw Error("forbidden");
+    await controlDb()`select project_mail.refresh_canary(${cfg.slug},${mac})`;
+  }
   const [result]=await sql`select project_mail.enqueue(${key.keyId},${cfg.slug},${cfg.revision},${id},
    ${occurrence},${fingerprint},${recipient},${stream},${sql.json({...sealed})}::jsonb,${input.expiresAt}) as receipt`;
   const receipt=result!.receipt;

@@ -11,7 +11,7 @@ const {createSecureAuth}=createRequire(import.meta.url)('@tgoliveira/secure-auth
 assert.equal(SECURE_AUTH_PACKAGE_VERSION,'0.15.0')
 await withServer(async(pool,q)=>{
   await q("INSERT INTO op.namespaces VALUES('outpost-showcase','fixture','outpost-showcase','production')")
-  for(const n of ['034','035','036','037','038','039','040','041','042','043','044','045','046']) await q('BEGIN;'+readFileSync('db/'+n+'.sql','utf8')+'COMMIT;')
+  for(const n of ['034','035','036','037','038','039','040','041','042','043','044','045','046','047','048']) await q('BEGIN;'+readFileSync('db/'+n+'.sql','utf8')+'COMMIT;')
   const actor=randomUUID(), sid=randomUUID(), ns='project-a'
   await q(`INSERT INTO public.users(id,email,auth_provider,email_verified_at,password_updated_at)
     VALUES('${actor}','admin@example.invalid','credentials',now()-interval '2 hours',now()-interval '2 hours');
@@ -64,6 +64,31 @@ await withServer(async(pool,q)=>{
     await assert.rejects(client.query(pilot,params),/Pilot unavailable/)
     await assert.rejects(client.query("update project_mail.recipients set valid_until=now()+interval '2 hours'"),/Pilot locked/)
     await assert.rejects(client.query("update project_mail.recipients set recipient_mac=repeat('b',64)"),/Pilot locked/)
+    const activate='select project_mail.start_canary($1,$2,$3,$4)'
+    await assert.rejects(client.query(activate,params))
+    await client.query(`UPDATE project_mail.projects SET enabled=false; DELETE FROM project_mail.recipients;
+      INSERT INTO project_mail.audit(project,actor,action) SELECT slug,owner_id,'pilot-closed' FROM project_mail.projects`)
+    await client.query('SET ROLE outpost_control')
+    await assert.rejects(client.query(activate,[ns,actor,randomUUID(),params[3]]))
+    await assert.rejects(client.query(activate,[ns,actor,sid,'b'.repeat(64)]))
+    const state='select project_mail.canary_state($1,$2,$3) state'
+    await assert.rejects(client.query(state,[ns,actor,randomUUID()]))
+    const checkState=async expected=>assert.equal((await client.query(state,[ns,actor,sid])).rows[0].state,expected)
+    await checkState('ready')
+    await client.query(activate,params)
+    await checkState('active')
+    await assert.rejects(client.query(activate,params))
+    const refresh='select project_mail.refresh_canary($1,$2)'
+    await assert.rejects(client.query(refresh,[ns,'b'.repeat(64)]))
+    await client.query(refresh,[ns,params[3]])
+    await client.query('RESET ROLE; SET ROLE op_api')
+    await assert.rejects(client.query(refresh,[ns,params[3]]),/permission denied/)
+    await client.query('RESET ROLE; SET ROLE outpost_control')
+    await client.query('select project_mail.stop_canary($1,$2,$3)',[ns,actor,sid])
+    await checkState('stopped')
+    await assert.rejects(client.query(refresh,[ns,params[3]]))
+    await assert.rejects(client.query(activate,params))
+    console.log('PASS owner-only activation and restricted refresh')
     console.log('PASS single MFA pilot, denial of invalid sessions, renewal and target changes')
     console.log('PASS published Secure Auth 0.15.0 issuance, rotation, scope, verification and revocation')
   } finally {client.release(true)}

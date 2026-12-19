@@ -16,6 +16,12 @@ test("header and scope stay authenticated through ML-KEM sealing and release",as
  const mail=message.parse({kind:"raw",to:"tester@example.invalid",subject:"Verify",html:'<a href="https://example.invalid/verify">Go</a>',
  text:"Confirm",expiresAt:new Date(Date.now()+300000).toISOString()});
  const {sealed,recipient,fingerprint}=await prepareProject(cfg,id,"account",mail);
+ const profile="https://profiles.example.invalid/owner";
+ const scoped={...cfg,origins:[...cfg.origins,profile]};
+ await prepareProject(scoped,randomUUID(),"account",{...mail,text:"Profile: "+profile});
+ for(const suffix of ["?redirect=1","#other","/other"]){
+   await assert.rejects(prepareProject(scoped,randomUUID(),"account",{...mail,text:"Profile: "+profile+suffix}));
+ }
  const again=await prepareProject(cfg,randomUUID(),"account",{...mail,expiresAt:new Date(Date.now()+120000).toISOString()});
  assert.equal(again.fingerprint,fingerprint);
  assert.ok(!JSON.stringify(sealed).includes(mail.to));
@@ -38,4 +44,14 @@ test("accept fixed email metadata and reject redirects",()=>{
  checkMarkup('<html lang="en"><head><meta charset="utf-8"></head></html>',[]);
  checkMarkup('<meta http-equiv="Content-Type" content="text/html; charset=UTF-8" />',[]);
  for(const html of ['<meta http-equiv="refresh" content="0;url=https://other.invalid"/>','<meta http-equiv="Content-Type" content="other"/>','<body data-local-marker="true">x</body>'])assert.throws(()=>checkMarkup(html,[]));
+});
+
+test("profile exceptions only authorize the exact HTTPS anchor",()=>{
+ const url="https://profiles.example.invalid/owner";
+ checkMarkup('<a href="'+url+'">Profile</a>',[url]);
+ for(const suffix of ["/other","?redirect=1","#other","/../owner"]){
+   assert.throws(()=>checkMarkup('<a href="'+url+suffix+'">Profile</a>',[url]));
+ }
+ assert.throws(()=>checkMarkup('<img src="'+url+'">',[url]));
+ assert.throws(()=>checkMarkup('<a href="'+url+'">Profile</a>',[]));
 });
