@@ -20,6 +20,10 @@ npm run build
 - **Private editorial app** is assembled separately with `npm run editorial` into `.postforge/`. Its admin, auth and publishing tools require a separate protected origin and independent credentials. Keep this build off the public hostname. Never upload the parent folder to either project.
 
 
+## Database
+
+The public reader uses a dedicated Production DATABASE_URL in outpost-showcase. The [runtime role](db/runtime.sql) and [reader policies](db/reader.sql) restrict reads to published content, selected settings and public metadata. Only HTTPS cover and social image assets appear in the asset projection. Local media endpoints and private editorial operations are unavailable on the reader. The twelve migrations are installed on both development and main. See the [installation record](../server/db/README.md).
+
 ## Runtime
 
 - For private operation on a restricted workstation, configure the editorial build with an editorial-only database URL and role. Never supply the Server connection string or machine credentials. On a newly authorized editorial database, apply the twelve upstream migrations with `npm --prefix .postforge run db:migrate` after verifying the explicit DATABASE_URL target. Never run a seed. The template's migrations include its own auth and mail tables.

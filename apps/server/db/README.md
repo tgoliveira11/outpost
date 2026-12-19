@@ -1,0 +1,25 @@
+# Central database installation record
+
+The Neon project has separate `development` and `main` branches. Each branch has both databases. This was a clean installation. Do not rerun first-install role creation, recreate the journal or reapply a baseline on an existing database. Check the branch, database, role memberships and migration journal before every change. No standalone database belongs to this procedure.
+
+## Applied sequence
+
+1. Check for an empty target, verify the package and PostForge archive pins, and use Drizzle's readMigrationFiles with the installed Secure Auth migrations for outpost_server and the assembled reader's drizzle directory for outpost_showcase. Apply each ordered set in a transaction with its original breakpoints and hash and folderMillis values in drizzle.__drizzle_migrations. PostForge already includes its own identity schema. Never run a seed.
+2. In outpost_server, render [001.sql](001.sql) with [neon-bootstrap.mjs](neon-bootstrap.mjs). The adapter expects the Neon database owner and PostgreSQL 16 or newer. It sets the creator's SET privilege for the non-login schema owner. Reset the local role and search path after bootstrap before [013.sql](013.sql), then apply [014.sql](014.sql). These private Server migrations are separate from the upstream Drizzle journal. They ran in one outer transaction on each branch.
+3. Apply the [Server grants](runtime.sql) in outpost_server. In outpost_showcase apply [reader login](../../showcase/db/runtime.sql) and [reader projections and policies](../../showcase/db/reader.sql) together. The runtime files record the initial permissions with explicit target checks. Only issue login secrets after access restrictions are active.
+4. Check both migration journals against all original hashes and timestamps. Verify role, schema, function and table privileges, including denial of cross-database access, before installing any application secret.
+5. Use unique credentials per environment and per role. Pass the direct TLS URL over protected input to Vercel as a sensitive production variable on its corresponding project only. Never link a general-purpose database owner URL. Preview and development do not share production secrets.
+
+## Verification
+
+Run the applicable command in apps/server with only the appropriate protected environment available. The check does not print URLs or records.
+
+```sh
+node db/check-access.mjs outpost_server_app
+node db/check-access.mjs outpost_verifier
+node db/check-access.mjs outpost_showcase_app
+```
+
+The verifier uses SECURE_AUTH_DATABASE_URL. The other two commands use their own project's DATABASE_URL. The reader must resolve posts, assets and redirects through outpost_reader. The application login switches roles within a transaction. The verifier can read the key table and touch last_used_at. It cannot modify hashes or read users. No application role can connect to the other project's database.
+
+If a future check fails, halt deployment, disable affected access, preserve the journal and investigate on an isolated recovery branch. Restore revoked credentials and policy state before traffic. Do not drop tables, reset journals or import standalone data to repair a failed rollout.

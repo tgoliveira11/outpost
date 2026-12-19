@@ -1,4 +1,4 @@
--- Review only. Requires the published Secure Auth migrations and a dedicated
+-- Requires the published Secure Auth migrations and a dedicated
 -- authority owner. No role grants or changes to Secure Auth tables.
 BEGIN;
 CREATE SCHEMA outpost_identity;

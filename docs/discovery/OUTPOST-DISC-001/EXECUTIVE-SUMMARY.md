@@ -13,7 +13,7 @@
 
 Compose the centralized service around the existing published Core through separate adapters. Begin with PostgreSQL as the durable ledger, isolated tenant policies, scoped authentication and recovery polling. Require evidence of verified identity, authorization, callback ownership and recovery before enabling any production sends. Retain application ownership of business intent and template source.
 
-A published-package test reused the original row after the subject changed under the same key. Server should reject conflicting payloads. A stale lease can still lead to a second external call. The identity package is experimental. Its registry evidence matches the source run, but release metadata still needs reconciliation.
+A published-package test reused the original row after the subject changed under the same key. Server should reject conflicting payloads. A stale lease can still lead to a second external call. The identity package is experimental. Its registry evidence matches the source run, but the restored tag now matches the attested commit and runtime acceptance remains pending.
 
 ## Decisions requested
 

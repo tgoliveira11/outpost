@@ -51,7 +51,7 @@ Keep the embedded export. Add a host-selected adapter to the email port after re
 
 ### Registry follow-up
 
-The publish log SHA-1 385af7fd38b0c18f92abf391989448098c743e8d matches npm dist.shasum. The [npm attestation](https://registry.npmjs.org/-/npm/v1/attestations/@tgoliveira%2fsecure-auth@0.15.0) subject SHA-512 matches the downloaded digest above and names commit 76e0ffa9df97000cbfd28457336d9f4cb73ad4a0 and run 49318198952 attempt 1. Isolated npm install --ignore-scripts --legacy-peer-deps followed by npm audit signatures reported 70 verified registry signatures and 32 verified attestations across the tree. The workflow timed out waiting for public metadata. No evidence of a changed package in these checks. Release-owner reconciliation of missing tag and notes remains open. Do not republish as a repair.
+The publish log SHA-1 385af7fd38b0c18f92abf391989448098c743e8d matches npm dist.shasum. The [npm attestation](https://registry.npmjs.org/-/npm/v1/attestations/@tgoliveira%2fsecure-auth@0.15.0) subject SHA-512 matches the downloaded digest above and names commit 76e0ffa9df97000cbfd28457336d9f4cb73ad4a0 and run 49318198952 attempt 1. Isolated npm install --ignore-scripts --legacy-peer-deps followed by npm audit signatures reported 70 verified registry signatures and 32 verified attestations across the tree. The workflow timed out waiting for public metadata. No evidence of a changed package in these checks. The annotated tag has since been restored and verified against the attested commit. Historical release notes were not recreated. Do not republish as a repair.
 
 ## T32 • Generation and unlink authorization port
 

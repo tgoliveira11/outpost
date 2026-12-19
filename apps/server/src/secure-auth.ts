@@ -22,14 +22,19 @@ export function packageVersion() {
   return SECURE_AUTH_PACKAGE_VERSION;
 }
 
-// Only release review may change this decision. Neither caller headers nor env can bypass it.
-export function releaseApproved(): boolean { return false; }
+// Package provenance is verified separately. Activation still needs G2 acceptance.
+export function activationApproved(): boolean { return false; }
+
+export function requireApiKeys(apiKeysEnabled?: boolean) {
+  if (process.env.OUTPOST_CENTRAL_AUTH !== "enabled" || apiKeysEnabled !== true ||
+      !activationApproved()) throw new Error("unavailable");
+}
 
 export function secureAuthAuthority(config: Config, pool: Pool,
   limit: (stage: "source" | "principal", id: string) => Promise<boolean>) {
   function ready() {
     packageVersion();
-    if (!releaseApproved() || config.apiKeys?.enabled !== true) throw new Error("unavailable");
+    requireApiKeys(config.apiKeys?.enabled);
   }
   ready();
   const auth = published.createSecureAuth(config);
