@@ -52,6 +52,7 @@ function compile([input, snapshots, commit, output]) {
     const variant={format:'outpost-static-1',id,version,locale,variables,compiler,commit,...fields}
     const digest=manifestDigest(variant)
     const manifest={...variant,digest}
+    requireValid(Buffer.byteLength(canonical(manifest))<=131072)
     const rendered=renderTemplate(manifest,golden.values)
     requireValid(canonical(rendered)===canonical(golden.locales[locale]))
     requireValid([rendered.subject,rendered.text,rendered.html.replace(/<[^>]*>/g,'')].every(v=>/[\p{L}\p{N}]/u.test(v)))

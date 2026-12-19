@@ -155,7 +155,7 @@ export async function publicationHttp(req: IncomingMessage, host: {
     let size = 0;
     for await (const chunk of req.iterator({destroyOnReturn:false})) {
       size += chunk.length;
-      if (size>132096) throw Error("too_large");
+      if (size>131072) throw Error("too_large");
       chunks.push(chunk);
     }
     const {m,expires,proof} = proofFor(get("x-outpost-provenance"),get("x-outpost-lock"),

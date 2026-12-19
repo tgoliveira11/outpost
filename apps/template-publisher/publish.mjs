@@ -33,7 +33,7 @@ async function main() {
   const manifests=locales.map(locale=>{
     const digest=lock.locales[locale]
     check(/^[a-f0-9]{64}$/.test(digest))
-    const m=validateManifest(read(digest+'.json',132000))
+    const m=validateManifest(read(digest+'.json',131072))
     check(m.locale===locale && m.digest===digest && ['id','version','commit','compiler'].every(k=>m[k]===lock[k]))
     return m
   })
