@@ -1,4 +1,4 @@
-# Outpost Server · G2 in progress
+# Outpost Server · G2 closed with follow-up
 
 Private transaction, storage and authentication components for B08–B16. The [databases](db/README.md) are configured. Vercel serves health and [restricted owner enrollment](portal/README.md). Central messaging remains disabled. No consumer has migrated. The standalone package has no dependency on this directory.
 
@@ -10,7 +10,7 @@ A healthy response includes `messaging: disabled`. It demonstrates package loadi
 
 ## G2 operator evidence
 
-[B13 release and flags](provenance/B13.md) and [B14 message authorization](provenance/B14.md) passed. [B15 rotation and usage](provenance/B15.md) includes development-only migration validation. Its comparative gate remains open. The owner canceled B16. Keep opening and dispatch disabled.
+[B13 release and flags](provenance/B13.md) and [B14 message authorization](provenance/B14.md) passed. [B15 rotation and usage](provenance/B15.md) includes development-only migration validation. The owner deferred its comparison. The owner canceled B16. Keep opening and dispatch disabled.
 
 Run `npm run check:flags` for local fail-closed entry checks and `npm run check:portal` for public access boundaries. [Lifecycle verification](provenance/lifecycle.mjs) is a privileged manual operation for the pinned Neon development branch only. It is excluded from deployment. Use Node 26 with `--conditions=react-server` and supply one protected JSON line with url, development and project from the scoped database connector. Never use shell arguments, shell history or a checked-in file for the URL. This command issues two real short-lived metrics credentials and retains their revoked database records. Verify cleanup independently after interruption. The automated issuer has no human actor and revokes its own credentials by SQL. The separate [portal revocation exercise](provenance/panel.mjs) used the MFA panel to retire one operator-enrolled production key. It is single-use. See [observations and limits](../../docs/discovery/OUTPOST-DISC-001/G2-STATUS.md).
 
@@ -27,7 +27,7 @@ npm run check:release
 
 The restored Git tag and npm attestation resolve to the same commit. See [verification details](provenance/README.md). The installed check loads the actual Secure Auth root and Next server exports, verifies package integrity against the lock, inspects the published schema and counts migration files. TypeScript checks application code with skipLibCheck for upstream optional driver and Next declarations. Use the Node react-server condition and CommonJS export of the Next entry. Plain Node ESM failed to resolve next/server and the default CommonJS condition triggered the server-only guard.
 
-[Authority composition](src/secure-auth.ts) stays closed by code until G2 acceptance. The published service owns verification, password handling and the usage touch. No alternate verifier or fallback. The host must provide a verified TLS context, authenticated source, two-stage rate limiter, real Secure Auth configuration and a dedicated transaction pool. Require config.db and that pool to point to the same Server database. A successful key lookup alone cannot establish tenancy.
+[Authority composition](src/secure-auth.ts) stays closed by code pending separate activation approval. The published service owns verification, password handling and the usage touch. No alternate verifier or fallback. The host must provide a verified TLS context, authenticated source, two-stage rate limiter, real Secure Auth configuration and a dedicated transaction pool. Require config.db and that pool to point to the same Server database. A successful key lookup alone cannot establish tenancy.
 
 [Binding DDL](db/013.sql) and [policy DDL](db/014.sql) are applied to development and main. The former requires the six official Secure Auth migrations and an authority owner permitted to lock the key row. The latter requires the G1 schema. Before activation review managed Postgres role creation and grants. Use a restricted NOINHERIT login allowed to switch to op_identity and op_api. The former needs only schema usage and execute on outpost_identity.resolve. Never grant it authority table access. The adapter locks binding and key, then changes local role and locks policy in the same transaction as the message. No credentials or role grants are bundled. A later integration check must prove lock behavior and credential revocation on the actual deployment.
 

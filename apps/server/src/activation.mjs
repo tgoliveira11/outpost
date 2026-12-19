@@ -1,4 +1,4 @@
-// Package provenance is verified separately. Activation still needs G2 acceptance.
+// Package provenance is verified separately. Activation requires separate approval after G2.
 export function activationApproved() { return false; }
 export function centralAuthEnabled() { return process.env.OUTPOST_CENTRAL_AUTH === "enabled"; }
 

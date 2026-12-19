@@ -11,9 +11,9 @@ The owner approved G0 and authorized Codex development of the 44-story roadmap a
 |B11|Local pass with synthetic provider|[Callbacks](../../../apps/server/src/callbacks.ts) tested for signature, account, size and event checks, shared receipt lock, pending event reconciliation, duplicate races, stale transitions, conflict preservation and suppression scope. Real provider and dispatch tests remain pending.|
 |B12|Packed compatibility passed with HTTP exception|[Consumer checks](../../../apps/server/compatibility/README.md) passed native key, revocation, action, permanent failure, transactional rollback and committed retry scenarios. See exception below.|
 |B13–B14|Passed|[Release, independent guards, scoped message authorization and incident replay](G2-STATUS.md) passed. Production message admission remains closed.|
-|B15|G2 open|[Usage aggregation and lifecycle](../../../apps/server/provenance/B15.md) passed development rollback checks. Comparative performance remains unverified.|
+|B15|[G2 closed with follow-up](G2-STATUS.md#follow-up-g2-t15)|[Usage aggregation and lifecycle](../../../apps/server/provenance/B15.md) passed development rollback checks. Comparative performance remains unverified.|
 |B16|Canceled by owner|Historical [owner MFA](G2-STATUS.md) and [Vault controls](SERVER-KEY-CUSTODY.md) remain in place. Recovery remains unverified.|
-|B17–B38|Queued by gate|[B20 partial evidence](SERVER-KEY-CUSTODY.md#ordinary-queue-and-failure-recovery) covers ordinary Worker recovery before dispatch. Await G2 exit before G3.|
+|B17–B38|Queued by gate|[B20 partial evidence](SERVER-KEY-CUSTODY.md#ordinary-queue-and-failure-recovery) covers ordinary Worker recovery before dispatch. G2 cleared the way for G3 development.|
 |B39|Portal live|[Showcase](https://outpost.tgoliveira11.tech) on Vercel with Cloudflare DNS. [PostForge publisher](../../../apps/showcase/README.md) sign-in confirmed. Embedded Outpost recorded Resend acceptance. Editorial publication and rollback checks remain open.|
 |B40|Queued|Final release checks after dependencies.|
 |B41–B44|Conditional|Separate decision per extension.|
@@ -34,4 +34,4 @@ Separate Codex sessions handled schema, packed compatibility, showcase and revie
 
 ### Service Vault
 
-The [production integration](SERVER-KEY-CUSTODY.md) verifies project-specific access and keeps delivery off. After initial enrollment and revocation, three real development leases produced one decision each and six replay denials through temporary production identities. Both original deployments were restored. The [permanent controls](SERVER-KEY-CUSTODY.md#permanent-message-policy) then passed three production reservations with nine replay denials. The Worker is revoked at revision 6. G2 remains open.
+The [production integration](SERVER-KEY-CUSTODY.md) verifies project-specific access and keeps delivery off. After initial enrollment and revocation, three real development leases produced one decision each and six replay denials through temporary production identities. Both original deployments were restored. The [permanent controls](SERVER-KEY-CUSTODY.md#permanent-message-policy) then passed three production reservations with nine replay denials. The Worker is revoked at revision 6. G2 closed with the comparison deferred.

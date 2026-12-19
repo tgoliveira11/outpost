@@ -102,7 +102,7 @@ The owner authorized three real encrypted confirmations in the [isolated policy 
 
 The Server recorded three encrypted rows under the pinned ML-KEM key, three consumed tickets, six reservation and closure audit entries, zero delivery attempts and three expired rows with cleared leases. The Vault recorded exactly one durable decision and one matching Worker audit per revision. Revision 5 returned authorized=true and delivery=false. The final state is revoked. The original health, role separation, anonymous key denial and public messaging closure checks passed.
 
-The exercise used operator authority for insertion and reservation, with dedicated per-exercise MACs. It did not exercise public ingestion, matching against a real suppression entry, the ordinary restricted Worker pool or crash recovery. The Server attests a point-in-time ledger check. A future sender must recheck live authorization, suppression and fencing immediately before delivery. No provider dispatch or production decryption was enabled. G2 remains open.
+The exercise used operator authority for insertion and reservation, with dedicated per-exercise MACs. It did not exercise public ingestion, matching against a real suppression entry, the ordinary restricted Worker pool or crash recovery. The Server attests a point-in-time ledger check. A future sender must recheck live authorization, suppression and fencing immediately before delivery. No provider dispatch or production decryption was enabled. [G2 closed with a deferred comparison](G2-STATUS.md).
 
 ## Ordinary queue and failure recovery
 

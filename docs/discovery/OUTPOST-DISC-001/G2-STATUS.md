@@ -1,6 +1,14 @@
 # G2 · Published Secure Auth and deployment boundaries
 
-**In progress, activation blocked.** The owner approved G1 at `49d64146976a78b8b7406572a418142f29fa0545` with the recorded standalone HTTP status exception. It remains reproducible on that baseline. No standalone changes were authorized. For G2 the owner requires the published Secure Auth package and real evidence only. This supersedes earlier fixture instructions. Exploratory local prototypes using substitutes were withdrawn and are excluded from acceptance. No G3 start or runtime approval follows.
+**Closed by owner on 2026-12-19.** G3 development may proceed. The owner accepted the [available evidence](https://github.com/tgoliveira11/outpost/commit/2d6364b5174e3b7e4c147a411bdd2eed0e985e77) and deferred the remaining T15 comparison. B16 stays canceled. This decision leaves production admission, opening and dispatch blocked.
+
+## Follow-up G2-T15
+
+Keep this test on the backlog. Revisit when a published compatible verifier and representative authorized real traffic are available, or at the next readiness review. Recheck release provenance, guards, scopes, duplicate responses, replay, rotation, committed revocation and usage aggregation after relevant changes. Compare wall and CPU time, warm percentiles, event-loop delay, writes and revocation lag against the [original criteria](SECURE-AUTH-INTEGRATION.md#machine-credential-lifecycle). Preserve the real-data restriction. Record any unavailable evidence and obtain independent review before claiming performance acceptance. No synthetic load or alternative verifier was authorized.
+
+## Decision history
+
+ The owner approved G1 at `49d64146976a78b8b7406572a418142f29fa0545` with the recorded standalone HTTP status exception. It remains reproducible on that baseline. No standalone changes were authorized. For G2 the owner requires the published Secure Auth package and real evidence only. This supersedes earlier fixture instructions. Exploratory local prototypes using substitutes were withdrawn and are excluded from acceptance. The original hold on G3 was lifted by the subsequent decision above.
 
 ## Evidence by story
 
@@ -8,7 +16,7 @@
 |---|---|---|
 |B13 / T13|[Release and guards](../../../apps/server/provenance/B13.md) passed with Secure Auth 0.15.0. Tag, archive and provenance match. Nine configurations showed independent host, module and release denials.|Passed. Keep upstream admin routes unmounted because the package list operation still reaches its repository when disabled.|
 |B14 / T14|[Message authorization](../../../apps/server/provenance/B14.md) passed across all ten scopes for submit, status and incident replay. The database rejected expired bindings. Receipts exposed no message state.|Passed at the transaction boundary. No public HTTP activation.|
-|B15 / T15|[Rotation and usage](../../../apps/server/provenance/B15.md) passed on development. Production panel revocation passed previously.|Open. The published release offers only bcrypt. No compatible comparative performance evidence.|
+|B15 / T15|[Rotation and usage](../../../apps/server/provenance/B15.md) passed on development. Production panel revocation passed previously.|Accepted with T15 comparison deferred. The published release offers only bcrypt. No compatible comparative performance evidence.|
 |B16 / T16|Historical owner MFA, session revocation and Service Vault passkey checks remain valid.|Canceled by owner on 2026-12-19. No dual-control recovery or prior-key restore verified.|
 |B39 / T39|[PostForge showcase](../../../apps/showcase/README.md) combines public reading and protected editorial operations in one portal using the real upstream application with Secure Auth 0.15.0. It reads published articles at runtime. The G1 static export and simulated transcript are retired.|Production reader, DNS, public routes and responsive layout verified. Publisher authentication and Resend acceptance verified. Article workflow, remaining WEB checks and rollback verification are pending.|
 
@@ -16,7 +24,7 @@ The independent reviewer identified an authorization ordering issue and a gap be
 
 ## Development credential lifecycle
 
-The owner requires real evidence and explicitly kept G2 open. The [operator exercise](../../../apps/server/provenance/lifecycle.mjs) used the pinned Secure Auth 0.15.0 release, Node 26.14.0 and two direct TLS sessions on Neon development. No standalone, production key, password, provider or messaging records were used. The service had only metrics:read, no sender grant and no command permissions.
+The owner requires real evidence and initially kept G2 open. The [operator exercise](../../../apps/server/provenance/lifecycle.mjs) used the pinned Secure Auth 0.15.0 release, Node 26.14.0 and two direct TLS sessions on Neon development. No standalone, production key, password, provider or messaging records were used. The service had only metrics:read, no sender grant and no command permissions.
 
 - Two early runs could not observe the lock using the client connection identifier. The revised check obtains the PostgreSQL backend PID inside the session. Two subsequent runs passed, including a final run with an independently pinned development target and natural API key expiry.
 - The published service issued keys, validated each during rotation overlap and updated last use. The database resolver denied missing bindings, a different audience and a send scope. A shared resolution lock held up concurrent revocation until the reader committed. The next published verification and resolution denied the retired credential. The replacement remained valid until its binding expired. Resolution then failed while the key itself still verified. After key expiry the published verifier also rejected it.
@@ -81,4 +89,4 @@ The [roadmap](ROADMAP.md) retains the four original identifiers. The owner cance
 
 The extended B14 run used one real development confirmation and an operator cancellation. It denied wrong environment, scope, sender, tenant, expired binding, missing assignment and missing replay reason. Authorized replay preserved the sealed bytes and creator. Database readback showed generation two, two commands, four audit entries and zero provider attempts. Both duplicate operations returned their original identifiers without state. Rollback removed the namespace, commands, message and temporary permissions.
 
-The B15 run created two ephemeral credentials and exercised migration 022 within a separate rollback. Independent readback showed the original eight keys, four services and eight bindings, no temporary role memberships and no telemetry table or function. Review recommended bounding usage timestamps. The final run passed with database time and validity checks. The earlier two-session revocation exercise remains separate from these observations. Only the B15 comparison remains in active G2 scope. Activation requires a separate decision.
+The B15 run created two ephemeral credentials and exercised migration 022 within a separate rollback. Independent readback showed the original eight keys, four services and eight bindings, no temporary role memberships and no telemetry table or function. Review recommended bounding usage timestamps. The final run passed with database time and validity checks. The earlier two-session revocation exercise remains separate from these observations. The B15 comparison moved to [follow-up](#follow-up-g2-t15). Activation requires a separate decision.
