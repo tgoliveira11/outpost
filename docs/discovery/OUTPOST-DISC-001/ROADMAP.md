@@ -2,7 +2,7 @@
 
 [Delivery status](DELIVERY-STATUS.md) records G1 approval with the HTTP exception. [G2 evidence](G2-STATUS.md) covers the published package and the dynamic PostForge showcase.
 
-[GitHub Project 2](https://github.com/users/tgoliveira11/projects/2) holds draft epics keyed by OUTPOST-DISC-001 plus milestone. No dates, implementation approval or issue publication implied. Use [stories](CONSOLIDATED-BACKLOG.md) and [trace](REQUIREMENTS-TRACEABILITY.md) for scope. Evidence at each exit includes corresponding T rows, reviewed revision, failure log, rollback rehearsal and owner decision. Require previous gate before next build. No gate permits external side effects automatically.
+Track new work and decisions in this repository. The [consumer migration plan](MIGRATION-PLAN.md) is the current checklist for OUTPOST-MIG-001. Historical board references are archival only. No dates, implementation approval or issue publication implied. Use [stories](CONSOLIDATED-BACKLOG.md) and [trace](REQUIREMENTS-TRACEABILITY.md) for scope. Evidence at each exit includes corresponding T rows, reviewed revision, failure log, rollback rehearsal and owner decision. Require previous gate before next build. No gate permits external side effects automatically.
 
 |Server target|Epic|Stories|Exit|Rollback|
 |---|---|---|---|---|

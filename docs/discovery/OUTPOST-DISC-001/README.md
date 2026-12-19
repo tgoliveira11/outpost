@@ -11,7 +11,7 @@
 |Integration|[Secure Auth](SECURE-AUTH-INTEGRATION.md) · [HTTP and SDK](API-SPEC.md) · [MCP](MCP-SPEC.md) · [Templates](TEMPLATE-SPEC.md)|
 |Draft contracts|[OpenAPI](contracts/openapi.json) · [Tools](contracts/mcp-tools.json) · [Manifest](contracts/manifest.schema.json) · [Artifact](contracts/manifest.example.json) · [Examples](contracts/examples.json)|
 |Risk|[Findings](FINDINGS-REGISTER.md) · [Threats](THREAT-MODEL.md) · [Security gates](SECURITY-REQUIREMENTS.md) · [Privacy](DATA-RETENTION-AND-PRIVACY.md)|
-|Operations|[Deferred migration assessment](MIGRATION-PLAN.md) · [Recovery](OPERATIONS-AND-RECOVERY.md) · [Technical capacity](COST-AND-CAPACITY-MODEL.md)|
+|Operations|[Consumer migration plan](MIGRATION-PLAN.md) · [Recovery](OPERATIONS-AND-RECOVERY.md) · [Technical capacity](COST-AND-CAPACITY-MODEL.md)|
 |Public claims|[Showcase](SHOWCASE-AUDIT-AND-SPEC.md) · [Release sync](RELEASE-SYNC-SPEC.md)|
 |Delivery|[Roadmap](ROADMAP.md) · [Stories](CONSOLIDATED-BACKLOG.md) · [Traceability](REQUIREMENTS-TRACEABILITY.md) · [Tests](TEST-AND-EVAL-STRATEGY.md) · [Roles and skills](AGENT-HANDBOOK.md)|
 
