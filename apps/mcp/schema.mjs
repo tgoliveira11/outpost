@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 
 const source = readFileSync(new URL("../../docs/discovery/OUTPOST-DISC-001/contracts/mcp-tools.json", import.meta.url));
 if (createHash("sha256").update(source).digest("hex") !==
-    "59e3a41b6aa2d54cc94b858bbd05367bb49ba28c2576d22ffdebbe34675cb40a") {
+    "27484bcb4e6906cde3a0cb2e29afc041bc543f404afdd1a94cfab1f108354a1c") {
   throw new Error("MCP tool contract requires review");
 }
 function freeze(value) {
@@ -24,6 +24,7 @@ const formats = {
 
 // Only the keywords used by the pinned document. Recheck on digest change.
 export function matches(s, v) {
+  if (s.not && matches(s.not, v)) return false;
   if (s.oneOf) return s.oneOf.filter(branch => matches(branch, v)).length === 1;
   if (s.anyOf && !s.anyOf.some(branch => matches(branch, v))) return false;
   if (s.required && (!v || !s.required.every(key => Object.hasOwn(v, key)))) return false;

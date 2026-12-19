@@ -43,7 +43,13 @@ test("REST and MCP accept default and explicit senders for raw and template mess
       assert.equal(result.prepared.projectSender,true);
       assert.deepEqual(JSON.parse(result.canonicalRequest.toString()),input);
     }
-    for(const bad of [{from,senderId:"primary"},{from:{...from,other:true}},{replyTo:"bad"}])
+    assert.ok(matches(schema,{...base,...fields,senderId:"primary"}));
+    for(const mixed of [{from},{replyTo:from.email}]){
+      const input={...base,...fields,...mixed,senderId:"primary"};
+      assert.equal(matches(schema,input),false);
+      assert.throws(()=>prepare(Buffer.from(JSON.stringify(input)),host));
+    }
+    for(const bad of [{from:{...from,other:true}},{replyTo:"bad"}])
       assert.throws(()=>prepare(Buffer.from(JSON.stringify({...base,...fields,...bad})),host));
   }
 });

@@ -103,7 +103,24 @@
                     "text"
                   ]
                 }
-              ]
+              ],
+              "not": {
+                "required": [
+                  "senderId"
+                ],
+                "anyOf": [
+                  {
+                    "required": [
+                      "from"
+                    ]
+                  },
+                  {
+                    "required": [
+                      "replyTo"
+                    ]
+                  }
+                ]
+              }
             },
             {
               "type": "object",
@@ -210,7 +227,24 @@
                 "expiresAt",
                 "kind",
                 "template"
-              ]
+              ],
+              "not": {
+                "required": [
+                  "senderId"
+                ],
+                "anyOf": [
+                  {
+                    "required": [
+                      "from"
+                    ]
+                  },
+                  {
+                    "required": [
+                      "replyTo"
+                    ]
+                  }
+                ]
+              }
             }
           ]
         }
