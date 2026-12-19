@@ -1,4 +1,4 @@
-import {pixelDigest,pixelPrefix} from "@/lib/open-pixel";
+import {pixelDigest,pixelPrefix,postforgeProject} from "@/lib/open-pixel";
 import {hosted} from "@/lib/projects";
 import {controlDb} from "@/lib/secure";
 
@@ -23,8 +23,12 @@ export async function GET(req:Request) {
   try {
     if(req.method==="GET" && hosted() && req.headers.get("host")==="outpost-server.vercel.app" &&
        req.url.startsWith(pixelPrefix)){
-      const digest=pixelDigest(req.url.slice(pixelPrefix.length));
-      if(digest)await controlDb()`select project_mail.track_open(${digest}::text)`;
+      const token=req.url.slice(pixelPrefix.length);
+      const project=token.startsWith("pf.")?postforgeProject:"outpost-showcase-v2";
+      const digest=pixelDigest(token,project);
+      if(digest && project===postforgeProject)
+        await controlDb()`select project_mail.track_open(${project}::text,${digest}::text)`;
+      else if(digest)await controlDb()`select project_mail.track_open(${digest}::text)`;
     }
   } catch {
     // Neither tracking availability nor token validity is exposed to the reader.

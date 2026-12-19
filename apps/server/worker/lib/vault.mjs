@@ -58,6 +58,20 @@ async function authenticate(body) {
     Number.isSafeInteger(claim.revision) && claim.revision >= 0 &&
     Number.isSafeInteger(claim.expires) && claim.expires > now && claim.expires <= now+90000 &&
     typeof proof === "string" && /^[\w.-]{64,8192}$/.test(proof));
+  await verifyServerProof(claim,proof,audience,deployment);
+}
+
+export async function verifyWake(body,header) {
+  const deployment=process.env.SERVER_DEPLOYMENT_ID;
+  const target="https://outpost-worker.vercel.app/api/showcase";
+  check(process.env.VERCEL_ENV==="production" && /^dpl_[\w-]+$/.test(deployment) &&
+    exact(body,["expires"]) && Number.isSafeInteger(body.expires) &&
+    body.expires>Date.now() && body.expires<=Date.now()+20000 &&
+    typeof header==="string" && /^Bearer [\w.-]{64,8192}$/.test(header));
+  await verifyServerProof(body,header.slice(7),target,deployment);
+}
+
+async function verifyServerProof(claim,proof,audience,deployment) {
   const {payload:p} = await jwtVerify(proof,jwks,{
     issuer,audience,subject,algorithms:["RS256"],requiredClaims:["iat","exp","jti","deployment_id"]
   });

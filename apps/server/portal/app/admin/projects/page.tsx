@@ -1,3 +1,4 @@
+import {postforgeProject,type PixelProject} from "@/lib/open-pixel";
 import {notFound,redirect,unstable_rethrow} from "next/navigation";
 import {controlDb,requireOwner} from "@/lib/secure";
 import {hosted,managed,owned,showcase} from "@/lib/projects";
@@ -61,8 +62,11 @@ type OpenRow={id:string;createdAt:string;deliveredAt:string|null;openedAt:string
 function timestamp(value:string|null){
   return value?<time dateTime={value}>{new Date(value).toISOString().slice(0,19).replace("T"," ")}</time>:"—";
 }
-async function OpenReport({owner}:{owner:Owner}){
-  const rows=await controlDb()`select project_mail.track_report(${owner.id}::uuid,${owner.sessionId}::uuid) as report`
+async function OpenReport({owner,project}:{owner:Owner;project:PixelProject}){
+  const sql=controlDb();
+  const rows=await (project===postforgeProject
+    ? sql`select project_mail.track_report(${project}::text,${owner.id}::uuid,${owner.sessionId}::uuid) as report`
+    : sql`select project_mail.track_report(${owner.id}::uuid,${owner.sessionId}::uuid) as report`)
     .then(result=>result[0]?.report as OpenRow[]).catch(()=>null);
   return <article className="opens">
     <h2>Showcase opens</h2>
@@ -73,7 +77,7 @@ async function OpenReport({owner}:{owner:Owner}){
       <tbody>{rows.map(row=><tr key={row.id}><td><abbr title={row.id}>{row.id.slice(0,8)}</abbr></td>
         <td>{timestamp(row.createdAt)}</td><td>{timestamp(row.deliveredAt)}</td><td>{timestamp(row.openedAt)}</td></tr>)}</tbody>
       </table></div>}
-    <a href={link(showcaseProject)}>Refresh events</a>
+    <a href={link(project)}>Refresh events</a>
   </article>;
 }
 function links(ns:string){
@@ -116,7 +120,7 @@ export default async function Projects({searchParams}:{searchParams:Promise<{pro
         <label>Application origin<input required type="url" name="origin" placeholder="https://example.com"/></label>
       </>)}
     </details></>:<div className="cards" key={p.revision}>
-      {p.slug===showcaseProject&&<OpenReport owner={owner}/>}
+      {(p.slug===showcaseProject || p.slug===postforgeProject)&&<OpenReport owner={owner} project={p.slug}/>}
       <article><h2>Credentials</h2>
         <p>{p.keyId?"Encryption key bound":"Ask the operator to prepare and verify the recovery copy, then publish the Server and Broker keys."}</p>
         {p.keyId?<code>{p.keyId}</code>:controls("bind","Bind recovered key")}
