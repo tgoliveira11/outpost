@@ -37,3 +37,8 @@ main:has(.projects) { width:min(100% - 32px,940px);padding-top:42px }
 .projects form { margin-top:14px;grid-template-columns:minmax(0,1fr) }
 .projects fieldset { min-width:0;border:1px solid #d3ded8;border-radius:8px }
 input[type=checkbox] { width:auto;margin:8px 6px 8px 0 }
+.projects .opens { grid-column:1/-1 }
+.report-scroll { overflow-x:auto;margin-bottom:14px }
+.opens table { width:100%;border-collapse:collapse;text-align:left;white-space:nowrap;font-size:14px;font-variant-numeric:tabular-nums }
+.opens th,.opens td { padding:9px 10px;border-bottom:1px solid #d3ded8 }
+.opens th { background:#f2f5f2 }

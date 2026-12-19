@@ -91,3 +91,11 @@ node prepare.mjs
 npm run typecheck
 node --conditions=react-server --test test/*.test.mjs
 ```
+
+## Showcase opens
+
+Open [the publisher project](https://outpost-server.vercel.app/admin/projects?project=outpost-showcase-v2) with fresh MFA. **Showcase opens** lists the ten most recent tracked messages sent within 30 days. Refresh after opening a new sign-in notice with external images enabled. The report shows UTC timestamps for queue admission, the earliest signed Resend delivery event and the first Outpost pixel request. A dash means the corresponding evidence is absent. A proxy or scanner can fetch the image without human interaction. Image blocking can prevent detection.
+
+Only verified HTML account messages in the migrated showcase receive the 1×1 GIF at relay time. The sender, plain text, links and delivery idempotency key stay unchanged. The relay registers the digest in a savepoint within the reservation transaction. On tracking failure the original HTML can still be sent if the reservation transaction remains valid and commits. Such messages do not appear in the open report. No additional message is sent. The handler accepts authenticated opaque tokens at GET /api/open/[token] on the production Server. HEAD never records a view. Invalid requests and storage errors return the same image as valid requests. Keep token URLs out of logs, screenshots and support tickets. Hosting infrastructure can process request metadata independently. The tracking table stores no address, IP, browser or raw token.
+
+Apply [051](../db/051.sql) after 050 before promoting the linked services. The 30-day window starts at queue admission. Bounded housekeeping removes expired rows during preparation and retention. Historical messages have no pixel. Keep native Resend tracking disabled on this sender. The first-party event is separate from Resend events and never creates a provider webhook. No redirect or click collection is used. A rollback to the previous linked services stops injection and disables the endpoint. Keep the additive schema for the retention period.

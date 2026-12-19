@@ -9,6 +9,10 @@ Conventions for contributors and agents: [docs/contributing.md](./docs/contribut
 
 ## [Unreleased]
 
+### Added
+
+- Private Server reporting of the first image request for new showcase account emails, separate from Resend delivery events.
+
 ### Changed
 
 - The private Server now delivers MCP notifications using the Outpost HTML template and a plain-text alternative.
