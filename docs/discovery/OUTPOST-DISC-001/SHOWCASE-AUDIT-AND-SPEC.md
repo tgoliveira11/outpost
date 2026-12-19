@@ -2,11 +2,11 @@
 
 [Delivery status](DELIVERY-STATUS.md) records G1 approval with the HTTP exception. [G2 evidence](G2-STATUS.md) covers the published package and the dynamic PostForge showcase.
 
-## Observed 2026-12-19
+## Discovery baseline before deployment
 
 The verified public surface is a portfolio card, linked repository and npm package. The card uses a bordered list item, heading link with visible focus styling, MIT label and a short description covering persistence, enqueue deduplication, providers and lifecycle. The link returned 200. The portfolio response includes title, description, canonical and SoftwareSourceCode structured data. Its sitemap includes the collection, and robots permits public crawling. It does not give Outpost its own deployment guide, demo or version matrix. Source and domain coordinates are retained separately.
 
-**Owner decision** · Create a new public showcase on Vercel at https://outpost.tgoliveira11.tech. The portfolio card remains independent. The new site is planned. No project, DNS change, production deployment, screenshot or Lighthouse result is asserted.
+**Owner decision** · Create a new public showcase on Vercel at https://outpost.tgoliveira11.tech. The portfolio card remains independent. The public reader is now live. [G2 evidence](G2-STATUS.md) records production checks and acceptance limits.
 
 ## Proposed navigation and copy
 
@@ -36,11 +36,11 @@ Use the public PostForge reader and real published content. Show documentation l
 - WEB-4 median of five cold mobile Lighthouse runs on pinned runner ≥90 performance, ≥95 SEO and accessibility. Field targets p75 LCP ≤2.5 s, INP ≤200 ms, CLS ≤0.1 over 28 days when sampled sufficiently. Initial compressed JS ≤150 KiB per route, no dynamic demo compute, no production service dependencies. Fail regressions beyond budget. Archive reports and note missing field data.
 - WEB-5 exercise rollback to the previous reviewed deployment and confirm restored canonical, deep links and release labels. Follow [release synchronization](RELEASE-SYNC-SPEC.md).
 
-Hosting follow-up • Inspecting both pages of the selected team's Vercel alias inventory (164 entries) found only branch preview matches for the product name. No matching dedicated non-branch alias. An alias without the product name could still serve the site.
+Historical hosting inventory • Inspecting both pages of the selected team's Vercel alias inventory (164 entries) found only branch preview matches for the product name. No matching dedicated non-branch alias. An alias without the product name could still serve the site.
 
 ## B39 · New Vercel site
 
-Proposed source root apps/showcase/ in this repository with an independent build and Vercel project. Keep it outside the npm tarball and the Server runtime. The hostname is reserved in the design for public documentation. No admin, MCP or email endpoint belongs on it.
+The [showcase](../../../apps/showcase/README.md) has an independent build and Vercel project. Keep it outside the npm tarball and the Server runtime. The public reader serves documentation and published articles. The separately authorized PostForge publisher requires restricted access and its own credentials. Verify Secure Auth sign-in and Outpost Standalone delivery through Resend independently. Keep administrative, MCP and email operations outside the reader.
 
 1. After approval, build the standalone pages first. Mark unreleased Server capabilities as planned. Validate the public reader build against the published package and run WEB-1 through WEB-4 on an isolated preview.
 2. Use English for all text, alt text, examples and metadata. Set canonical URLs and sitemap entries to https://outpost.tgoliveira11.tech, prevent preview indexing and check links, redirects and TLS. Verify the intended hostname and DNS ownership before any separately authorized binding. Preserve existing application aliases.

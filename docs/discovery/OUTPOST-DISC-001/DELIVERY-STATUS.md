@@ -1,6 +1,6 @@
 # Delivery status · OUTPOST-DISC-001
 
-The owner approved G0 and authorized Codex development of the 44-story roadmap and showcase against revision `17ac9aa8cd45068fb5622dcc0f586d96944cda43`. [Project 2](https://github.com/users/tgoliveira11/projects/2) tracks milestone epics. [Story definitions](CONSOLIDATED-BACKLOG.md) and [requirements](REQUIREMENTS-TRACEABILITY.md) remain the detailed record. The owner approved G1 with the existing HTTP exception. See [G2 evidence](G2-STATUS.md). Deployment, publication, migration and financial analysis remain out of scope.
+The owner approved G0 and authorized Codex development of the 44-story roadmap and showcase against revision `17ac9aa8cd45068fb5622dcc0f586d96944cda43`. [Project 2](https://github.com/users/tgoliveira11/projects/2) tracks milestone epics. [Story definitions](CONSOLIDATED-BACKLOG.md) and [requirements](REQUIREMENTS-TRACEABILITY.md) remain the detailed record. The owner approved G1 with the existing HTTP exception. See [G2 evidence](G2-STATUS.md). The owner authorized scoped production deployments and work on the showcase publisher. Consumer migration, package publication and financial analysis remain deferred.
 
 |Stories|State|Evidence and remaining work|
 |---|---|---|
@@ -10,9 +10,9 @@ The owner approved G0 and authorized Codex development of the 44-story roadmap a
 |B10|Local pass at internal port|[Commands](../../../apps/server/src/commands.ts) tested with 50 concurrent attempts, altered input, replay, resource denial, key rotation, audit and quota failure, plus client process exit before and after commit. Each crash retry leaves one message, one debit and one audit record. External authorization and canonicalization remain separate.|
 |B11|Local pass with synthetic provider|[Callbacks](../../../apps/server/src/callbacks.ts) tested for signature, account, size and event checks, shared receipt lock, pending event reconciliation, duplicate races, stale transitions, conflict preservation and suppression scope. Real provider and dispatch tests remain pending.|
 |B12|Packed compatibility passed with HTTP exception|[Consumer checks](../../../apps/server/compatibility/README.md) passed native key, revocation, action, permanent failure, transactional rollback and committed retry scenarios. See exception below.|
-|B13–B16|G2 in progress|[Real package checks and blockers](G2-STATUS.md)|
+|B13–B16|G2 in progress|[Production health](https://outpost-server.vercel.app/api/health) verified. [Activation checks](G2-STATUS.md) remain open.|
 |B17–B38|Queued by gate|Await G2 exit.|
-|B39|PostForge integration|[Public reader and editorial application](../../../apps/showcase/README.md). No deployment.|
+|B39|Portal live|[Showcase](https://outpost.tgoliveira11.tech) on Vercel with Cloudflare DNS. [PostForge publisher](../../../apps/showcase/README.md) sign-in confirmed. Embedded Outpost recorded Resend acceptance. Editorial publication and rollback checks remain open.|
 |B40|Queued|Final release checks after dependencies.|
 |B41–B44|Conditional|Separate decision per extension.|
 

@@ -1,6 +1,12 @@
 # Outpost Server · G2 in progress
 
-Private transaction, storage and authentication components for B08–B16. The [databases](db/README.md) are configured. There is no deployed process, public API, sender or consumer migration. The standalone package has no dependency on this directory.
+Private transaction, storage and authentication components for B08–B16. The [databases](db/README.md) are configured. Vercel serves a read-only health endpoint. Central messaging remains disabled. No consumer has migrated. The standalone package has no dependency on this directory.
+
+## Production health
+
+[GET /api/health](https://outpost-server.vercel.app/api/health) and HEAD returned 200. POST returned 405 and the messaging path `/v1/messages` returned 404. The [handler](api/health.js) checks the published Secure Auth version, closed activation gate and [restricted database access](db/check-access.mjs) with the Server and verifier logins. The warm instance reuses a successful result for up to 60 seconds or a failure for 15 seconds. An unavailable dependency returns 503.
+
+A healthy response includes `messaging: disabled`. It demonstrates package loading and database permissions only. No live credential verification, message admission, dispatch, recovery or failover is established. The showcase publisher uses its own identity and Outpost Standalone delivery path with Resend. Keep all editorial and delivery credentials outside this deployment.
 
 ## G2 published-package checks
 
@@ -19,7 +25,7 @@ The restored Git tag and npm attestation resolve to the same commit. See [verifi
 
 [Binding DDL](db/013.sql) and [policy DDL](db/014.sql) are applied to development and main. The former requires the six official Secure Auth migrations and an authority owner permitted to lock the key row. The latter requires the G1 schema. Before activation review managed Postgres role creation and grants. Use a restricted NOINHERIT login allowed to switch to op_identity and op_api. The former needs only schema usage and execute on outpost_identity.resolve. Never grant it authority table access. The adapter locks binding and key, then changes local role and locks policy in the same transaction as the message. No credentials or role grants are bundled. A later integration check must prove lock behavior and credential revocation on the actual deployment.
 
-[Admission](src/admission.ts) covers internal send, replay and status only. Policy data must include a verified sender domain, service, enabled revision, allowed scopes, provider account, purpose, recipient MAC, template digest or explicit null, expiry in epoch milliseconds and explicit message grants where required. Replay also requires an operator grant and reason. No HTTP endpoint is exposed. See [gate evidence](../../docs/discovery/OUTPOST-DISC-001/G2-STATUS.md).
+[Admission](src/admission.ts) covers internal send, replay and status only. Policy data must include a verified sender domain, service, enabled revision, allowed scopes, provider account, purpose, recipient MAC, template digest or explicit null, expiry in epoch milliseconds and explicit message grants where required. Replay also requires an operator grant and reason. The deployed health route exposes none of these operations. See [gate evidence](../../docs/discovery/OUTPOST-DISC-001/G2-STATUS.md).
 
 ## Historical G1 checks
 

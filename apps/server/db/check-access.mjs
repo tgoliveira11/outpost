@@ -1,6 +1,8 @@
 // Run from a protected operator session. Never print connection strings or query results.
 import assert from "node:assert/strict";
 import pg from "pg";
+import { drizzle } from "drizzle-orm/node-postgres";
+import { authSchema } from "@tgoliveira/secure-auth/drizzle/schema";
 
 export async function checkAccess(connectionString, role) {
   const reader = role === "outpost_showcase_app";
@@ -12,7 +14,8 @@ export async function checkAccess(connectionString, role) {
   assert.equal(uri.pathname, "/" + db);
   assert.equal(uri.username, role);
   assert.equal(uri.searchParams.get("sslmode"), "verify-full");
-  const client = new pg.Client({connectionString,connectionTimeoutMillis:15000});
+  const client = new pg.Client({connectionString,connectionTimeoutMillis:10000, statement_timeout:3000, query_timeout:5000});
+  client.on("error", () => console.error("Database session disconnected"));
   try {
     await client.connect();
     const one = async sql => (await client.query(sql)).rows[0];
@@ -34,7 +37,7 @@ export async function checkAccess(connectionString, role) {
       assert.equal((await one(`SELECT count(*) FROM posts
         WHERE status IS DISTINCT FROM 'published' OR published_at IS NULL OR published_at>statement_timestamp()`)).count,"0");
     } else if (verifier) {
-      await client.query("SELECT * FROM public.api_keys LIMIT 0");
+      await drizzle(client).select().from(authSchema.apiKeys).limit(0);
       const acl = await one(`SELECT has_column_privilege('public.api_keys','last_used_at','UPDATE') AS touch,
         has_column_privilege('public.api_keys','key_hash','UPDATE') AS rewrite,
         has_table_privilege('public.users','SELECT') AS users`);

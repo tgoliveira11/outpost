@@ -48,6 +48,8 @@ article li{margin-bottom:8px}
 pre,code{font:15px/1.65 var(--mono)}
 pre{background:#232528;padding:22px;color:#fff;border-radius:9px;white-space:pre-wrap}
 footer{flex-wrap:wrap;gap:15px 24px;border-top:1px solid var(--line);padding:31px 0;font-size:14px;color:var(--muted)}
+footer .credit{font-size:13px;text-decoration:none}
+footer .credit:hover{text-decoration:underline}
 footer span:first-child{margin-right:auto}
 @media(max-width:900px){
 .hero{padding:48px 0}

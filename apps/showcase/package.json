@@ -11,6 +11,7 @@
     "typecheck": "npm --prefix .reader run typecheck",
     "build": "npm --prefix .reader run build && node check-routes.mjs",
     "dev": "npm --prefix .reader run dev",
-    "editorial": "node assemble.mjs --editorial && npm --prefix .postforge ci --ignore-scripts"
+    "editorial": "node assemble.mjs --editorial && npm --prefix .postforge ci --ignore-scripts",
+    "portal": "node assemble.mjs --portal && npm --prefix .portal ci --ignore-scripts"
   }
 }

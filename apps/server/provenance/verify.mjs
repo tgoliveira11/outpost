@@ -3,7 +3,7 @@ import { execFileSync } from 'node:child_process'
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { release as pin } from './pins.ts'
+import { release as pin } from './pins.mjs'
 
 const source = 'https://github.com/' + pin.repository
 const registry = 'https://registry.npmjs.org/'

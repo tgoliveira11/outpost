@@ -46,7 +46,7 @@ For concurrency use actual PostgreSQL with two independent pools, transaction re
 |T36|Measure OTP latency and reject expired generations and weaker TLS routes|Pending G8|
 |T37|Revoke a synthetic binding during dispatch and reconcile the delayed webhook without a second send|Pending G8|
 |T38|Verify SBOM, signatures, reproducibility, Docker smoke, rollback, wire diff and unchanged standalone package|Pending G9|
-|T39|Pass WEB-1 to WEB-5 with isolated demos and verify the approved production hostname and rollback|[Reader DB verified](G2-STATUS.md)|
+|T39|Pass WEB-1 to WEB-5 with isolated demos and verify the approved production hostname and rollback|[Portal live, publisher signed in, WEB checks partial](G2-STATUS.md)|
 |T40|Restore Server with independent keys and confirm zero writes to standalone systems|Pending G9|
 |T41|Reject forged repo, wrong ref, expiry and concurrent jti reuse before adopting|Pending G10|
 |T42|Document measured advantage over A/B and sandbox tests or decline|Pending G10|

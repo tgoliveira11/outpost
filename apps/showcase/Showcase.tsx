@@ -13,7 +13,7 @@ export function Frame({children}: {children: ReactNode}) {
       <nav><a href="/start">Docs</a><a href="/blog">Journal</a><a href="/roadmap">Roadmap</a><a href={github}>GitHub ↗</a></nav>
     </div></header>
     <main id="main" className="wrap">{children}</main>
-    <footer className="wrap"><span>Outpost · MIT</span><a href="/security">Security</a><a href="/community">Community</a><a href="/rss.xml">RSS</a></footer>
+    <footer className="wrap"><span>Outpost · MIT · <a className="credit" href="https://github.com/tgoliveira11/postforge">Powered by PostForge</a></span><a href="/security">Security</a><a href="/community">Community</a><a href="/rss.xml">RSS</a></footer>
   </div>
 }
 

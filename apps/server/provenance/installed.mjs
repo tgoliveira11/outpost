@@ -4,7 +4,7 @@ import { createRequire } from 'node:module'
 import { authSchema } from '@tgoliveira/secure-auth'
 import { packageVersion, activationApproved, requireApiKeys } from '../src/secure-auth.ts'
 import { centralAdmission } from '../src/admission.ts'
-import { release } from './pins.ts'
+import { release } from './pins.mjs'
 
 const read = name => JSON.parse(readFileSync(new URL('../'+name, import.meta.url),'utf8'))
 const lock = read('package-lock.json').packages['node_modules/'+release.name]

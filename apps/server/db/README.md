@@ -10,6 +10,8 @@ The Neon project has separate `development` and `main` branches. Each branch has
 4. Check both migration journals against all original hashes and timestamps. Verify role, schema, function and table privileges, including denial of cross-database access, before installing any application secret.
 5. Use unique credentials per environment and per role. Pass the direct TLS URL over protected input to Vercel as a sensitive production variable on its corresponding project only. Never link a general-purpose database owner URL. Preview and development do not share production secrets.
 
+6. For the approved PostForge portal, apply [publisher grants](../../showcase/db/publisher.sql) and [mail grants](../../showcase/db/mail.sql) in that order on outpost_showcase. This was completed on both branches. Only the production publisher login received a Production secret in Vercel, named POSTFORGE_DATABASE_URL. Public content reads continue to use the reader.
+
 ## Verification
 
 Run the applicable command in apps/server with only the appropriate protected environment available. The check does not print URLs or records.

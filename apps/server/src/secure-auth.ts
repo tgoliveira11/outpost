@@ -1,7 +1,9 @@
+import { requireApiKeys } from "./activation.mjs";
+export { requireApiKeys, activationApproved } from "./activation.mjs";
 import { createRequire } from "node:module";
 import { SECURE_AUTH_PACKAGE_VERSION } from "@tgoliveira/secure-auth";
 import type { createSecureAuth } from "@tgoliveira/secure-auth/next";
-import { release } from "../provenance/pins.ts";
+import { release } from "../provenance/pins.mjs";
 import { type Pool, type Connection } from "./transaction.ts";
 
 // The published Next entry uses server-only. Load its CJS export in Node's react-server condition.
@@ -20,14 +22,6 @@ export function packageVersion() {
   if (SECURE_AUTH_PACKAGE_VERSION !== release.version ||
       typeof published.createSecureAuth !== "function") throw new Error("unavailable");
   return SECURE_AUTH_PACKAGE_VERSION;
-}
-
-// Package provenance is verified separately. Activation still needs G2 acceptance.
-export function activationApproved(): boolean { return false; }
-
-export function requireApiKeys(apiKeysEnabled?: boolean) {
-  if (process.env.OUTPOST_CENTRAL_AUTH !== "enabled" || apiKeysEnabled !== true ||
-      !activationApproved()) throw new Error("unavailable");
 }
 
 export function secureAuthAuthority(config: Config, pool: Pool,

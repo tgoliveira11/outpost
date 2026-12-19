@@ -6,19 +6,24 @@ import { pages } from "./guides.ts";
 const revision = "0c780d94c08211231dc2d7dbb0789ec518a82c20";
 const digest = "b6de7c9fab6349120455aeaab66edbc2c282f31a3837e8d6601e2a4138b3a631";
 const editorial = process.argv.includes("--editorial");
-const root = editorial ? ".postforge/" : ".reader/";
-const privateRoutes = ["account-deleted","admin","api","check-email","forgot-password","login","register","reset-password","settings","verify-email","(public)/mcp"];
+const portal = process.argv.includes("--portal");
+if (portal && editorial) throw Error("Choose one build profile");
+const root = portal ? ".portal/" : editorial ? ".postforge/" : ".reader/";
+const privateRoutes = portal ? [
+  "api/mcp","api/admin/article-mcp","admin/article-mcp","admin/analytics","admin/import",
+  "api/analytics","api/media","api/assets","api/auth/package-health","api/auth/login/trace","(public)/mcp",
+] : ["account-deleted","admin","api","check-email","forgot-password","login","register","reset-password","settings","verify-email","(public)/mcp"];
 const read = name => readFileSync(root+name,"utf8");
 const save = (name,body) => writeFileSync(root+name,body);
 const json = name => JSON.parse(read(name));
 const encode = obj => JSON.stringify(obj,null,2)+"\n";
-if (!existsSync(root)) {
+if (portal || !existsSync(root)) {
   const url = "https://codeload.github.com/tgoliveira11/postforge/tar.gz/"+revision;
   const archive = execFileSync("curl",["-fsSL","--proto","=https","--proto-redir","=https",url],{maxBuffer: 80e6});
   if (createHash("sha256").update(archive).digest("hex") !== digest) throw Error("Untrusted PostForge archive");
-  mkdirSync(root);
+  mkdirSync(root,{recursive:true});
   const omit = editorial ? [] : [...privateRoutes.map(name => "*/src/app/"+name),
-    "*/src/app/(public)/*legacyPath*", "*/src/proxy.ts", "*/vercel.ts"];
+    "*/src/app/(public)/*legacyPath*", ...(portal ? ["*/src/app/admin/posts/*/analytics"] : ["*/src/proxy.ts"]), "*/vercel.ts"];
   execFileSync("tar",["xzf","-","--strip-components=1","-C",root,...omit.map(pattern=>"--exclude="+pattern)],{input: archive});
   save(".source",digest);
 }
@@ -43,7 +48,7 @@ for (const [slug,[label,title,description]] of Object.entries(pages)) {
   const route=base+slug+"/";
   mkdirSync(root+route,{recursive:true});
   save(route+"page.tsx",`import { Guide } from "@/outpost/Showcase";
-export const metadata = ${encode({title:title+" · Outpost",description,alternates:{canonical:"/"+slug}})};
+export const metadata = ${encode({title,description,alternates:{canonical:"/"+slug}})};
 export default function ${label}Page() { return <Guide slug="${slug}"/> }
 `);
 }
@@ -64,10 +69,10 @@ for (const name of ["robots.txt","llms.txt","llms-full.txt","rss.xml"]) {
 const config = read("next.config.ts");
 if (!config.includes("turbopack:")) save("next.config.ts",config.replace("const nextConfig: NextConfig = {","const nextConfig: NextConfig = {\n  turbopack: { root: process.cwd() },"));
 if (!editorial) {
-  for (const path of [...privateRoutes.map(name=>"src/app/"+name),"src/app/(public)/[...legacyPath]","src/proxy.ts","vercel.ts"]) {
+  for (const path of [...privateRoutes.map(name=>"src/app/"+name),"src/app/(public)/[...legacyPath]",...(portal ? [] : ["src/proxy.ts"]),"vercel.ts"]) {
     if (existsSync(root+path)) throw Error("Private route present in public build: "+path);
   }
-  save("src/app/layout.tsx",`import "./globals.css";
+  if (!portal) save("src/app/layout.tsx",`import "./globals.css";
 import { ThemeProvider } from "@/components/theme/theme-provider";
 export const dynamic = "force-dynamic";
 export default function Layout({children}: {children: React.ReactNode}) {
@@ -83,7 +88,7 @@ export default function Layout({children}: {children: React.ReactNode}) {
 }
 if (!editorial) {
   const ts = json("tsconfig.json");
-  ts.exclude = [...new Set([...ts.exclude, "examples"])];
+  ts.exclude = [...new Set([...ts.exclude, "examples", "scripts"])];
   save("tsconfig.json",encode(ts));
 }
 if (!editorial) {
@@ -92,4 +97,40 @@ if (!editorial) {
     save(file,read(file).replaceAll("/mcp/postforge-publisher","/start")
       .replace("PostForge Publisher MCP","Outpost quickstart").replace(">MCP<",">Quickstart<"));
   }
+}
+if (!editorial) {
+  const image = "src/app/opengraph-image.tsx";
+  save(image, read(image)
+    .replace("Published with PostForge", "Transactional outbox for Node.js")
+    .replace("Markdown publishing, public discovery, and article metadata for independent blogs.",
+      "Queue email in PostgreSQL. Track what happens next.")
+    .replaceAll("PostForge", "Outpost"));
+  const sitemap = "src/modules/public/sitemap.ts";
+  const data = read(sitemap);
+  if (!data.includes("Object.keys(pages)")) {
+    const marker = '    { url: `${baseUrl}/start`, changeFrequency: "monthly", priority: 0.5 },';
+    if (!data.includes(marker)) throw Error("Review upstream sitemap changes");
+    save(sitemap,'import { pages } from "@/outpost/guides";\n'+data.replace(marker,
+      '    ...Object.keys(pages).map(slug => ({ url: baseUrl + "/" + slug, changeFrequency: "monthly" as const, priority: 0.5 })),'));
+  }
+  save("vercel.json",encode({
+    ...(portal ? {crons: [{path:"/api/cron/outpost",schedule:"*/30 * * * *"}]} : {}),
+    framework: "nextjs", regions: ["gru1"],
+    installCommand: "npm ci --ignore-scripts", buildCommand: "npm run build && node check-routes.mjs"
+  }));
+  copyFileSync("check-routes.mjs",root+"check-routes.mjs");
+  save("check-routes.mjs", read("check-routes.mjs")
+    .replace("./guides.ts","./src/outpost/guides.ts").replace(".reader/.next/",".next/"));
+  save(".vercelignore","node_modules\n.next\n.env*\n.vercel\n*.tsbuildinfo\n.git\n.github\nexamples\nshowcase/media\n");
+}
+
+if (portal) {
+  const { configureAuth } = await import("./portal-auth.mjs");
+  await configureAuth(root);
+  save("next.config.ts", read("next.config.ts").replace("  turbopack:", "  experimental: { authInterrupts: true },\n  turbopack:"));
+  save(dest+"Showcase.tsx",read(dest+"Showcase.tsx").replace("</footer>",
+    '<a href="/login">Sign in</a><a href="/register">Create account</a></footer>'));
+  save("check-routes.mjs", read("check-routes.mjs")
+    .replace("const routes = [", "const routes = [..." + readFileSync("portal-routes.json","utf8") + ",")
+    .replace("reader allowlist","portal allowlist"));
 }

@@ -1,0 +1,14 @@
+{
+  "framework": null,
+  "regions": ["gru1"],
+  "installCommand": "npm ci --ignore-scripts",
+  "buildCommand": "npm run typecheck && npm run check:published",
+  "outputDirectory": "public",
+  "functions": { "api/health.js": { "maxDuration": 25 } },
+  "rewrites": [{ "source": "/", "destination": "/api/health" }],
+  "headers": [{ "source": "/(.*)", "headers": [
+    { "key": "X-Content-Type-Options", "value": "nosniff" },
+    { "key": "X-Robots-Tag", "value": "noindex, nofollow" },
+    { "key": "Content-Security-Policy", "value": "default-src 'none'; frame-ancestors 'none'" }
+  ] }]
+}
