@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { render } from "./render.mjs";
 
 const token = Buffer.alloc(32, 255).toString("base64url");
-for (const kind of ["verify", "reset", "sign-in", "password-changed", "two-factor-disabled", "email-changed", "validation"]) {
+for (const kind of ["verify", "reset", "sign-in", "password-changed", "two-factor-disabled", "email-changed", "rotation-check", "validation"]) {
   test(kind + " has matching fixed copy and only the intended links", () => {
     const path = kind === "verify" ? "/verify-email" : kind === "reset" ? "/reset-password" : "";
     const intent = path ? {kind, token} : {kind};

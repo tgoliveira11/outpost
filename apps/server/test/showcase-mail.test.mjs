@@ -29,3 +29,26 @@ test("showcase requires the dedicated project, service, audience and scope",()=>
 test("showcase disabled before initialization",async()=>{
   await assert.rejects(showcaseMail({enabled:()=>false}),/unavailable/)
 })
+
+test("rotation check requires a live permit, the exact permanent key and one command id",async()=>{
+  const {requireRotationPermit}=await import("../src/showcase-mail.ts")
+  const {randomUUID,createHash}=await import("node:crypto")
+  const p={keyId:randomUUID(),permanentShowcase:true}, key=randomUUID()
+  const permit=p.keyId+":"+createHash("sha256").update(key).digest("hex")+":"
+  const before=process.env.SHOWCASE_ROTATION_CHECK
+  try {
+    delete process.env.SHOWCASE_ROTATION_CHECK
+    assert.throws(()=>requireRotationPermit(p,key))
+    process.env.SHOWCASE_ROTATION_CHECK=permit+(Date.now()+60000)
+    requireRotationPermit(p,key)
+    assert.throws(()=>requireRotationPermit({...p,keyId:randomUUID()},key))
+    assert.throws(()=>requireRotationPermit({...p,permanentShowcase:false},key))
+    assert.throws(()=>requireRotationPermit(p,randomUUID()))
+    assert.throws(()=>read({kind:"rotation-check",to:"other@example.invalid"}))
+    process.env.SHOWCASE_ROTATION_CHECK=permit+(Date.now()-1)
+    assert.throws(()=>requireRotationPermit(p,key))
+  } finally {
+    if(before===undefined) delete process.env.SHOWCASE_ROTATION_CHECK
+    else process.env.SHOWCASE_ROTATION_CHECK=before
+  }
+})

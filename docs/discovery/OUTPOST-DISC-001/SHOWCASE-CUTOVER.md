@@ -50,3 +50,9 @@ The active Broker project is outpost-key-broker with Root Directory service-keys
 The owner selected Never expires through the MFA-protected panel. The local operator verified the replacement through published Secure Auth and the production showcase resolver before transferring it to the sensitive production environment variable. Vercel updated the secret at 09:28:38 UTC. Deployment dpl_DzcADHv6uUAdctStBnjE1EuHj81V was promoted and the portal, anonymous access, excluded routes and Server readiness checks passed before the previous credential was revoked at 09:30:16 UTC.
 
 Post-rotation verification found one permanent credential and no active finite binding. The grant permits only messages:send for showcase identity mail. MCP and administrator authorization checks failed as expected. No additional email was sent in this rotation. The earlier mailbox confirmation predates this credential. Revocation or another manual rotation is required to end its lifetime.
+
+## Post-rotation delivery test
+
+On 2026-12-19 the owner separately approved one end-to-end delivery through an isolated production deployment of the showcase. The test used the production M2M secret and verified the active publisher before passing a fixed rotation-check intent through the showcase transport. The Server required the exact permanent credential, a short-lived operator permit and a single command identifier. No externally supplied recipient, subject, link or content was accepted.
+
+The showcase returned HTTP 202. The ordinary scheduled Worker claimed the encrypted message. Service Vault recorded one opening and one relay confirmation. The Server recorded one attempt, one Resend receipt and a closed lease in sent state. This confirms provider acceptance only. The temporary automation credential and test deployment were removed. The public showcase deployment did not change. Do not replay this test.

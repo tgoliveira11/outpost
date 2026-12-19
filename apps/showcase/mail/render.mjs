@@ -33,6 +33,11 @@ const templates = new Map([
     body: "The email address for your Outpost publisher account has changed.",
     note: "If you didn’t make this change, contact the site administrator immediately through a trusted channel."
   }],
+  ["rotation-check", {
+    subject: "Outpost showcase email test", title: "Showcase delivery test",
+    body: "This test email was requested by the showcase administrator to verify the new machine key and delivery through Outpost Server.",
+    note: "No action is required. This message contains no login links or credentials."
+  }],
   ["validation", {
     subject: "Outpost Server delivery check", title: "Delivery check",
     body: "The Outpost showcase administrator requested this one-time email to check delivery through Outpost Server.",
@@ -51,7 +56,7 @@ export function render(intent) {
   }
   const {subject, title, body, note, action, path} = copy;
   const link = path ? origin + path + "?token=" + token : "";
-  const label = kind === "validation" ? "Delivery" : "Publisher account";
+  const label = (kind === "validation" || kind === "rotation-check") ? "Delivery" : "Publisher account";
   const text = ["Outpost", title, body, ...(link ? [action, link] : []), note, origin].join("\n\n");
   const html = `<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>${subject}</title></head>

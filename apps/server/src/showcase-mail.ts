@@ -1,4 +1,4 @@
-import { randomUUID } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import { bind } from "./transaction.ts";
 import { boundAdmission } from "./bound-admission.ts";
 import type { Keys } from "./commands.ts";
@@ -6,7 +6,7 @@ import { destinationDomainMac } from "./routing.ts";
 import type { Principal, showcaseAuthority } from "./secure-auth.ts";
 
 const audience = "outpost-showcase-mail";
-const notices = new Set(["sign-in","password-changed","two-factor-disabled","email-changed"]);
+const notices = new Set(["sign-in","password-changed","two-factor-disabled","email-changed","rotation-check"]);
 type Binding = Pick<Principal,"tenantId"|"applicationId"|"environment"|"namespace"|"serviceAccountId">;
 type Host = Binding & {
   authority: Parameters<typeof showcaseAuthority>;
@@ -36,6 +36,17 @@ export function readNotice(bytes:Uint8Array): Notice {
   return notice;
 }
 
+// A short-lived operator permit binds one idempotency key to one permanent credential.
+// The command ledger retains the identifier well beyond the permit lifetime.
+export function requireRotationPermit(p:Pick<Principal,"keyId"|"permanentShowcase">,key:string) {
+  const permit = process.env.SHOWCASE_ROTATION_CHECK ?? "";
+  const [id,digest,until="",...extra]=permit.split(":");
+  const now=Date.now();
+  if(extra.length || p.permanentShowcase!==true || !id || id!==p.keyId ||
+     !/^\d{13}$/.test(until) || Number(until)<=now || Number(until)>now+1800000 ||
+     createHash("sha256").update(key).digest("hex")!==digest) throw Error("forbidden");
+}
+
 export function requireShowcaseBinding(p:Principal, host:Binding) {
   const fields = ["tenantId","applicationId","environment","namespace","serviceAccountId"] as const;
   if (host.namespace !== "outpost-showcase" || fields.some(k => !host[k]?.trim() || p[k] !== host[k]) || p.audience !== audience ||
@@ -58,6 +69,7 @@ export async function showcaseMail(host:Host) {
     return authority.verify({token:t.token,source:t.source,requestId,audience},async (p,db) => {
       ready();
       requireShowcaseBinding(p,host);
+      if(notice.kind==="rotation-check") requireRotationPermit(p,key);
       await bind(db,"api",{namespace:p.namespace,actor:p.serviceAccountId});
       const {rows:[row]} = await db.query("SELECT op.current_policy($1) AS policy",[p.grantRevision]);
       const policy = row?.policy as Record<string,unknown> | undefined;
