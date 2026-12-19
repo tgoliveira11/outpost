@@ -23,7 +23,7 @@ The production exception is currently specific to one namespace, service, owner,
 
 |ID|Consumer profile|First transition|Exit condition|
 |---|---|---|---|
-|M10|Publisher showcase|Change only the hosted profile. Start with the verified publisher, then account links. Keep template defaults for downstream installations.|One authorized delivery per test occurrence. Local cron retired only after drain. A fresh independent installation still supports Standalone.|
+|M10|Publisher showcase|Change only the hosted profile. Start with the verified publisher, then account links. Keep template defaults for downstream installations.|One authorized delivery per test occurrence. Stop the local cron at cutover and retain prior work without replay. A fresh independent installation still supports Standalone.|
 |M20|Personal site|Test the central path separately, move direct account mail, then retire the embedded console and check job.|No direct fallback. Verification and reset work. Historical support access remains available.|
 |M30|Security-sensitive account service|Move notifications before short-lived authentication messages. Preserve strict encryption and recovery independence.|Negative recovery tests, correct localization, expiry and no duplicate on interrupted submission.|
 |M40|Multi-purpose event service|Move one low-risk event type, then account email. Require additional approval for alerts, incidents and emergency workflows.|Dispatch-time eligibility, suppression, callback routing, replay and privacy controls pass per stream. No unrelated jobs removed.|

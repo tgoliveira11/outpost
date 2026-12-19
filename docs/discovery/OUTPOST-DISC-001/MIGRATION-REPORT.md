@@ -4,7 +4,7 @@ The owner approved implementation and restricted the migration to future events.
 
 |Item|Implemented and exercised|Outstanding evidence|
 |---|---|---|
-|M01|MFA project selector, Secure Auth 0.15.0 key operations, separate verifier and writer. Database privilege checks and cross-project rejection passed.|Live issuance, denial and rotation per owner and deployment.|
+|M01|MFA project selector, Secure Auth 0.15.0 key operations, separate verifier and writer. Database privilege checks passed. In disposable PostgreSQL 16 with a fixture session, ops/project-native.mjs exercised the published package through issuance, rotation, cross-project rejection, verification and revocation.|Live issuance, denial and rotation per owner and deployment.|
 |M02|Exact domain registration checks, scoped senders, recipient snapshot replacement, hourly quota. Stale snapshots and recipient withdrawal tested.|Resolve two sender collisions with verified domains, provision domain keys and connect authoritative sources.|
 |M03|Encrypted queue, HMAC-bound content, one-use claim and relay, Worker, Broker and signed callback endpoint. Replay rejected in rollback.|Independent recovery for each service, deployment pins, passkey authorization and real receipts.|
 |M04|Four gated adapters preserve application templates and bound submission lifetime. No fallback on uncertain submission.|Full template/origin coverage and durable identity across crashes where upstream auth exposes no occurrence ID.|

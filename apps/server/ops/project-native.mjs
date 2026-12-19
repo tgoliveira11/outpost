@@ -1,0 +1,54 @@
+// Run from apps/server with node --conditions=react-server ops/project-native.mjs.
+import {withServer} from '../provenance/local-postgres.mjs'
+import {readFileSync} from 'node:fs'
+import {randomUUID} from 'node:crypto'
+import {createRequire} from 'node:module'
+import assert from 'node:assert/strict'
+import {authSchema} from '@tgoliveira/secure-auth/drizzle/schema'
+import {drizzle} from 'drizzle-orm/node-postgres'
+import {SECURE_AUTH_PACKAGE_VERSION} from '@tgoliveira/secure-auth'
+const {createSecureAuth}=createRequire(import.meta.url)('@tgoliveira/secure-auth/next')
+assert.equal(SECURE_AUTH_PACKAGE_VERSION,'0.15.0')
+await withServer(async(pool,q)=>{
+  await q("INSERT INTO op.namespaces VALUES('outpost-showcase','fixture','outpost-showcase','production')")
+  for(const n of ['034','035','036','037','038','039','040','041','042','043','044']) await q('BEGIN;'+readFileSync('db/'+n+'.sql','utf8')+'COMMIT;')
+  const actor=randomUUID(), sid=randomUUID(), ns='project-a'
+  await q(`INSERT INTO public.users(id,email,auth_provider,email_verified_at,password_updated_at)
+    VALUES('${actor}','admin@example.invalid','credentials',now()-interval '2 hours',now()-interval '2 hours');
+    INSERT INTO public.user_two_factor_settings(user_id,enabled,secret_encrypted,enabled_at)
+    VALUES('${actor}',true,'{}',now()-interval '1 hour');
+    INSERT INTO public.account_sessions(id,user_id,auth_method,expires_at)
+    VALUES('${sid}','${actor}','credentials',now()+interval '1 hour');
+    INSERT INTO project_mail.projects(slug,owner_id,environment,key_id,limit_hour)
+    VALUES ('${ns}','${actor}','production','v1-'||repeat('a',64),5);`)
+  const client=await pool.connect()
+  const config={app:{name:'Outpost Server',slug:'outpost-server',baseUrl:'https://server.invalid'},
+      auth:{},webauthn:{},admin:{enabled:false},apiKeys:{enabled:true},db:drizzle(client,{schema:authSchema})}
+  try {
+    await client.query(`BEGIN; SET LOCAL ROLE outpost_control;
+      SET LOCAL search_path=pg_catalog,project_mail,pg_temp;
+      SET LOCAL outpost.owner_id='${actor}'; SET LOCAL outpost.session_id='${sid}';
+      SET LOCAL outpost.rotate_id=''; SET LOCAL outpost.never_expires='true';
+      SET LOCAL outpost.project='${ns}';`)
+    const {apiKeyService}=await createSecureAuth(config).getServices()
+    const issue=()=>apiKeyService.createKey({name:'Project mail',createdBy:actor,scopes:['messages:send'],expiryDays:0})
+    const first=await issue()
+    assert.equal(first.apiKey.expiresAt,null)
+    await client.query("select set_config('outpost.rotate_id',$1,true)",[first.apiKey.id])
+    const second=await issue()
+    await client.query('COMMIT; BEGIN; SET LOCAL ROLE outpost_verifier')
+    for(const entry of [first,second]) assert.equal((await apiKeyService.validateKey(entry.rawKey))?.keyId,entry.apiKey.id)
+    await client.query('SET LOCAL ROLE outpost_control')
+    const args=[ns,actor,sid,first.apiKey.id]
+    const statement='select * from project_mail.manage($1,$2,$3,$4)'
+    await client.query('SAVEPOINT scope')
+    await assert.rejects(client.query(statement,['project-b',...args.slice(1)]),/Denied/)
+    await client.query('ROLLBACK TO scope')
+    assert.equal((await client.query(statement,args)).rowCount,2)
+    await client.query('COMMIT; BEGIN; SET LOCAL ROLE outpost_verifier')
+    assert.ok(!await apiKeyService.validateKey(first.rawKey))
+    assert.equal((await apiKeyService.validateKey(second.rawKey))?.keyId,second.apiKey.id)
+    await client.query('COMMIT')
+    console.log('PASS published Secure Auth 0.15.0 issuance, rotation, scope, verification and revocation')
+  } finally {client.release(true)}
+})
