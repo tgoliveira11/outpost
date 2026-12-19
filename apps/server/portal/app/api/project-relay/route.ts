@@ -1,3 +1,4 @@
+import {makePixel} from "@/lib/open-pixel";
 import {renderMcpHtml} from "../../../runtime/mail/render.mjs";
 import {verifyAccount,withSource} from "@/lib/account-source";
 import {pilotMode} from "@/lib/pilot";
@@ -19,14 +20,30 @@ export async function POST(req:Request) {
     bytes.fill(0);
     if(sealed.id!==id || !sealed.sender || !sealed.mail)return deny();
     const {to,subject,text}=sealed.mail;
-    const html=sealed.namespace===mcpProject ? renderMcpHtml(subject,text) : sealed.mail.html;
+    let html=sealed.namespace===mcpProject ? renderMcpHtml(subject,text) : sealed.mail.html;
     const lockSource=sealed.live || sealed.namespace===showcaseProject || sealed.namespace===mcpProject;
     if(!lockSource && !pilotMode() && await verifyAccount(sealed.namespace,sealed.stream,to)!==sealed.recipient)return deny();
     const deliver=async()=>{
     const headers=providerHeaders(sealed.sender);
     const key=projectSecret(sealed.namespace,"RESEND_KEY");
-    const [row]=await sql`select project_mail.fence(${id},${binding},'reserve',null,null) as ticket`;
-    if(row?.ticket?.namespace!==sealed.namespace || row.ticket.recipientMac!==sealed.recipient || row.ticket.stream!==sealed.stream || row.ticket.expiry!==sealed.expiry)return deny();
+    // Commit the tracking digest with the reservation before contacting Resend.
+    await sql.begin(async tx=>{
+      const [row]=await tx`select project_mail.fence(${id},${binding},'reserve',null,null) as ticket`;
+      if(row?.ticket?.namespace!==sealed.namespace || row.ticket.recipientMac!==sealed.recipient ||
+         row.ticket.stream!==sealed.stream || row.ticket.expiry!==sealed.expiry)throw Error("Invalid reservation");
+      if(sealed.namespace===showcaseProject && sealed.stream==="account" && html){
+        try {
+          const pixel=makePixel(html);
+          await tx.savepoint(async sp=>{
+            await sp`select project_mail.track_prepare(${id},${binding},${pixel.digest})`;
+          });
+          html=pixel.html;
+        } catch {
+          // Only tracking is optional. A broken reservation transaction must still abort.
+          await tx`select 1`;
+        }
+      }
+    });
     let receipt:string|null=null;
     try {
       const response=await fetch("https://api.resend.com/emails",{method:"POST",redirect:"error",cache:"no-store",

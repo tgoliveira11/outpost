@@ -57,6 +57,25 @@ async function update(form:FormData){
   } catch(e){unstable_rethrow(e);redirect(back+"error=denied")}
   redirect(link(ns)+"&saved="+action);
 }
+type OpenRow={id:string;createdAt:string;deliveredAt:string|null;openedAt:string|null};
+function timestamp(value:string|null){
+  return value?<time dateTime={value}>{new Date(value).toISOString().slice(0,19).replace("T"," ")}</time>:"—";
+}
+async function OpenReport({owner}:{owner:Owner}){
+  const rows=await controlDb()`select project_mail.track_report(${owner.id}::uuid,${owner.sessionId}::uuid) as report`
+    .then(result=>result[0]?.report as OpenRow[]).catch(()=>null);
+  return <article className="opens">
+    <h2>Showcase opens</h2>
+    <p>Last 10 tracked messages within 30 days · UTC. Delivery comes from Resend. Outpost records the first image request. Image proxies can load it automatically and blocked images can prevent detection.</p>
+    {!Array.isArray(rows)?<p role="alert">Tracking report unavailable. Reload with a fresh MFA session.</p>:
+      !rows.length?<p>No tracked messages yet.</p>:
+      <div className="report-scroll"><table><thead><tr><th>Message</th><th>Queued</th><th>Delivered</th><th>First open</th></tr></thead>
+      <tbody>{rows.map(row=><tr key={row.id}><td><abbr title={row.id}>{row.id.slice(0,8)}</abbr></td>
+        <td>{timestamp(row.createdAt)}</td><td>{timestamp(row.deliveredAt)}</td><td>{timestamp(row.openedAt)}</td></tr>)}</tbody>
+      </table></div>}
+    <a href={link(showcaseProject)}>Refresh events</a>
+  </article>;
+}
 function links(ns:string){
   return <nav><a href={"/admin/machine-keys?project="+ns}>Machine keys</a>
     <a href={"/admin/senders?project="+ns}>Senders</a></nav>;
@@ -97,6 +116,7 @@ export default async function Projects({searchParams}:{searchParams:Promise<{pro
         <label>Application origin<input required type="url" name="origin" placeholder="https://example.com"/></label>
       </>)}
     </details></>:<div className="cards" key={p.revision}>
+      {p.slug===showcaseProject&&<OpenReport owner={owner}/>}
       <article><h2>Credentials</h2>
         <p>{p.keyId?"Encryption key bound":"Ask the operator to prepare and verify the recovery copy, then publish the Server and Broker keys."}</p>
         {p.keyId?<code>{p.keyId}</code>:controls("bind","Bind recovered key")}
