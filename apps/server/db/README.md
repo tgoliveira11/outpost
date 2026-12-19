@@ -51,3 +51,7 @@ Consumed tickets and provider attempts require reconciliation. A failed row with
 ## B15 telemetry
 
 [022.sql](022.sql) was exercised only in a rolled-back development transaction. It has no persistent deployment. Apply once after 021 in an owner transaction only after rollout approval. See [B15](../provenance/B15.md) for privileges, flush ownership, retention and limitations.
+
+## G3 development migrations
+
+Apply 022, 023 and 024 in order after 021 in an approved owner transaction. The [queue and retention contract](../provenance/b20-b21.md) requires these schema changes before running the new code. Only disposable Neon children received them. No persistent deployment is authorized. The relay schema is a host concern and must remain isolated from runtime Server credentials.

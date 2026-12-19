@@ -1,6 +1,6 @@
 # D04 · Outpost Server data plane
 
-**Proposed** for Server v0.4, with template capabilities gated to v0.6–0.7. [OpenAPI 3.1 draft](contracts/openapi.json) and [synthetic examples](contracts/examples.json) describe a new service. [Internal response mapping](G3-STATUS.md) has started. No live message endpoint or client package. Server release numbers and the wire prefix evolve independently. Freeze the wire contract at Server v1.0 after consumer tests. Until then pin a draft per release and block incompatible clients. Thereafter additive optional response fields require tolerant readers and a contract diff. Breaking inputs, error semantics or state changes require a new major path and overlap through migration.
+**Proposed** for Server v0.4, with template capabilities gated to v0.6–0.7. [OpenAPI 3.1 draft](contracts/openapi.json) and [synthetic examples](contracts/examples.json) describe a new service. [Local HTTPS and the private installed SDK](G3-STATUS.md) passed scoped checks. No public messaging endpoint or published SDK. Server release numbers and the wire prefix evolve independently. Freeze the wire contract at Server v1.0 after consumer tests. Until then pin a draft per release and block incompatible clients. Thereafter additive optional response fields require tolerant readers and a contract diff. Breaking inputs, error semantics or state changes require a new major path and overlap through migration.
 
 ## Boundary and operations
 
