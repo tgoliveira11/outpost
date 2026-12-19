@@ -20,7 +20,7 @@ async function policy(ns:string,form?:FormData) {
   const sql=controlDb();
   const result=await sql.begin(async tx=>{
     const expected=Number(form?.get("revision")??0);
-    const update=patch?JSON.stringify(patch):null;
+    const update=patch?tx.json(patch):null;
     if(ns===showcase) await tx`select set_config('outpost.showcase_service_id',${process.env.SHOWCASE_SERVICE_ID!},true)`;
     const [row]=ns===showcase
       ? await tx`select outpost_control_plane.senders(${owner.id},${owner.sessionId},

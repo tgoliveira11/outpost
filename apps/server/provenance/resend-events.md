@@ -16,7 +16,7 @@ A receipt trigger matches callbacks that arrived early. Identical retries are id
 
 Run `npm run typecheck` in apps/server. Run `node --test test/resend-events.test.mjs` with PGLITE_MODULE set to the absolute PGlite module path to include the SQL fixture. The fixture exercises single-connection callback order, duplicate IDs, conflicting reuse, project isolation, suppression and engagement. It cannot demonstrate concurrent transactions, production credentials or real tracking settings.
 
-For live validation use an approved Resend redelivery for an existing authorized Server receipt. Confirm the signature is current, the webhook returns 204 and the event count changes once. An unrelated provider message may remain pending. Restrict this check to an operator session, review unmatched events after the agreed retry window and align event cleanup with the approved retention policy. Never replay an email to test a callback.
+For live validation use a newly authorized delivery and its own provider receipt. Confirm the signature is current, the webhook returns 204 and the event count changes once. An unrelated provider message may remain pending. Restrict this check to an operator session, review unmatched events after the agreed retry window and align event cleanup with the approved retention policy. Never replay an email to test a callback.
 
 ```sql
 SELECT kind, count(*) AS events, count(DISTINCT receipt_id) AS messages

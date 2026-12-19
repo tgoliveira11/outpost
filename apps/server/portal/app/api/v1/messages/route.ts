@@ -1,3 +1,4 @@
+import {projectMode,pilotMode,verifyPilot} from "@/lib/pilot";
 import {randomUUID} from "node:crypto";
 import {createSecureAuth} from "@tgoliveira/secure-auth/next";
 import {authSchema} from "@tgoliveira/secure-auth/drizzle/schema";
@@ -25,7 +26,7 @@ function connect(){
 let instance:ReturnType<typeof connect>|undefined;
 let minute=-1,count=0;
 export async function POST(req:Request){
- if(!hosted() || process.env.PROJECT_MAIL!=="enabled" || req.url!=="https://outpost-server.vercel.app/api/v1/messages")return reply(404);
+ if(!hosted() || !projectMode() || req.url!=="https://outpost-server.vercel.app/api/v1/messages")return reply(404);
  const h=req.headers;
  if(h.has("origin")||h.has("content-encoding")||h.get("x-forwarded-proto")!=="https")return reply(403);
  if(!/^application\/json(?:;\s*charset=utf-8)?$/i.test(h.get("content-type")??""))return reply(415);
@@ -52,10 +53,11 @@ export async function POST(req:Request){
   await sql`set local role op_api`;
   const [row]=await sql`select project_mail.policy(${key.keyId}) as policy`;
   const cfg=row!.policy as Config;
+  if(pilotMode())verifyPilot(cfg.slug,stream,input);
   const id=randomUUID();
   const {recipient,fingerprint,sealed}=await prepareProject(cfg,id,stream,input);
   const [result]=await sql`select project_mail.enqueue(${key.keyId},${cfg.slug},${cfg.revision},${id},
-   ${occurrence},${fingerprint},${recipient},${stream},${JSON.stringify(sealed)}::jsonb,${input.expiresAt}) as receipt`;
+   ${occurrence},${fingerprint},${recipient},${stream},${sql.json({...sealed})}::jsonb,${input.expiresAt}) as receipt`;
   const receipt=result!.receipt;
   return reply(receipt.deduplicated?200:202,{...receipt,correlationId:randomUUID()});
   });

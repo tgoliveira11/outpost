@@ -1,3 +1,4 @@
+import {projectMode} from "./pilot";
 import "server-only";
 import {controlDb} from "./secure";
 import {createHash} from "node:crypto";
@@ -13,7 +14,7 @@ export async function workerRequest(req:Request,route:"claim"|"relay",project=fa
   const audience="https://outpost-server.vercel.app/api/"+(project?"project-":"showcase-")+route;
   const server=process.env.VERCEL_DEPLOYMENT_ID;
   const token=/^Bearer ([\w.-]{64,8192})$/.exec(req.headers.get("authorization")??"")?.[1];
-  if(!enabled() || (project && process.env.PROJECT_MAIL!=="enabled") || !server || !/^dpl_[\w-]+$/.test(server) || !token ||
+  if(!enabled() || (project && !projectMode()) || !server || !/^dpl_[\w-]+$/.test(server) || !token ||
     req.url!==audience || req.headers.has("origin") || req.headers.has("content-encoding") ||
     req.headers.get("content-type")!=="application/json" ||
     !/^[1-9]\d{0,4}$/.test(req.headers.get("content-length")??"")) throw Error("Denied");

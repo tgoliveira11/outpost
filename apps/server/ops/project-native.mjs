@@ -11,7 +11,7 @@ const {createSecureAuth}=createRequire(import.meta.url)('@tgoliveira/secure-auth
 assert.equal(SECURE_AUTH_PACKAGE_VERSION,'0.15.0')
 await withServer(async(pool,q)=>{
   await q("INSERT INTO op.namespaces VALUES('outpost-showcase','fixture','outpost-showcase','production')")
-  for(const n of ['034','035','036','037','038','039','040','041','042','043','044']) await q('BEGIN;'+readFileSync('db/'+n+'.sql','utf8')+'COMMIT;')
+  for(const n of ['034','035','036','037','038','039','040','041','042','043','044','045','046']) await q('BEGIN;'+readFileSync('db/'+n+'.sql','utf8')+'COMMIT;')
   const actor=randomUUID(), sid=randomUUID(), ns='project-a'
   await q(`INSERT INTO public.users(id,email,auth_provider,email_verified_at,password_updated_at)
     VALUES('${actor}','admin@example.invalid','credentials',now()-interval '2 hours',now()-interval '2 hours');
@@ -49,6 +49,22 @@ await withServer(async(pool,q)=>{
     assert.ok(!await apiKeyService.validateKey(first.rawKey))
     assert.equal((await apiKeyService.validateKey(second.rawKey))?.keyId,second.apiKey.id)
     await client.query('COMMIT')
+    await client.query(`UPDATE project_mail.projects SET limit_hour=1,streams=ARRAY['account'],
+       domains=ARRAY['example.invalid'],origins=ARRAY['https://example.invalid'],
+       settings='{"domains":["example.invalid"],"defaultFrom":{"email":"me@example.invalid"},"custom":false,"replies":false}';
+       INSERT INTO project_mail.pilots(project) VALUES ('project-a')`)
+    const pilot='select project_mail.authorize_pilot($1,$2,$3,$4)'
+    const params=[ns,actor,sid,'a'.repeat(64)]
+    await assert.rejects(client.query(pilot,[ns,actor,randomUUID(),params[3]]),/Denied/)
+    await client.query('BEGIN; SET LOCAL ROLE outpost_control')
+    await client.query(pilot,params)
+    await client.query('COMMIT')
+    await assert.rejects(client.query("insert into project_mail.keys values(gen_random_uuid(),'project-a')"),/Pilot in progress/)
+    assert.equal((await client.query('select project_mail.pilot_active($1,$2) as live',[actor,sid])).rows[0].live,false)
+    await assert.rejects(client.query(pilot,params),/Pilot unavailable/)
+    await assert.rejects(client.query("update project_mail.recipients set valid_until=now()+interval '2 hours'"),/Pilot locked/)
+    await assert.rejects(client.query("update project_mail.recipients set recipient_mac=repeat('b',64)"),/Pilot locked/)
+    console.log('PASS single MFA pilot, denial of invalid sessions, renewal and target changes')
     console.log('PASS published Secure Auth 0.15.0 issuance, rotation, scope, verification and revocation')
   } finally {client.release(true)}
 })
