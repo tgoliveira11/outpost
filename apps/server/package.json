@@ -10,7 +10,9 @@
     "test": "node --test test/*.test.mjs",
     "typecheck": "tsc -p tsconfig.json",
     "check:published": "node --conditions=react-server provenance/installed.mjs",
-    "check:release": "node provenance/verify.mjs"
+    "check:release": "node provenance/verify.mjs",
+    "check:flags": "node --conditions=react-server provenance/flags.mjs",
+    "check:portal": "node provenance/portal.mjs"
   },
   "devDependencies": {
     "@types/node": "24.19.5",

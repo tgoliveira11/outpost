@@ -25,3 +25,7 @@ node db/check-access.mjs outpost_showcase_app
 The verifier uses SECURE_AUTH_DATABASE_URL. The other two commands use their own project's DATABASE_URL. The reader must resolve posts, assets and redirects through outpost_reader. The application login switches roles within a transaction. The verifier can read the key table and touch last_used_at. It cannot modify hashes or read users. No application role can connect to the other project's database.
 
 If a future check fails, halt deployment, disable affected access, preserve the journal and investigate on an isolated recovery branch. Restore revoked credentials and policy state before traffic. Do not drop tables, reset journals or import standalone data to repair a failed rollout.
+
+## First-access login
+
+[016.sql](016.sql) ran in a separate transaction on each Server branch. The dedicated production login passed direct TLS, database identity, registration grant, API key denial and cross-database denial checks. The portal uses SERVER_AUTH_DATABASE_URL. No human was promoted by this migration. The [restricted onboarding runbook](../portal/README.md) covers first sign-in.

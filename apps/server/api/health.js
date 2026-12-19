@@ -25,7 +25,7 @@ async function inspect() {
 }
 
 // One bounded read-only check per warm instance. Never cache authorization decisions.
-function healthy() {
+export function healthy() {
   if (!refresh || Date.now() >= validUntil) {
     validUntil = Infinity;
     let timer;

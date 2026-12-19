@@ -1,12 +1,16 @@
 # Outpost Server · G2 in progress
 
-Private transaction, storage and authentication components for B08–B16. The [databases](db/README.md) are configured. Vercel serves a read-only health endpoint. Central messaging remains disabled. No consumer has migrated. The standalone package has no dependency on this directory.
+Private transaction, storage and authentication components for B08–B16. The [databases](db/README.md) are configured. Vercel serves health and [restricted owner enrollment](portal/README.md). Central messaging remains disabled. No consumer has migrated. The standalone package has no dependency on this directory.
 
 ## Production health
 
 [GET /api/health](https://outpost-server.vercel.app/api/health) and HEAD returned 200. POST returned 405 and the messaging path `/v1/messages` returned 404. The [handler](api/health.js) checks the published Secure Auth version, closed activation gate and [restricted database access](db/check-access.mjs) with the Server and verifier logins. The warm instance reuses a successful result for up to 60 seconds or a failure for 15 seconds. An unavailable dependency returns 503.
 
-A healthy response includes `messaging: disabled`. It demonstrates package loading and database permissions only. No live credential verification, message admission, dispatch, recovery or failover is established. The showcase publisher uses its own identity and Outpost Standalone delivery path with Resend. Keep all editorial and delivery credentials outside this deployment.
+A healthy response includes `messaging: disabled`. It demonstrates package loading and database permissions only. The health response alone cannot establish credential verification, message admission, dispatch, recovery or failover. The showcase publisher uses its own identity and Outpost Standalone delivery path with Resend. Only dedicated Server identity mail credentials belong here.
+
+## G2 operator evidence
+
+Run `npm run check:flags` for local fail-closed entry checks and `npm run check:portal` for public access boundaries. [Lifecycle verification](provenance/lifecycle.mjs) is a privileged manual operation for the pinned Neon development branch only. It is excluded from deployment. Use Node 26 with `--conditions=react-server` and supply one protected JSON line with url, development and project from the scoped database connector. Never use shell arguments, shell history or a checked-in file for the URL. This command issues two real short-lived metrics credentials and retains their revoked database records. Verify cleanup independently after interruption. The automated issuer has no human actor and revokes its own credentials by SQL. It does not exercise human-admin revocation. See [observations and limits](../../docs/discovery/OUTPOST-DISC-001/G2-STATUS.md).
 
 ## G2 published-package checks
 

@@ -1,0 +1,26 @@
+* { box-sizing:border-box }
+body { margin:0; background:#f2f5f2; color:#162d26; font:16px/1.55 system-ui,sans-serif }
+main { width:min(100% - 32px,460px); margin:auto; padding:clamp(32px,10vh,120px) 0 }
+header { display:flex;align-items:center; gap:9px; font-weight:740; font-size:21px; letter-spacing:-.6px; margin-bottom:24px }
+header span { font-weight:430; color:#52675f; padding-left:10px; border-left:1px solid #afc4bb; font-size:17px }
+section { background:white; padding:clamp(22px,6vw,38px); border:1px solid #d3ded8; border-radius:17px; box-shadow:0 8px 25px #193a3007 }
+footer { text-align:center; margin:20px 0; font-size:13px; color:#52675f }
+h1 { font-size:28px; line-height:1.15; letter-spacing:-1px; margin:0 }
+p { color:#475c53; margin:12px 0 20px }
+form { display:grid; gap:16px }
+label { font-size:14px; font-weight:620; display:block }
+input,button { font:inherit; font-size:16px; width:100%; padding:12px; border-radius:9px }
+input { margin-top:5px; color:#162d26; font-weight:400; border:1px solid #96aca2; min-width:0 }
+button { background:#155e46; color:white; border:0; font-weight:630; cursor:pointer }
+button:hover { background:#104a38 }
+button:disabled { opacity:.67;cursor:wait }
+:focus-visible { outline:3px solid #20875f; outline-offset:3px }
+a { color:#155e46;text-underline-offset:3px;font-weight:550 }
+nav { display:flex;flex-wrap:wrap;gap:12px;justify-content:space-between;margin-top:22px;font-size:14px }
+[role=alert] { color:#942620 }
+code { display:block;overflow-wrap:anywhere;margin:10px auto 20px;background:#f1f6f3;padding:10px;text-align:center }
+img { max-width:100%;height:auto;display:block;margin:auto }
+ul { display:grid;grid-template-columns:repeat(2,minmax(0,1fr));list-style:none;padding:12px;gap:10px;text-align:center;font:14px monospace;overflow-wrap:anywhere;background:#f1f6f3 }
+details { margin-top:20px } summary { cursor:pointer; color:#155e46; margin-bottom:10px }
+dl { display:grid; grid-template-columns:1fr auto; gap:12px; padding:20px 0; margin:18px 0 24px; border-block:1px solid #d3ded8 }
+dd { margin:0; font-weight:600; color:#475c53 }
