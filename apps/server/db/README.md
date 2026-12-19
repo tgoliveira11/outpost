@@ -75,3 +75,7 @@ Apply [034](034.sql) and [035](035.sql) after 030 in separate owner transactions
 ## Project senders
 
 Run [040](040.sql) after 039 as one owner transaction on the provisioned Server. The initial assignment requires prior Resend verification of mail.tgoliveira11.tech for the showcase. Each exact domain belongs to a single namespace. The operator registers verified domains. Owners can select only their assigned verified domains, set a default and toggle both overrides. Concurrent edits require reloading the latest revision. The current portal delegates administration only to the production showcase owner via showcase_guard. Provision separate authority before onboarding another project. Never reuse this guard as a global administrator.
+
+### Production project administration
+
+[050](050.sql) supersedes the one-project and fixed-release restrictions described for earlier migrations. Follow the [operator procedure](../provenance/admin-db.md) and [portal workflow](../portal/README.md#mail-projects). Installation leaves existing project budgets, credentials and delivery states unchanged.

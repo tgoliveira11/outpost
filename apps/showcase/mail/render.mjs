@@ -1,4 +1,4 @@
-// Render only after the Worker has authenticated and opened the sealed intent.
+// Project admission renders before sealing. Legacy relay renders after authenticated opening.
 const origin = "https://outpost.tgoliveira11.tech";
 const templates = new Map([
   ["verify", {

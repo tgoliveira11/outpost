@@ -72,3 +72,22 @@ Use the repository checkout with project root `apps/server/portal`, Node 26, Nex
 Set SHOWCASE_RESEND_KEY only in Server production with sending access restricted to outpost.tgoliveira11.tech. Verify the domain in Resend and register it for outpost-showcase before selecting it in Senders. The relay selects the credential from the encrypted message's validated From domain before reserving a send. Missing credentials and unknown domains fail closed. Legacy envelopes and mail.tgoliveira11.tech senders still use RESEND_API_KEY. Preserve that key for Server authentication and existing messages. The admission identity remains unchanged when the admin changes the default From.
 
 Sender policy writes use a JSON string bound as text and cast to JSONB in PostgreSQL. Drizzle replaces the shared postgres.js JSON serializers, so passing a policy object through tx.json can fail before the query reaches PostgreSQL. The form requires a fresh MFA session and a five-minute proof scoped to the project. Reads pass SQL NULL. Revision checks, verified domain checks and the audit write remain inside the database function.
+
+## Mail projects
+
+Use [Mail projects](https://outpost-server.vercel.app/admin/projects) with a fresh owner MFA session. Forms expire after five minutes. Reload after another operator changes a revision. The former one-time four-client pilot has been retired from the UI.
+
+1. Apply [050](../provenance/admin-db.md) once. Create a draft with a permanent lowercase ID and HTTPS application origin. A draft cannot deliver. The showcase replacement uses `outpost-showcase-v2` and inherits its verified sender. Follow the [publisher handover](../../showcase/central-mail.md).
+2. Create and verify the exact sending domain in Resend. The operator registers the verified assignment in the database, configures the domain-restricted provider key and installs a restricted recipient eligibility connection. No Resend account administration credential belongs in the portal. Choose Assign registered domain and configure Senders. The original showcase transfer has a dedicated action.
+3. Complete the [two-password recovery rehearsal](../provenance/provision.md). After provisioning and publishing the pinned services, choose Bind recovered key. The portal checks the public key fingerprint against the recovery pin. It cannot recover private material or prove the current Broker is reachable.
+4. In Machine keys issue a project-specific Secure Auth credential. Store the one-time value in the client production secret store. Only messages:send is granted. The separate experimental MCP control plane does not grant project delivery access.
+5. Authorize account canary, validate admission and delivery to the verified owner and reconcile the queue. Authorize full delivery sets a budget of 30 per hour. Adjust limits and permitted streams separately. Only registered event sources support additional message types. Existing secondary URLs remain intact. For the publisher the editorial eligibility function still restricts recipients to the invited owner.
+6. Suspend delivery to block new admissions. Reconcile outstanding provider attempts and receipts before resuming. Resume restores the previous scope. Review signed webhook events on both namespaces throughout a showcase rollback window, including late complaints and bounces. Do not transfer a suppression by copying an HMAC between projects.
+
+Run the portal tests with Node 26 from this directory.
+
+```sh
+node prepare.mjs
+npm run typecheck
+node --conditions=react-server --test test/*.test.mjs
+```

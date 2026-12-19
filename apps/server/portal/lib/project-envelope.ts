@@ -1,4 +1,5 @@
 import {createHash,createHmac,createPublicKey,timingSafeEqual} from "node:crypto";
+import {render} from "../runtime/mail/render.mjs";
 import {parse, type DefaultTreeAdapterMap} from "parse5";
 import {z} from "zod";
 import {MlKem768SealEncryptor} from "@tgoliveira/outpost/adapters";
@@ -16,6 +17,24 @@ export const message=z.strictObject({
  text:clean.optional(),html:clean.optional(),...evidence,expiresAt:z.iso.datetime(),
  from:z.strictObject({email:z.email(),name:z.string().optional()}).optional(),replyTo:z.email().optional()
 }).refine(m=>!!(m.text||m.html));
+export const showcaseProject="outpost-showcase-v2";
+const notice=z.strictObject({
+ kind:z.enum(["sign-in","email-changed","password-changed","two-factor-disabled","verify","reset"]),
+ token:z.string().regex(/^[A-Za-z0-9_-]{42}[AEIMQUYcgkosw048]$/).optional(),
+ tokenDigest:evidence.tokenDigest
+});
+
+export function projectInput(slug:string,stream:string,data:unknown) {
+ if(slug!==showcaseProject)return message.parse(data);
+ if(process.env.PROJECT_MAIL!=="enabled" || stream!=="account")deny();
+ const {kind,token,tokenDigest}=notice.parse(data);
+ const link=kind==="verify" || kind==="reset";
+ if(link!==!!token || link!==!!tokenDigest)deny();
+ const to=process.env.SERVER_ADMIN_EMAIL?.trim().toLowerCase();
+ const mail=render(link?{kind,token}:{kind});
+ return message.parse({kind:"raw",to,...mail,...(link?{tokenDigest}:{}),expiresAt:new Date(Date.now()+300000).toISOString()});
+}
+
 export type Config={full_delivery?:boolean;slug:string;key_id:string;revision:number;origins:string[];settings:SenderPolicy;streams:string[]};
 const tags=new Set("html head body meta title table tbody thead tfoot tr td th p a b strong em i br h1 h2 h3 span div hr ul ol li small img center".split(" "));
 const attrs=new Set("class lang dir style role cellspacing cellpadding border align valign width height bgcolor color alt target rel charset name content aria-hidden title".split(" "));
@@ -43,6 +62,7 @@ export function checkMarkup(html:string,origins:string[]){
 }
 export function projectSecret(ns:string,label:string){
  if(!/^[a-z][a-z0-9-]{2,47}$/.test(ns) || ns==="outpost-showcase")deny();
+ if(ns===showcaseProject && label==="RESEND_KEY")return process.env.SHOWCASE_RESEND_KEY?.trim()||deny();
  return process.env["PROJECT_"+ns.toUpperCase().replaceAll("-","_")+"_"+label]?.trim()||deny();
 }
 export async function prepareProject(cfg:Config,id:string,stream:string,input:z.infer<typeof message>){

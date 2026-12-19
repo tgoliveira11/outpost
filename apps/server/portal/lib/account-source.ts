@@ -1,11 +1,11 @@
 import postgres from "postgres";
-import {projectSecret} from "./project-envelope.ts";
+import {projectSecret,showcaseProject} from "./project-envelope.ts";
 import {pilotRecipient} from "./pilot.ts";
 
 export function sourceUrl(ns:string) {
  const url=new URL(projectSecret(ns,"SOURCE_URL"));
  if(!["postgresql:","postgres:"].includes(url.protocol)||url.username!=="outpost_check_"+ns.replaceAll("-","_")||
-    !url.password||url.pathname!=="/neondb"||!url.hostname.endsWith(".neon.tech"))throw Error("forbidden");
+    !url.password||url.pathname!==(ns===showcaseProject?"/outpost_showcase":"/neondb")||!url.hostname.endsWith(".neon.tech"))throw Error("forbidden");
  url.search="";
  return url.href;
 }
@@ -15,6 +15,7 @@ export async function verifyAccount(ns:string,stream:string,email:string) {
  const normalized=email.trim().toLowerCase();
  if(!normalized || normalized!==process.env.SERVER_ADMIN_EMAIL?.trim().toLowerCase())throw Error("forbidden");
  const mac=pilotRecipient(ns,normalized);
+ if(ns===showcaseProject)return withSource(ns,stream,{to:normalized},async()=>mac);
  const db=postgres(sourceUrl(ns),{ssl:"verify-full",prepare:false,max:1,connect_timeout:3,onnotice:()=>{}});
  try {
    const [row]=await db`select outpost_check.allowed(${ns},${normalized}) as allowed`;
@@ -42,7 +43,15 @@ export function sourceProof(stream:string,mail:Mail){
 // Keep the source transaction open through provider acceptance. No transport fallback.
 export async function withSource<T>(ns:string,stream:string,mail:Mail,action:()=>Promise<T>):Promise<T>{
  if(process.env.PROJECT_MAIL!=="enabled")throw Error("forbidden");
- const [kind,ref]=sourceProof(stream,mail);
+ let [kind,ref]:[string,string]=[...sourceProof(stream,mail)];
+ if(ns===showcaseProject){
+   if(stream!=="account" || !mail.to || mail.to!==process.env.SERVER_ADMIN_EMAIL?.trim().toLowerCase())throw Error("forbidden");
+   if(kind==="link"){
+     if(mail.text?.includes("\nhttps://outpost.tgoliveira11.tech/verify-email?token="))kind="verify";
+     else if(mail.text?.includes("\nhttps://outpost.tgoliveira11.tech/reset-password?token="))kind="reset";
+     else throw Error("forbidden");
+   }
+ }
  const db=postgres(sourceUrl(ns),{ssl:"verify-full",prepare:false,max:1,connect_timeout:5,onnotice:()=>{}});
  try {
    return await db.begin(async tx=>{

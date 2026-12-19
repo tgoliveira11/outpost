@@ -46,7 +46,8 @@ async function save(form:FormData) {
 
 export default async function Page({searchParams}:{searchParams:Promise<{saved?:string;error?:string;project?:string|string[]}>}) {
   const params=await searchParams;
-  const ns=slug.safeParse(params.project??showcase);
+  if(!params.project)redirect("/admin/projects");
+  const ns=slug.safeParse(params.project);
   if(!ns.success) notFound();
   const {project,revision,available,policy:p,proof}=await policy(ns.data);
   return <>

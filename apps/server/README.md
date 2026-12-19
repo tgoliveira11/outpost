@@ -1,14 +1,14 @@
 # Outpost Server · [G10 closed](../../docs/discovery/OUTPOST-DISC-001/G10-STATUS.md) · [G9 closed with deferred checks](../../docs/discovery/OUTPOST-DISC-001/G9-STATUS.md)
 
-[G3 work](../../docs/discovery/OUTPOST-DISC-001/G3-STATUS.md) covers [raw HTTPS](src/http.ts), the [private client](../client/), [relay](../relay/) and [queue and retention](provenance/b20-b21.md). Run `node provenance/b17.mjs` to check the error and state vocabulary and closed response. No messaging route is exposed.
+[G3 work](../../docs/discovery/OUTPOST-DISC-001/G3-STATUS.md) covers [raw HTTPS](src/http.ts), the [private client](../client/), [relay](../relay/) and [queue and retention](provenance/b20-b21.md). Run `node provenance/b17.mjs` to check the error and state vocabulary and closed response. The historical G3 probe covers the original closed route.
 
-Private transaction, storage and authentication components for B08–B21. The [databases](db/README.md) are configured. Vercel serves health and [restricted owner enrollment](portal/README.md). Central messaging remains disabled. No consumer has migrated. The standalone package has no dependency on this directory.
+Private transaction, storage and authentication components for B08–B21. The [databases](db/README.md) are configured. Vercel serves health and [restricted owner enrollment](portal/README.md). The [production project directory](portal/README.md#mail-projects) controls authenticated delivery through POST /api/v1/messages. The standalone package has no dependency on this directory.
 
 ## Production health
 
 [GET /api/health](https://outpost-server.vercel.app/api/health) and HEAD returned 200. POST returned 405 and the messaging path `/v1/messages` returned 404. The [handler](api/health.js) checks the published Secure Auth version, closed activation gate and [restricted database access](db/check-access.mjs) with the Server and verifier logins. The warm instance reuses a successful result for up to 60 seconds or a failure for 15 seconds. An unavailable dependency returns 503.
 
-A healthy response includes `messaging: disabled`. It demonstrates package loading and database permissions only. The health response alone cannot establish credential verification, message admission, dispatch, recovery or failover. The showcase publisher uses its own identity and Outpost Standalone delivery path with Resend. Only dedicated Server identity mail credentials belong here.
+A healthy response includes `messaging: disabled`. It demonstrates package loading and database permissions only. The health response alone cannot establish credential verification, message admission, dispatch, recovery or failover. The [showcase publisher](../showcase/central-mail.md) queues mail centrally. The Server holds separate delivery credentials per project.
 
 ## G2 operator evidence
 
@@ -81,4 +81,4 @@ This consumer stops at the policy decision. A denial or a positive decision with
 
 [G7](../../docs/discovery/OUTPOST-DISC-001/G7-STATUS.md) includes a private optional wake path and local measurement tools. Scheduled recovery remains mandatory.
 
-[G8 evidence](../../docs/discovery/OUTPOST-DISC-001/G8-STATUS.md) covers the [machine credential panel](portal/README.md), [opt-in MCP](../mcp/README.md), approval transaction and isolated fault exercises. No external MCP listener or message transport is enabled.
+[G8 evidence](../../docs/discovery/OUTPOST-DISC-001/G8-STATUS.md) covers the [machine credential panel](portal/README.md), [opt-in MCP](../mcp/README.md), approval transaction and isolated fault exercises. This evidence does not establish a live MCP listener.

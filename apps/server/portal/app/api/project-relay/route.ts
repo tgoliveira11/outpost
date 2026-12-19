@@ -4,7 +4,7 @@ import {z} from "zod";
 import {controlDb} from "@/lib/secure";
 import {confirmShowcase} from "@/lib/service-vault";
 import {workerRequest,hash,success,deny} from "@/lib/showcase-worker";
-import {projectSecret,verifyDelivery} from "@/lib/project-envelope";
+import {projectSecret,verifyDelivery,showcaseProject} from "@/lib/project-envelope";
 import {providerHeaders} from "../../../runtime/src/senders.ts";
 
 export async function POST(req:Request) {
@@ -18,7 +18,7 @@ export async function POST(req:Request) {
     bytes.fill(0);
     if(sealed.id!==id || !sealed.sender || !sealed.mail)return deny();
     const {to,subject,html,text}=sealed.mail;
-    if(!sealed.live && !pilotMode() && await verifyAccount(sealed.namespace,sealed.stream,to)!==sealed.recipient)return deny();
+    if(sealed.namespace!==showcaseProject && !sealed.live && !pilotMode() && await verifyAccount(sealed.namespace,sealed.stream,to)!==sealed.recipient)return deny();
     const deliver=async()=>{
     const headers=providerHeaders(sealed.sender);
     const key=projectSecret(sealed.namespace,"RESEND_KEY");
@@ -36,6 +36,6 @@ export async function POST(req:Request) {
     }
     return receipt ? success({accepted:true}) : deny();
     };
-    return await (sealed.live?withSource(sealed.namespace,sealed.stream,sealed.mail,deliver):deliver());
+    return await ((sealed.live || sealed.namespace===showcaseProject)?withSource(sealed.namespace,sealed.stream,sealed.mail,deliver):deliver());
   }catch{return deny()}
 }

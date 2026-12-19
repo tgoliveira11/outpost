@@ -1,4 +1,4 @@
-import { createHmac, randomUUID } from "node:crypto";
+import { createHash, createHmac, randomUUID } from "node:crypto";
 
 const notices = new Map([
   ["New sign-in to Outpost", "sign-in"],
@@ -25,11 +25,26 @@ export function intent(mail: Mail, admin: string, account?: {status:string; veri
   return {kind:verify ? "verify" : "reset",token};
 }
 
+export function projectMode() {
+  const mode = process.env.OUTPOST_SHOWCASE_MODE;
+  if (mode !== undefined && mode !== "legacy" && mode !== "project") deny();
+  return mode === "project";
+}
+
 export async function enqueue(message: ReturnType<typeof intent>, key: string, from?:{email:string;name?:string}) {
-  // One stable, domain-separated identifier per link while the project key is active.
+  const project = projectMode();
+  const eventKey = project ? process.env.OUTPOST_EVENT_KEY : key;
+  if (!eventKey || (project && (from || !/^sa_[\w-]{32}$/.test(key) ||
+      !/^[\w-]{43,128}$/.test(eventKey) || eventKey === key))) deny();
+  let tokenDigest: string | undefined;
   let id: string;
   if ("token" in message && message.token) {
-    const bytes = createHmac("sha256", key).update("outpost/showcase/v1/"+message.kind+"/"+message.token).digest();
+    if (project) {
+      const secret = process.env.NEXTAUTH_SECRET?.trim();
+      if (!secret) deny();
+      tokenDigest = createHash("sha256").update(secret+":"+message.token).digest("hex");
+    }
+    const bytes = createHmac("sha256", eventKey).update("outpost/showcase/v1/"+message.kind+"/"+message.token).digest();
     bytes[6] = (bytes[6]! & 15) | 128;
     bytes[8] = (bytes[8]! & 63) | 128;
     const hex = bytes.subarray(0,16).toString("hex");
@@ -37,12 +52,13 @@ export async function enqueue(message: ReturnType<typeof intent>, key: string, f
     bytes.fill(0);
   } else id = randomUUID();
   try {
-    const response = await fetch("https://outpost-server.vercel.app/api/showcase-mail", {
+    const response = await fetch(project ? "https://outpost-server.vercel.app/api/v1/messages" :
+      "https://outpost-server.vercel.app/api/showcase-mail", {
       method:"POST", redirect:"error", cache:"no-store", signal:AbortSignal.timeout(8000),
       headers:{"Content-Type":"application/json", Authorization:"Bearer "+key,"Idempotency-Key":id},
-      body:JSON.stringify({...message,from}),
+      body:JSON.stringify(project ? {...message,tokenDigest} : {...message,from}),
     });
     await response.body?.cancel();
-    if (response.status !== 202) deny();
+    if (response.status !== 202 && !(project && response.status === 200)) deny();
   } catch { deny(); }
 }

@@ -8,7 +8,9 @@ import { Keys } from "./keys";
 export default async function Page({searchParams}:{searchParams:Promise<{project?:string|string[]}>}) {
   const owner=await requireOwner(true);
   if(!owner?.mfaEnabled) redirect("/login");
-  const project=slug.safeParse((await searchParams).project??showcase);
+  const {project:selected}=await searchParams;
+  if(!selected)redirect("/admin/projects");
+  const project=slug.safeParse(selected);
   if(!project.success || !await allowed(owner,project.data)) notFound();
   return <>
     <h1>Machine keys</h1>

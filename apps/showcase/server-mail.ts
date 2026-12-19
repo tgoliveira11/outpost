@@ -4,11 +4,11 @@ import { users } from "@tgoliveira/secure-auth/drizzle/schema";
 import { eq } from "drizzle-orm";
 import { db } from "@/db/client";
 import { readAdminEmail } from "@/lib/env";
-import { intent, enqueue } from "./identity-intent";
+import { intent, enqueue, projectMode } from "./identity-intent";
 
 export function checkMail() {
   const admin = readAdminEmail();
-  const key = process.env.OUTPOST_SHOWCASE_SEND_KEY;
+  const key = projectMode() ? process.env.OUTPOST_SERVER_KEY_V2 : process.env.OUTPOST_SHOWCASE_SEND_KEY;
   if (process.env.VERCEL_ENV !== "production" || process.env.EMAIL_PROVIDER !== "outpost-server" ||
       !admin || !key || !/^[!-~]{32,512}$/.test(key)) throw Error("Showcase mail unavailable");
   return {admin,key};

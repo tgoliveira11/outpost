@@ -28,3 +28,12 @@ dd { margin:0; font-weight:600; color:#475c53 }
 .mcp form { grid-template-columns:minmax(0,1fr) }
 .mcp select { width:100%; padding:10px; margin-top:5px; font:inherit }
 .mcp input[type=checkbox] { width:auto; margin:8px 4px }
+main:has(.projects) { width:min(100% - 32px,940px);padding-top:42px }
+.projects h1 { margin-top:18px;overflow-wrap:anywhere }
+.projects .cards { display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr));gap:16px }
+.projects article,.projects details { min-width:0;border:1px solid #d3ded8;border-radius:12px;padding:20px;overflow-wrap:anywhere }
+.projects h2 { font-size:19px;margin:4px 0 12px }
+.projects small { color:#155e46;font-weight:600;text-transform:uppercase;letter-spacing:.05em }
+.projects form { margin-top:14px;grid-template-columns:minmax(0,1fr) }
+.projects fieldset { min-width:0;border:1px solid #d3ded8;border-radius:8px }
+input[type=checkbox] { width:auto;margin:8px 6px 8px 0 }

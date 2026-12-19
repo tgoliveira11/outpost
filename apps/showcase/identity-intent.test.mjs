@@ -98,3 +98,25 @@ test("the publisher adapter leaves From to the Server even when account mail pro
   assert.equal(mock.mock.calls.length,1);
   assert.deepEqual(JSON.parse(mock.mock.calls[0].arguments[1].body),{kind:"sign-in"});
 });
+
+test("project cutover uses the new endpoint once, with stable link identity across M2M rotation", async t=>{
+  const vars={OUTPOST_SHOWCASE_MODE:"project",OUTPOST_EVENT_KEY:"e".repeat(43),NEXTAUTH_SECRET:"secret"};
+  for(const [key,value] of Object.entries(vars)){
+    const previous=process.env[key];
+    t.after(()=>{if(previous===undefined)delete process.env[key];else process.env[key]=previous});
+    process.env[key]=value;
+  }
+  const mock=t.mock.method(globalThis,"fetch",async()=>new Response(null,{status:200}));
+  for(const id of ["a","b"]) await enqueue({kind:"verify",token},"sa_"+id.repeat(32));
+  const [first,second]=mock.mock.calls.map(c=>c.arguments[1]);
+  assert.equal(first.headers["Idempotency-Key"],second.headers["Idempotency-Key"]);
+  const {createHash}=await import("node:crypto");
+  assert.deepEqual(JSON.parse(first.body),{kind:"verify",token,
+    tokenDigest:createHash("sha256").update("secret:"+token).digest("hex")});
+  mock.mock.mockImplementation(async()=>new Response(null,{status:503}));
+  await assert.rejects(enqueue({kind:"sign-in"},"sa_"+"a".repeat(32)));
+  delete process.env.OUTPOST_EVENT_KEY;
+  await assert.rejects(enqueue({kind:"sign-in"},"sa_"+"a".repeat(32)));
+  assert.equal(mock.mock.calls.length,3);
+  for(const c of mock.mock.calls)assert.equal(c.arguments[0],"https://outpost-server.vercel.app/api/v1/messages");
+});
