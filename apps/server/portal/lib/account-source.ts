@@ -16,7 +16,7 @@ export async function verifyAccount(ns:string,stream:string,email:string) {
  if(!normalized || normalized!==process.env.SERVER_ADMIN_EMAIL?.trim().toLowerCase())throw Error("forbidden");
  const mac=pilotRecipient(ns,normalized);
  if(ns===showcaseProject || ns===mcpProject)return withSource(ns,stream,{to:normalized},async()=>mac);
- const db=postgres(sourceUrl(ns),{ssl:"verify-full",prepare:false,max:1,connect_timeout:3,onnotice:()=>{}});
+ const db=postgres(sourceUrl(ns),{ssl:"verify-full",prepare:true,max:1,connect_timeout:3,onnotice:()=>{}});
  try {
    const [row]=await db`select outpost_check.allowed(${ns},${normalized}) as allowed`;
    if(row?.allowed!==true)throw Error("forbidden");
@@ -40,16 +40,30 @@ export function sourceProof(stream:string,mail:Mail){
  return [kind,ref] as const;
 }
 
+// Pool per validated namespace. Never cache an eligibility result or a lock.
+const sources=new Map<string,ReturnType<typeof postgres>>();
+function sourcePool(ns:string) {
+ const url=sourceUrl(ns);
+ let db=sources.get(ns);
+ if(!db){
+   db=postgres(url,{ssl:"verify-full",prepare:true,max:2,idle_timeout:90,connect_timeout:5,onnotice:()=>{}});
+   sources.set(ns,db);
+ }
+ return db;
+}
+
 // The relay needs a second control-pool connection for its separately committed
 // reservation and receipt. Never let concurrent MCP source locks exhaust the pool.
 let mcpQueue=Promise.resolve();
 async function withMcpOwner<T>(email:string,action:()=>Promise<T>):Promise<T>{
  const {controlDb}=await import("./secure.ts");
  const run=mcpQueue.then(async()=>controlDb().begin(async tx=>{
-   await tx`set local lock_timeout='2s'`;
-   await tx`set local idle_in_transaction_session_timeout='25s'`;
-   const rows=await tx`select 1 from public.users where email=${email} and status='active'
-     and email_verified_at is not null for share`;
+   const [,rows]=await Promise.all([
+     tx`select set_config('lock_timeout','2s',true),
+       set_config('idle_in_transaction_session_timeout','25s',true)`,
+     tx`select 1 from public.users where email=${email} and status='active'
+       and email_verified_at is not null for share`
+   ]);
    if(rows.length!==1)throw Error("forbidden");
    return await action();
  }));
@@ -73,14 +87,13 @@ export async function withSource<T>(ns:string,stream:string,mail:Mail,action:()=
      else throw Error("forbidden");
    }
  }
- const db=postgres(sourceUrl(ns),{ssl:"verify-full",prepare:false,max:1,connect_timeout:5,onnotice:()=>{}});
- try {
-   return await db.begin(async tx=>{
-     await tx`set local lock_timeout='2s'`;
-     await tx`set local idle_in_transaction_session_timeout='25s'`;
-     const [row]=await tx`select outpost_check.eligible(${ns},${mail.to.trim().toLowerCase()},${stream},${kind},${ref}) as allowed`;
-     if(row?.allowed!==true)throw Error("forbidden");
-     return await action();
-   }) as T;
- } finally {await db.end({timeout:1})}
+ return await sourcePool(ns).begin(async tx=>{
+   const [,[row]]=await Promise.all([
+     tx`select set_config('lock_timeout','2s',true),
+       set_config('idle_in_transaction_session_timeout','25s',true)`,
+     tx`select outpost_check.eligible(${ns},${mail.to.trim().toLowerCase()},${stream},${kind},${ref}) as allowed`
+   ]);
+   if(row?.allowed!==true)throw Error("forbidden");
+   return await action();
+ }) as T;
 }

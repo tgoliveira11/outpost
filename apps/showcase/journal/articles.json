@@ -1,0 +1,23 @@
+[
+  {
+    "title": "Where should a receipt live? Choosing an Outpost deployment",
+    "slug": "choosing-an-outpost-deployment",
+    "excerpt": "Follow a checkout through Standalone and Outpost Server to see which database owns the receipt, what survives a crash and when to retry.",
+    "category": "Architecture",
+    "tags": ["Standalone", "Server", "PostgreSQL"]
+  },
+  {
+    "title": "What happens between a successful login and the email arriving?",
+    "slug": "from-login-to-delivery",
+    "excerpt": "Trace a real delivery through a Worker wake, a database lease and signed provider events. Learn which timestamps explain a slow notification.",
+    "category": "Operations",
+    "tags": ["Delivery", "Webhooks", "Worker"]
+  },
+  {
+    "title": "Give a local agent one safe way to send email",
+    "slug": "local-agent-mail",
+    "excerpt": "An agent can write a status report while the host keeps control of credentials and approval. See how the two Outpost MCP integrations differ.",
+    "category": "Integrations",
+    "tags": ["MCP", "Security", "Server"]
+  }
+]

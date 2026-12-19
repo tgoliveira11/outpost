@@ -74,7 +74,7 @@ test("MCP checks active verified owner under a row lock through dispatch",async 
      export function suspend(){allowed=false}
      export function controlDb(){return {begin:async fn=>{
        try{return await fn(async(parts,...params)=>{
-         if(parts[0].startsWith("set local "))return [];
+         if(parts[0].includes("set_config('lock_timeout'") && parts[0].includes("idle_in_transaction_session_timeout"))return [];
          const query=parts.join("?");
          if(!query.includes("from public.users")||!query.includes("status='active'")||
             !query.includes("email_verified_at is not null for share")||params[0]!=="owner@example.invalid")throw Error("Wrong check");

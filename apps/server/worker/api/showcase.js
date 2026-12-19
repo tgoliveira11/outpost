@@ -1,7 +1,8 @@
 import {timingSafeEqual} from "node:crypto";
 import postgres from "postgres";
-import {openForRelay,verifyWake} from "../lib/vault.mjs";
+import {openForRelay,verifyWake,warmVault} from "../lib/vault.mjs";
 
+let pool;
 function allowed(header,secret) {
   if(!/^[a-f0-9]{64}$/.test(secret??"") || !/^Bearer [a-f0-9]{64}$/.test(header??"")) return false;
   return timingSafeEqual(Buffer.from(header),Buffer.from("Bearer "+secret));
@@ -26,10 +27,14 @@ export default async function handler(req,res) {
     if(url.username!=="outpost_mail_worker" || !url.hostname.endsWith(".neon.tech") ||
       url.pathname!=="/outpost_server" || !url.password) throw Error("Unavailable");
     url.search="";
-    sql=postgres(url.href,{ssl:"verify-full",max:1,prepare:false,connect_timeout:5,onnotice:()=>{}});
+    sql=pool??=postgres(url.href,{ssl:"verify-full",idle_timeout:90,max:2,prepare:true,connect_timeout:5,onnotice:()=>{}});
+    if(wake && req.body.warm===true){
+      await Promise.all([sql`select 1`,warmVault()]);
+      return res.status(204).end();
+    }
     if(wake){
       const [item]=await sql`select project_mail.claim() as lease`;
-      if(item?.lease) await openForRelay(item.lease,true);
+      if(item?.lease) await openForRelay(item.lease,true,req.body.hint);
       return res.status(204).end();
     }
     const [row]=await sql`select * from outpost_leases.showcase_claim(${manual?req.body.id:null})`;
@@ -52,5 +57,4 @@ export default async function handler(req,res) {
     await openForRelay(row);
     return res.status(200).json({accepted:true});
   } catch {return res.status(503).end()}
-  finally {await sql?.end({timeout:1})}
 }

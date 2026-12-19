@@ -50,7 +50,7 @@ test("v2 canary checks the editorial notice function without requiring legacy al
    if(specifier!=="postgres")return next(specifier,ctx);
    const code=`export default function(){
      return {end:async()=>{},begin: async fn=>fn(async (parts,...params)=>{
-       if(parts[0].startsWith("set local "))return [];
+       if(parts[0].includes("set_config('lock_timeout'") && parts[0].includes("idle_in_transaction_session_timeout"))return [];
        if(!parts[0].includes("outpost_check.eligible(")||
           JSON.stringify(params)!==JSON.stringify(["outpost-showcase-v2","owner@example.invalid","account","notice",""]))throw Error("Unexpected check");
        return [{allowed:true}];

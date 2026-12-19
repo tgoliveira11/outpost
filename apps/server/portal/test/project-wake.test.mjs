@@ -4,8 +4,10 @@ import {registerHooks} from "node:module";
 
 test("only fresh committed admissions request a wake",async t=>{
  const stubs={
+  "@/lib/revision-hint":"export const prepareHint=async()=>undefined",
+  "@/lib/service-vault":"export const decisionRevision=async()=>1",
   "next/server":"export const after=()=>globalThis.schedule()",
-  "@/lib/wake-worker":"export const wakeWorker=()=>{}",
+  "@/lib/wake-worker":"export const warmWorker=()=>{},wakeWorker=()=>{}",
   "@/lib/secure":"export const secureAuth={},controlDb=()=>()=>{}",
   "@/lib/account-source":"export const withSource=()=>true,verifyAccount=()=>false",
   "@/lib/pilot":"export const pilotMode=()=>false,projectMode=()=>true,verifyPilot=()=>{}",

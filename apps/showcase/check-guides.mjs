@@ -30,7 +30,7 @@ const bundle = await build({
   alias:{"@":resolve(cwd,"src")},loader:{".css":"empty"},
   plugins:[{name:"empty-journal",setup(builder){
     builder.onLoad({filter:/public-posts\.service\.ts$/},()=>({
-      contents:"export async function getHomePagePosts(){return {recent:[]}}"
+      contents:"export async function getHomePagePosts(){return globalThis.journalFixture ?? {recent:[]}}"
     }));
   }}],
 });
@@ -39,6 +39,7 @@ const source={config:{baseUrl:origin,title:"Outpost",description:"Transactional 
 const sitemap=new Set(site.buildSitemapEntries(source).map(entry=>entry.url));
 const summaries=[site.buildLlmsTxt(source),site.buildLlmsFullTxt(source)];
 assert.match(site.buildRobotsTxt(source.config),/Allow: \/\n/);
+const rendered=new Map(), fragments=[];
 const titles=new Set(), descriptions=new Set();
 for (const slug of ["", ...Object.keys(pages)]) {
   const url=origin+"/"+slug;
@@ -48,6 +49,12 @@ for (const slug of ["", ...Object.keys(pages)]) {
     assert.ok(summary.includes("]("+url+")"),url);
   }
   const $=load(renderToStaticMarkup(slug ? site.Guide({slug}) : await site.Home()));
+  rendered.set(url,$);
+  if(!slug){
+    for(const phrase of ["Standalone","Outpost Server","Model Context Protocol","Service Vault","Secure Auth","React admin","Resend","SMTP"])
+      assert.ok($("main").text().includes(phrase),phrase);
+    assert.equal($("details summary").length,3);
+  }
   assert.equal($("h1").length,1);
   assert.equal($("main#main").length,1);
   assert.equal($("img:not([alt])").length,0);
@@ -62,9 +69,27 @@ for (const slug of ["", ...Object.keys(pages)]) {
     assert.equal(target.protocol,"https:");
     if (target.origin!==origin) continue;
     assert.ok(sitemap.has(origin+target.pathname)||target.pathname==="/rss.xml",target.href);
-    if (target.hash) assert.equal($(target.hash).length,1);
+    if (target.hash) fragments.push(target);
   }
 }
+for(const target of fragments) assert.equal(rendered.get(origin+target.pathname)(target.hash).length,1,target.href);
 assert.equal(titles.size,Object.keys(pages).length);
 assert.equal(descriptions.size,titles.size);
 console.log("PASS installed example, exports, empty journal, guides, internal navigation and discovery");
+
+const articles=JSON.parse(readFileSync("journal/articles.json","utf8"));
+const bundles=articles.map(({title,slug,excerpt,category,tags},id)=>{
+  const body=readFileSync("journal/"+slug+".md","utf8");
+  for(const match of body.matchAll(/\]\((\/[^)]+)\)/g))assert.ok(sitemap.has(origin+match[1]));
+  return {post:{title,slug,excerpt,id,readingTimeMinutes:2,publishedAt:"2026-12-19"},
+    category:{name:category,slug:category.toLowerCase()},
+    tags:tags.map(name=>({name,slug:name.toLowerCase()}))};
+});
+globalThis.journalFixture={featuredPost:bundles[0],recent:bundles.slice(1)};
+const journal=load(renderToStaticMarkup(await site.Home()));
+delete globalThis.journalFixture;
+assert.equal(journal('#journal form[action="/search"] input[name=q]').length,1);
+assert.equal(journal('#journal time').length,articles.length);
+assert.equal(journal('#journal small').text().split("Featured").length,2);
+for(const {slug,title} of articles)assert.equal(journal('#journal a[href="/blog/'+slug+'"]').text(),title);
+console.log("PASS featured and recent article fixtures, manuscript links, search and reading metadata");

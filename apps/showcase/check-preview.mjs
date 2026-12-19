@@ -20,11 +20,13 @@ const urls = map("loc").map((_,el)=>map(el).text()).get();
 const routes=["/", ...Object.keys(pages).map(s=>"/"+s), "/blog","/tags","/categories"];
 assert.deepEqual(urls.sort(), routes.map(route=>origin+route).sort());
 const titles=new Set(), descriptions=new Set(), failures=[], scripts=new Map(), links=new Set();
+const anchors=new Map(), fragments=[];
 for (const route of routes) {
   try {
     const response=await read(route);
     assert.match(response.headers.get("x-robots-tag"),/noindex/);
     const $=load(await response.text());
+    anchors.set(route,$("[id]").toArray().map(node=>$(node).attr("id")));
     assert.equal($("html").attr("lang"),"en");
     assert.equal($("h1").length,1);
     assert.equal($('link[rel="canonical"]').attr("href")?.replace(/\/$/,""),(origin+route).replace(/\/$/,""));
@@ -40,7 +42,7 @@ for (const route of routes) {
       if (link.origin!==origin) external.add(link.href);
       else {
         links.add(link.pathname+link.search);
-        if(link.hash) assert.ok($("[id]").toArray().some(node=>$(node).attr("id")===link.hash.slice(1)),link.href);
+        if(link.hash) fragments.push(link);
       }
     }
     let bytes=0;
@@ -79,4 +81,7 @@ if (process.argv.includes("--external")) {
 assert.deepEqual(failures,[]);
 assert.equal(titles.size,routes.length);
 assert.equal(descriptions.size,routes.length);
+
+
+for(const link of fragments) assert.ok(anchors.get(link.pathname)?.includes(link.hash.slice(1)),link.href);
 console.log("PASS reader preview");

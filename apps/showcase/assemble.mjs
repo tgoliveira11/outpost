@@ -61,12 +61,20 @@ mkdirSync(root+dest,{recursive:true});
 for (const file of ["Showcase.tsx","guides.ts","style.css"]) copyFileSync(file,root+dest+file);
 for (const file of ["mark.svg","stack.svg"]) copyFileSync(file,root+"public/"+file);
 const base="src/app/(public)/";
-save(base+"page.tsx",'export { Home as default } from "@/outpost/Showcase";\n');
+const pageMeta = (title,description,path) => `import { getBlogConfig } from "@/modules/public/blog-config";
+import { buildPublicPageMetadata } from "@/modules/public/seo";
+export async function generateMetadata(){
+  return buildPublicPageMetadata(await getBlogConfig(),${encode({title,description,canonicalPath:path})});
+}
+`;
+save(base+"page.tsx",pageMeta("Outpost · Transactional email for Node.js",
+  "Compare Standalone and private Server delivery, explore project administration and local MCP tools, and browse the Outpost journal.", "/")+
+  'export { Home as default } from "@/outpost/Showcase";\n');
 for (const [slug,[label,title,description]] of Object.entries(pages)) {
   const route=base+slug+"/";
   mkdirSync(root+route,{recursive:true});
   save(route+"page.tsx",`import { Guide } from "@/outpost/Showcase";
-export const metadata = ${encode({title,description,alternates:{canonical:"/"+slug}})};
+${pageMeta(title,description,"/"+slug)}
 export default function ${label}Page() { return <Guide slug="${slug}"/> }
 `);
 }
@@ -84,6 +92,11 @@ for (const name of ["robots.txt","llms.txt","llms-full.txt","rss.xml"]) {
   const file = "src/app/"+name+"/route.ts";
   if (!read(file).includes("export const dynamic")) save(file,read(file)+'\nexport const dynamic = "force-dynamic";\n');
 }
+// PostForge reads fresh rows on every request, but a shared cache can hide new posts for an hour.
+const feed = "src/app/rss.xml/route.ts";
+const freshFeed = read(feed).replace("public, s-maxage=3600, stale-while-revalidate=600","no-store");
+if (!freshFeed.includes('"Cache-Control": "no-store"')) throw Error("Review upstream feed cache");
+save(feed,freshFeed);
 const config = read("next.config.ts");
 if (!config.includes("turbopack:")) save("next.config.ts",config.replace("const nextConfig: NextConfig = {","const nextConfig: NextConfig = {\n  turbopack: { root: process.cwd() },"));
 if (!editorial) {
@@ -165,7 +178,7 @@ if (!editorial) {
   const discovery = "src/modules/public/ai-discovery.ts";
   if (!read(discovery).includes("@/outpost/guides")) {
     save(discovery, 'import { pages as guides } from "@/outpost/guides";\n'+read(discovery)
-      .replace('["Home", "/"],', '["Home", "/"],\n    ...Object.entries(guides).map(([slug, [label]]) => ["Outpost Standalone 2.1.1 · " + label, "/" + slug] as const),'));
+      .replace('["Home", "/"],', '["Home", "/"],\n    ...Object.entries(guides).map(([slug, [label]]) => [(slug === "roadmap" ? "Outpost · " : "Outpost Standalone 2.1.1 · ") + label, "/" + slug] as const),'));
   }
   const next = read("next.config.ts");
   if (!next.includes("X-Robots-Tag")) save("next.config.ts", next.replace(

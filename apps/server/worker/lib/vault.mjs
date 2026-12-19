@@ -30,6 +30,11 @@ async function call(body,route="workload") {
   return result;
 }
 
+export async function warmVault(){
+  const result=await call({action:"health"});
+  check(result.verified===true);
+}
+
 export async function health() {
   const [result] = await Promise.all([
     call({action:"health"}),call({action:"health"},"control"),call({action:"public-key"},"public-key")
@@ -65,7 +70,8 @@ export async function verifyWake(body,header) {
   const deployment=process.env.SERVER_DEPLOYMENT_ID;
   const target="https://outpost-worker.vercel.app/api/showcase";
   check(process.env.VERCEL_ENV==="production" && /^dpl_[\w-]+$/.test(deployment) &&
-    exact(body,["expires"]) && Number.isSafeInteger(body.expires) &&
+    (exact(body,["expires"]) || (exact(body,["expires","warm"]) && body.warm===true) || (exact(body,["expires","hint"]) &&
+      typeof body.hint==="string" && /^[a-z0-9.-]{1,160}$/.test(body.hint))) && Number.isSafeInteger(body.expires) &&
     body.expires>Date.now() && body.expires<=Date.now()+20000 &&
     typeof header==="string" && /^Bearer [\w.-]{64,8192}$/.test(header));
   await verifyServerProof(body,header.slice(7),target,deployment);
@@ -112,7 +118,7 @@ export async function decide(body) {
 
 // The Broker verifies the Server proof against the active deployment before
 // releasing any payload. The relay independently verifies this Worker.
-export async function openForRelay(row,project=false) {
+export async function openForRelay(row,project=false,hint=undefined) {
   const route=project?"project-":"showcase-";
   const expected=project?JSON.parse(row.snapshot).keyId:keyId;
   if(project)check(row.namespace && row.namespace!=="outpost-showcase" && expected!==keyId);
@@ -120,7 +126,7 @@ export async function openForRelay(row,project=false) {
   const snapshotDigest=hash(snapshot);
   const live=()=>Number.isSafeInteger(expires) && expires>Date.now()+10000 && expires<=Date.now()+90000;
   check(live() && Buffer.byteLength(snapshot)<=(project?140000:16384));
-  const {claim,proof}=await server(route+"claim",{id,binding,snapshotDigest,expires});
+  const {claim,proof}=await server(route+"claim",{id,binding,snapshotDigest,expires,hint});
   check(claim.purpose===route+"open" && claim.id===id && claim.binding===binding &&
     claim.namespace===(project?row.namespace:"outpost-showcase") && claim.expires===expires && claim.keyId===expected &&
     claim.snapshotDigest===snapshotDigest && live());
