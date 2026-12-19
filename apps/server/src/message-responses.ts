@@ -18,7 +18,7 @@ function json(status: number, body: object) {
   } });
 }
 
-function failure(error: unknown, correlationId: string) {
+export function messageFailure(error: unknown, correlationId: string) {
   const reason = error instanceof Error ? error.message : "";
   const code: Code = reason === "unauthorized" ? "unauthenticated" :
     Object.hasOwn(errorStatus, reason) ? reason as Code : "internal";
@@ -31,7 +31,7 @@ type Operation =
   | { kind: "status"; read(): Promise<{ messageId: string; state: unknown }> };
 
 export async function messageResponse(operation: Operation, correlation?: string): Promise<Response> {
-  if (correlation !== undefined && !uuid(correlation)) return failure(new Error("invalid"), randomUUID());
+  if (correlation !== undefined && !uuid(correlation)) return messageFailure(new Error("invalid"), randomUUID());
   const correlationId = correlation ?? randomUUID();
   try {
     if (operation.kind === "status") {
@@ -49,6 +49,6 @@ export async function messageResponse(operation: Operation, correlation?: string
     if (receipt.state !== "queued") throw new Error("internal");
     return json(202, { ...ids, state: "queued" });
   } catch (error) {
-    return failure(error, correlationId);
+    return messageFailure(error, correlationId);
   }
 }

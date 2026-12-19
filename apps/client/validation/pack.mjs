@@ -1,0 +1,23 @@
+import {execFileSync} from "node:child_process";
+import {mkdtempSync, readFileSync, writeFileSync} from "node:fs";
+import {tmpdir} from "node:os";
+import {join} from "node:path";
+import {pathToFileURL} from "node:url";
+import assert from "node:assert/strict";
+
+const cwd = mkdtempSync(join(tmpdir(),"outpost-client-"));
+const env = {...process.env, npm_config_cache:join(cwd,"cache")};
+const [artifact] = JSON.parse(execFileSync("npm",["pack","--offline","--ignore-scripts","--json","--pack-destination",cwd],{env}));
+assert.deepEqual(artifact.files.map(f=>f.path).sort(),["README.md","dist/index.d.ts","dist/index.js","package.json"]);
+writeFileSync(join(cwd,"package.json"),JSON.stringify({private:true,type:"module"}));
+execFileSync("npm",["install","--offline","--ignore-scripts","--no-save","--no-audit","--no-fund","./"+artifact.filename],{cwd,env});
+const entry = join(cwd,"consumer.mjs");
+writeFileSync(entry,'export * from "@tgoliveira/outpost-client";');
+const sdk = await import(pathToFileURL(entry));
+assert.equal(typeof sdk.createClient,"function");
+assert.equal(typeof sdk.ClientError,"function");
+const installed = join(cwd,"node_modules",artifact.name,"dist/index.js");
+assert.deepEqual(readFileSync(installed),readFileSync("dist/index.js"));
+assert.doesNotMatch(readFileSync(installed,"utf8"),/\b(?:import|require|Buffer|process)\b|sa_[A-Za-z0-9_-]{32}/);
+console.log("PASS private pack, installed ESM exports, exact bytes, graph scan");
+console.log(installed);

@@ -1,0 +1,12 @@
+{
+  "name": "@tgoliveira/outpost-client",
+  "private": true,
+  "version": "0.1.0-dev.0",
+  "type": "module",
+  "files": ["dist"],
+  "exports": { ".": { "types": "./dist/index.d.ts", "import": "./dist/index.js" } },
+  "scripts": {
+    "build": "node ../server/node_modules/typescript/bin/tsc -p tsconfig.json",
+    "check": "npm run build && node validation/pack.mjs"
+  }
+}
