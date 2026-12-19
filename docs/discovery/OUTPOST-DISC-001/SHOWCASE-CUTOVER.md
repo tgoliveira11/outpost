@@ -56,3 +56,5 @@ Post-rotation verification found one permanent credential and no active finite b
 On 2026-12-19 the owner separately approved one end-to-end delivery through an isolated production deployment of the showcase. The test used the production M2M secret and verified the active publisher before passing a fixed rotation-check intent through the showcase transport. The Server required the exact permanent credential, a short-lived operator permit and a single command identifier. No externally supplied recipient, subject, link or content was accepted.
 
 The showcase returned HTTP 202. The ordinary scheduled Worker claimed the encrypted message. Service Vault recorded one opening and one relay confirmation. The Server recorded one attempt, one Resend receipt and a closed lease in sent state. This confirms provider acceptance only. The temporary automation credential and test deployment were removed. The public showcase deployment did not change. Do not replay this test.
+
+The administrator confirmed inbox delivery of the rotated-key test. Keep the historical ledger for audit. Fresh installations use no local mail grants.

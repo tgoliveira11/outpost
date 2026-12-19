@@ -7,13 +7,13 @@ const revision = "0c780d94c08211231dc2d7dbb0789ec518a82c20";
 const digest = "b6de7c9fab6349120455aeaab66edbc2c282f31a3837e8d6601e2a4138b3a631";
 const editorial = process.argv.includes("--editorial");
 const portal = process.argv.includes("--portal");
-const central = portal;
+
 if (process.argv.includes("--server-mail") && !portal) throw Error("Server mail requires the portal");
 if (portal && editorial) throw Error("Choose one build profile");
 const root = portal ? ".server-portal/" : editorial ? ".postforge/" : ".reader/";
-if (central && existsSync(root)) throw Error("Use a fresh Server mail build directory");
+if (portal && existsSync(root)) throw Error("Use a fresh Server mail build directory");
 const privateRoutes = portal ? [
-  ...(central ? ["api/cron/outpost"] : []),
+  "api/cron/outpost",
   "api/mcp","api/admin/article-mcp","admin/article-mcp","admin/analytics","admin/import",
   "api/analytics","api/media","api/assets","api/auth/package-health","api/auth/login/trace","(public)/mcp",
 ] : ["account-deleted","admin","api","check-email","forgot-password","login","register","reset-password","settings","verify-email","(public)/mcp"];
@@ -145,15 +145,13 @@ if (!editorial) {
 if (portal) {
   const { configureAuth } = await import("./portal-auth.mjs");
   await configureAuth(root);
-  if (central) {
-    for (const file of ["server-mail.ts", "identity-intent.ts"])
-      copyFileSync(file,root+"src/lib/email/"+file);
-  }
+  for (const file of ["server-mail.ts", "identity-intent.ts"])
+    copyFileSync(file,root+"src/lib/email/"+file);
   save("next.config.ts", read("next.config.ts").replace("  turbopack:", "  experimental: { authInterrupts: true },\n  turbopack:"));
   save(dest+"Showcase.tsx",read(dest+"Showcase.tsx").replace("</footer>",
     '<a href="/login">Sign in</a><a href="/register">Create account</a></footer>'));
   save("check-routes.mjs", read("check-routes.mjs")
-    .replace("const routes = [", "const routes = [..." + encode(JSON.parse(readFileSync("portal-routes.json","utf8")).filter(route=>!central || route!=="/api/cron/outpost/route")) + ",")
+    .replace("const routes = [", "const routes = [..." + encode(JSON.parse(readFileSync("portal-routes.json","utf8"))) + ",")
     .replace("reader allowlist","portal allowlist"));
 }
 

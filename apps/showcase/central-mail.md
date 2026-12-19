@@ -1,6 +1,6 @@
-# PostForge central identity mail candidate
+# PostForge central identity mail
 
-The only supported publisher build uses central mail. The candidate requires proven Service Vault recovery, owner passkey authorization, a project-scoped Server key, an operational encrypted queue and an independently verified delivery path before cutover. Build this profile from a clean checkout in this directory using Node 26.
+The only supported publisher build uses central mail. The portal requires proven Service Vault recovery, owner passkey authorization, a project-scoped Server key, an operational encrypted queue and an independently verified delivery path before cutover. Build this profile from a clean checkout in this directory using Node 26.
 
 ```sh
 node --test identity-intent.test.mjs
