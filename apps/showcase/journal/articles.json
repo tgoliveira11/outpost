@@ -19,5 +19,12 @@
     "excerpt": "An agent can write a status report while the host keeps control of credentials and approval. See how the two Outpost MCP integrations differ.",
     "category": "Integrations",
     "tags": ["MCP", "Security", "Server"]
+  },
+  {
+    "title": "Introducing Outpost Server 1.0.0-rc.1",
+    "slug": "outpost-server-1-0-0-rc-1",
+    "excerpt": "Follow a sign-in email through the shared queue, see how projects keep separate permissions and find out what our first release candidate still needs to prove.",
+    "category": "Releases",
+    "tags": ["Server", "Delivery", "MCP"]
   }
 ]
