@@ -1,0 +1,85 @@
+import {createHash,createHmac,createPublicKey,timingSafeEqual} from "node:crypto";
+import {parse, type DefaultTreeAdapterMap} from "parse5";
+import {z} from "zod";
+import {MlKem768SealEncryptor} from "@tgoliveira/outpost/adapters";
+import {messageContext,productionKeyId} from "../runtime/src/seal.mjs";
+import {resolveSender,type SenderPolicy} from "../runtime/src/senders.ts";
+
+const deny=():never=>{throw Error("forbidden")};
+const clean=z.string().min(1).max(65536).refine(v=>!/[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]/.test(v));
+export const message=z.strictObject({
+ kind:z.literal("raw"),to:z.email().max(254),subject:z.string().min(1).max(200).regex(/^[^\x00-\x1f\x7f]+$/),
+ text:clean.optional(),html:clean.optional(),expiresAt:z.iso.datetime(),
+ from:z.strictObject({email:z.email(),name:z.string().optional()}).optional(),replyTo:z.email().optional()
+}).refine(m=>!!(m.text||m.html));
+export type Config={slug:string;key_id:string;revision:number;origins:string[];settings:SenderPolicy;streams:string[]};
+const tags=new Set("html head body meta title table tbody thead tfoot tr td th p a b strong em i br h1 h2 h3 span div hr ul ol li small img center".split(" "));
+const attrs=new Set("class lang dir style role cellspacing cellpadding border align valign width height bgcolor color alt target rel charset name content aria-hidden title".split(" "));
+function link(s:string,origins:string[]){
+ const u=new URL(s);
+ if(u.protocol!=="https:" || u.username || u.password || !origins.includes(u.origin)) deny();
+}
+export function checkMarkup(html:string,origins:string[]){
+ const stack:DefaultTreeAdapterMap["node"][]=[parse(html,{onParseError:e=>{
+   if(e.code!=="missing-doctype") deny();
+ }})];
+ while(stack.length){
+  const node=stack.pop()!;
+  if("data" in node && node.nodeName==="#comment" && !/^(?: |\/?\$|\$[!?])?$/.test(node.data))deny();
+  if("childNodes" in node)stack.push(...node.childNodes);
+  if(!("tagName" in node)) continue;
+  if(!tags.has(node.tagName))deny();
+  for(const {name,value} of node.attrs){
+   if((node.tagName==="a" && name==="href") || (node.tagName==="img" && name==="src"))link(value,origins);
+   else if(!attrs.has(name) || (name==="style" && /url|expression|@|\\|\/\*|behavior|binding|image-set/i.test(value)))deny();
+  }
+ }
+}
+export function projectSecret(ns:string,label:string){
+ if(!/^[a-z][a-z0-9-]{2,47}$/.test(ns) || ns==="outpost-showcase")deny();
+ return process.env["PROJECT_"+ns.toUpperCase().replaceAll("-","_")+"_"+label]?.trim()||deny();
+}
+export async function prepareProject(cfg:Config,id:string,stream:string,input:z.infer<typeof message>){
+ if(!cfg.streams.includes(stream))deny();
+ const {expiresAt,from,replyTo,kind,...mail}=input;
+ if(Date.parse(expiresAt)<=Date.now() || Date.parse(expiresAt)>Date.now()+900000)throw Error("invalid");
+ if(mail.html)checkMarkup(mail.html,cfg.origins);
+ for(const url of mail.text?.match(/https?:\/\/[^\s<>"]+/ig)??[])link(url,cfg.origins);
+ const secret=Buffer.from(projectSecret(cfg.slug,"MAC"),"base64");
+ if(secret.length!==32)deny();
+ const mac=(...values:unknown[])=>createHmac("sha256",secret).update(JSON.stringify([cfg.slug,...values])).digest("hex");
+ const recipient=mac("recipient",mail.to.trim().toLowerCase());
+ const fingerprint=mac("request",stream,mail,from,replyTo);
+ secret.fill(0);
+ const sender=resolveSender(cfg.settings,{from,replyTo});
+ const der=Buffer.from(projectSecret(cfg.slug,"PUBLIC"),"base64");
+ if("v1-"+createHash("sha256").update(der).digest("hex")!==cfg.key_id||cfg.key_id===productionKeyId)deny();
+ const key=createPublicKey({key:der,format:"der",type:"spki"});
+ if(key.asymmetricKeyType!=="ml-kem-768")deny();
+ const sealer=new MlKem768SealEncryptor(key,cfg.key_id);
+ const content={namespace:cfg.slug,id,stream,mail,sender,recipient,expiry:Date.parse(expiresAt)};
+ const bytes=Buffer.from(JSON.stringify({...content,signature:sign(cfg.slug,content)}));
+ try{
+  if(bytes.length>65536)throw Error("invalid");
+  const sealed=await sealer.seal(bytes.toString("base64"),{...messageContext(cfg.slug,id),column:"body"});
+  return {recipient,fingerprint,sealed};
+ }finally{bytes.fill(0)}
+}
+function sign(namespace:string,value:object){
+ const key=Buffer.from(projectSecret(namespace,"MAC"),"base64");
+ try{
+  if(key.length!==32)deny();
+  return createHmac("sha256",key).update("outpost/project-release/v1\0").update(JSON.stringify(value)).digest("hex");
+ }finally{key.fill(0)}
+}
+export function verifyDelivery(raw:unknown,id:string){
+ const {signature,...body}=z.strictObject({
+  signature:z.string().regex(/^[0-9a-f]{64}$/),namespace:z.string(),id:z.literal(id),
+  stream:z.enum(["account","waitlist","incident","emergency"]),
+  mail:z.strictObject({to:z.email(),subject:clean,text:clean.optional(),html:clean.optional()}),
+  sender:z.strictObject({from:z.strictObject({email:z.email(),name:z.string().optional()}),replyTo:z.email().optional()}),
+  recipient:z.string().regex(/^[a-f0-9]{64}$/),expiry:z.int()
+ }).parse(raw);
+ if(body.expiry<=Date.now() || !timingSafeEqual(Buffer.from(signature),Buffer.from(sign(body.namespace,body))))deny();
+ return body;
+}

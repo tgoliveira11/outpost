@@ -9,6 +9,10 @@ Conventions for contributors and agents: [docs/contributing.md](./docs/contribut
 
 ## [Unreleased]
 
+### Added
+
+- Stage isolated project mail admission, MFA key management, encrypted dispatch and signed Resend events. See the [migration record](docs/discovery/OUTPOST-DISC-001/MIGRATION-REPORT.md).
+
 ## [2.1.1] - 2026-12-10
 
 ### Changed

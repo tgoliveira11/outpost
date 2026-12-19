@@ -1,0 +1,36 @@
+import {test} from "node:test";
+import assert from "node:assert/strict";
+import {createHash,generateKeyPairSync,randomBytes,randomUUID} from "node:crypto";
+import {MlKem768OpenEncryptor} from "@tgoliveira/outpost/adapters";
+import {message,prepareProject,verifyDelivery,checkMarkup} from "../lib/project-envelope.ts";
+
+test("header and scope stay authenticated through ML-KEM sealing and release",async()=>{
+ const {publicKey,privateKey}=generateKeyPairSync("ml-kem-768");
+ const der=publicKey.export({type:"spki",format:"der"});
+ const keyId="v1-"+createHash("sha256").update(der).digest("hex");
+ const cfg={slug:"project-a",key_id:keyId,revision:1,origins:["https://example.invalid"],
+ settings:{domains:["mail.example.invalid"],defaultFrom:{email:"help@mail.example.invalid",name:"Test"},custom:true,replies:false},streams:["account"]};
+ process.env.PROJECT_PROJECT_A_PUBLIC=der.toString("base64");
+ process.env.PROJECT_PROJECT_A_MAC=randomBytes(32).toString("base64");
+ const id=randomUUID();
+ const mail=message.parse({kind:"raw",to:"tester@example.invalid",subject:"Verify",html:'<a href="https://example.invalid/verify">Go</a>',
+ text:"Confirm",expiresAt:new Date(Date.now()+300000).toISOString()});
+ const {sealed,recipient,fingerprint}=await prepareProject(cfg,id,"account",mail);
+ const again=await prepareProject(cfg,randomUUID(),"account",{...mail,expiresAt:new Date(Date.now()+120000).toISOString()});
+ assert.equal(again.fingerprint,fingerprint);
+ assert.ok(!JSON.stringify(sealed).includes(mail.to));
+ const opener=new MlKem768OpenEncryptor([{keyId,privateKey}]);
+ const open=ns=>opener.open(sealed,{messageId:JSON.stringify([ns,id]),column:"body"});
+ await assert.rejects(open("project-b"));
+ const raw=JSON.parse(Buffer.from(await open(cfg.slug),"base64").toString("utf8"));
+ assert.equal(verifyDelivery(raw,id).recipient,recipient);
+ for(const overrides of [{stream:"emergency"},{recipient:"1".repeat(64)},{namespace:"project-b"},{mail:{...raw.mail,to:"other@example.invalid"}},{expiry:Date.now()+50000}]){
+  assert.throws(()=>verifyDelivery({...raw,...overrides},id));
+ }
+ await assert.rejects(prepareProject(cfg,id,"alert",mail));
+ await assert.rejects(prepareProject(cfg,id,"account",{...mail,from:{email:"a@other.invalid"}}));
+});
+test("reject active content and unapproved destinations",()=>{
+ for(const html of ['<a href="javascript:alert(1)">go</a>','<img src="https://other.invalid/a">','<p onclick="x()">x</p>','<p style="background:url(https://other.invalid)">x</p>','<script>bad</script>'])
+  assert.throws(()=>checkMarkup(html,["https://example.invalid"]));
+});
