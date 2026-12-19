@@ -1,8 +1,10 @@
 # G3 · REST, SDK and durable polling
 
-**In progress, 2026-12-19.** [G2 closed](G2-STATUS.md) with [T15 deferred](G2-STATUS.md#follow-up-g2-t15) and B16 canceled. The owner approved up to three encrypted confirmations in disposable Neon branches and a credential-free Edge preview. The following evidence covers that boundary. Production admission, opening and delivery remain disabled.
+**Closed for development progression by owner decision, 2026-12-19.** The owner deferred remaining G3 validations and authorized moving ahead. No further G3 exercises were run for this decision. The evidence below records what passed, and the deferred evidence column preserves unverified cases for future review. This decision does not authorize production activation, delivery, recovery changes or migrations.
 
-| Story | Implementation and observed result | Remaining acceptance |
+**Evidence checkpoint** — [11e384b](https://github.com/tgoliveira11/outpost/commit/11e384b7cb1da91f4dbd83d894349722ee56b636). [G2 closed](G2-STATUS.md) with [T15 deferred](G2-STATUS.md#follow-up-g2-t15) and B16 canceled. The owner approved up to three encrypted confirmations in disposable Neon branches and a credential-free Edge preview. The following evidence covers that boundary. Production admission, opening and delivery remain disabled.
+
+| Story | Implementation and observed result | Deferred evidence |
 | --- | --- | --- |
 | B17 / T17 | [Raw HTTPS handler](../../../apps/server/src/http.ts) complete for the isolated host. Send, status, replay and rejection paths passed. | API-1/2 still require independent replicas, a second permitted recipient for a changed-recipient collision, and checks after actual delivery. |
 | B18 / T18 | [SDK](../../../apps/client/README.md) installed from its tarball. Two bundlers, Node HTTPS, cancellation, retry and Edge preflight passed. | Authenticated Edge parity, deployed failure paths, redirect and deadline observations. |
@@ -28,4 +30,4 @@ The operator submitted a scoped revocation of exercise keys without collecting t
 
 ## Reproduction boundaries
 
-Run `npm run check` in apps/client. In apps/server run `npm run typecheck`, `npm run check:published`, `npm run check:flags` and `node provenance/b17.mjs`. These are local checks only. The [manual procedure](../../../apps/server/provenance/G3.md) requires fresh authorization and new branch pins. The three-message allowance is exhausted. Keep G3 open pending the remaining checks or a documented owner decision.
+Run `npm run check` in apps/client. In apps/server run `npm run typecheck`, `npm run check:published`, `npm run check:flags` and `node provenance/b17.mjs`. These are local checks only. The [manual procedure](../../../apps/server/provenance/G3.md) requires fresh authorization and new branch pins. The three-message allowance is exhausted. The owner accepted progression with the remaining checks deferred.

@@ -1,5 +1,7 @@
 # Acceptance catalogue
 
+The [G3 decision](G3-STATUS.md) defers outstanding T17–T21 scenarios. Only observed checks count as passed.
+
 [G2 evidence](G2-STATUS.md) supersedes previous fixture instructions. Use real authorized evidence only for current acceptance.
 
 Use the [baseline](AS-IS-INVENTORY.md) for executed checks. Product gates below are prospective. Start with fixed clock, two tenants × two applications × two environments, identical keys, overlapping recipients, distinct sender grants and an isolated fake or Mailpit with outbound traffic denied. Include one revoked key and an expired grant. Exercise direct, HTTP, SDK and MCP paths wherever exposed, including equivalent denials. Save digest, revision, runtime, command, expected and actual state, DB counts, fake calls, timing, trace redaction and reviewer. Reject tests silently skipped on required environments.

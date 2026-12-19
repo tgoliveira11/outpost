@@ -13,10 +13,10 @@ The owner approved G0 and authorized Codex development of the 44-story roadmap a
 |B13–B14|Passed|[Release, independent guards, scoped message authorization and incident replay](G2-STATUS.md) passed. Production message admission remains closed.|
 |B15|[G2 closed with follow-up](G2-STATUS.md#follow-up-g2-t15)|[Usage aggregation and lifecycle](../../../apps/server/provenance/B15.md) passed development rollback checks. Comparative performance remains unverified.|
 |B16|Canceled by owner|Historical [owner MFA](G2-STATUS.md) and [Vault controls](SERVER-KEY-CUSTODY.md) remain in place. Recovery remains unverified.|
-|B17–B18|[G3 in progress](G3-STATUS.md)|Local raw HTTPS, installed SDK and Edge preflight passed. Full deployed parity remains open.|
+|B17–B18|[G3 closed with deferred checks](G3-STATUS.md)|Local raw HTTPS, installed SDK and Edge preflight passed. Full deployed parity remains open.|
 |B19|T19 passed in isolation|[Atomic rollback and lost 202](G3-STATUS.md#execution-record) passed using the encrypted host ledger.|
 |B20–B21|Implemented, partial evidence|[Queue and retention](G3-STATUS.md) passed bounded pre-dispatch checks and erasure replay on a temporary copy. Provider and independent backup exercises remain open.|
-|B22–B38|Queued by gate|Await G3 and subsequent milestones.|
+|B22–B38|Queued by gate|G3 cleared development of B22. Later milestones retain their dependencies.|
 |B39|Portal live|[Showcase](https://outpost.tgoliveira11.tech) on Vercel with Cloudflare DNS. [PostForge publisher](../../../apps/showcase/README.md) sign-in confirmed. Embedded Outpost recorded Resend acceptance. Editorial publication and rollback checks remain open.|
 |B40|Queued|Final release checks after dependencies.|
 |B41–B44|Conditional|Separate decision per extension.|

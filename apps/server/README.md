@@ -1,4 +1,4 @@
-# Outpost Server · G3 in progress
+# Outpost Server · G3 closed with deferred checks
 
 [G3 work](../../docs/discovery/OUTPOST-DISC-001/G3-STATUS.md) covers [raw HTTPS](src/http.ts), the [private client](../client/), [relay](../relay/) and [queue and retention](provenance/b20-b21.md). Run `node provenance/b17.mjs` to check the error and state vocabulary and closed response. No messaging route is exposed.
 
