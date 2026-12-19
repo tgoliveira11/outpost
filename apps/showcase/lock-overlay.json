@@ -1,0 +1,46 @@
+{
+  "node_modules/@tgoliveira/secure-auth": {
+    "version": "0.15.0",
+    "resolved": "https://registry.npmjs.org/@tgoliveira/secure-auth/-/secure-auth-0.15.0.tgz",
+    "integrity": "sha512-Nz10cCdTqZ0QC/YDjW6kaZ+uKxmcxdelHEfh9W4vRub9d0f17qFazfDrwX3cbypVAFTJh2lZF60n/XAE7/luyQ==",
+    "license": "MIT",
+    "dependencies": {
+      "@node-rs/argon2": "2.1.0",
+      "@simplewebauthn/browser": "^13.1.0",
+      "@simplewebauthn/server": "^13.1.1",
+      "bcryptjs": "^3.0.2",
+      "jose": "^6.2.8",
+      "otplib": "^13.4.1",
+      "qrcode": "^1.5.4",
+      "server-only": "^0.0.1",
+      "uuid": "^14.0.3",
+      "zod": "^4.6.7"
+    },
+    "peerDependencies": {
+      "@tgoliveira/outpost": "^1.0.0 || ^2.1.1",
+      "drizzle-orm": "^0.45.2",
+      "next": "^16.2.11",
+      "next-auth": "^4.24.15",
+      "react": "^19.0.0",
+      "react-dom": "^19.0.0"
+    },
+    "peerDependenciesMeta": {
+      "@tgoliveira/outpost": {
+        "optional": true
+      }
+    }
+  },
+  "node_modules/@tgoliveira/secure-auth/node_modules/uuid": {
+    "version": "14.0.3",
+    "resolved": "https://registry.npmjs.org/uuid/-/uuid-14.0.3.tgz",
+    "integrity": "sha512-Sc5u1VVln93y1Xnz4R+CunOZc7R9LUcTmhj7Rc7Eg3HVcf7rVn2FOoa812fe0W8p3jD7xeoGSYbfqCGGH2B6xw==",
+    "funding": [
+      "https://github.com/sponsors/broofa",
+      "https://github.com/sponsors/ctavan"
+    ],
+    "license": "MIT",
+    "bin": {
+      "uuid": "dist-node/bin/uuid"
+    }
+  }
+}

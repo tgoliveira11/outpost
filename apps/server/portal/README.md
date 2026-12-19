@@ -1,0 +1,36 @@
+# Server first access
+
+The [invitation page](https://outpost-server.vercel.app/register) accepts only the address held in SERVER_ADMIN_EMAIL. The owner runs the following steps personally.
+
+1. Request verification. The service creates an ordinary unverified account with a random discarded credential. If the account exists but is unverified, request another verification link. Only the latest link should be used.
+2. Open the email, confirm ownership and [request a password link](https://outpost-server.vercel.app/forgot-password). Use a unique password of at least 16 characters with uppercase, lowercase, numeric and special characters.
+3. [Sign in](https://outpost-server.vercel.app/login) to enroll an authenticator. Confirm its six-digit code, save the single-use backup codes privately, then sign in again.
+4. The [restricted panel](https://outpost-server.vercel.app/admin) requires a fresh second factor, a current account session, a matching active verified identity and an enabled factor. Access is limited to 15 minutes from session creation. Enrollment alone cannot unlock the panel. The only credential action is revocation of an explicitly enrolled G2 key. No issuance, general-purpose key management, messaging or Secure Auth administrator role is granted.
+
+Never send anyone the password, setup image, enrollment secret, codes, email links or session cookies. If verification fails, check aggregate account and mail-provider status. Avoid exporting log lines or query strings. Request another link only after resolving the error. Do not clear factors to restore access. A separate operator and an independently tested recovery procedure are still required for G2.
+
+## Deployment
+
+Use Node 26. From this directory run `npm ci --ignore-scripts`, `npm run prepare:runtime`, `npm run typecheck` and `npm audit`. The prepare step copies the reviewed health handler and its local dependencies, including the storage indicator into an ignored runtime folder. Vercel builds this directory alone for the outpost-server project. Preserve the existing health route and production database secrets. Run `npm run check:portal` from the parent directory after promotion. Check authenticated behavior separately with the authorized owner. Roll back to the prior health-only deployment if an access boundary fails.
+
+Apply [016](../db/016.sql) once per authorized branch after runtime grants. Use a dedicated outpost_control TLS connection to outpost_server in SERVER_AUTH_DATABASE_URL. The login cannot access the showcase, application messaging, machine credentials or user role updates. The dashboard permission is application-level. Do not grant database administration.
+
+Keep NEXTAUTH_URL fixed to the production origin. Use independent NEXTAUTH_SECRET and TWO_FACTOR_SECRET_ENCRYPTION_KEY values. Preserve the encryption key across deploys. Configure EMAIL_FROM and a sending-only domain-restricted RESEND_API_KEY dedicated to Server identity verification and password setup. Authentication email goes directly through the provider. Central routing and the separate PostForge queue stay outside this flow. Never copy production secrets into preview builds.
+
+## G2 revocation
+
+After [017](../db/017.sql), only operator-enrolled, owner-bound, unexpired metrics credentials with the exact exercise name can appear. Sign in again if the session is older than 15 minutes. Refresh before confirming if the five-minute confirmation window expired. The browser receives an opaque identifier, expiry and session-bound confirmation proof. The application validates same-origin JSON, explicit confirmation, signed MFA and a live verified owner before calling the published Secure Auth revokeKey method. The transaction scopes its repository to a security-barrier view with no secret material. A trigger rechecks eligibility under lock and records revocation of both the key and binding with one audit record. A transaction-local confirmation is required for success. No direct table grant or general admin endpoint is exposed.
+
+The exercise was completed once. Do not reissue the key or clear enrollment history to repeat it. A future credential or broader delegation needs a new decision. If the panel reports an uncertain result, check the audit and reload before retrying.
+
+The storage indicator describes the Server message ledger. Blocked means the production public key or required runtime is unavailable. The identity emails for enrollment and password reset go directly to Resend and are outside that ledger.
+
+## Service Vault
+
+Open [Server access](https://outpost-server.vercel.app/admin) after fresh owner MFA. Choose **Register first passkey**, then **Create passkey**. Use a discoverable credential with local user verification on the exact production hostname. Add a backup passkey on an independent device using **Add a backup passkey** and an existing passkey assertion. Owner registration does not authorize the Worker. Confirm **Authorize Outpost Worker** or **Revoke worker access** with a fresh passkey. Reload after five minutes for a new CSRF proof. Each ceremony expires after two minutes. Opening and delivery remain blocked.
+
+GET /api/vault/health checks the Broker public key internally against the configured SPKI and independent production fingerprint, verifies the control identity, and requires denial by the workload API. The public result contains only verification and delivery booleans. Never forward credentials or key material to the browser. See [release coordination](../../../docs/discovery/OUTPOST-DISC-001/SERVER-KEY-CUSTODY.md) before deploying a new Server version.
+
+## Message decision endpoint
+
+POST /api/message-policy is a machine endpoint with a single-use 256-bit bearer ticket, no origin, query parameters or request body. Never place tickets in URLs, retries or logs. The Server consumes the reservation via the scoped database function before asking for the current Service Vault revision. It obtains a Vercel OIDC token for the exact claim and sends it to the pinned Worker origin. The Worker separately authenticates to the Broker. The response is a policy decision only. All successful responses require delivery=false. No API accepts a caller-provided message identity, expiry or exercise flag at the Server.

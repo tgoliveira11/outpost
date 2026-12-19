@@ -1,0 +1,17 @@
+{
+  "format": "outpost-static-1",
+  "id": "receipt",
+  "version": 1,
+  "locale": "en",
+  "compiler": "1.0.0",
+  "commit": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+  "variables": {
+    "order": {
+      "type": "string",
+      "maxLength": 24
+    }
+  },
+  "subject": "Receipt",
+  "html": "<p>Order {{order}}</p>",
+  "digest": "a68ad25bf960a3d41b72e90208c2c10ef403cd956bbc64522c0ff1e3480831c9"
+}

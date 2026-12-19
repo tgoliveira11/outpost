@@ -1,0 +1,35 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 520 428" fill="none" stroke-linejoin="round">
+<defs>
+  <linearGradient id="paper" x2="0.6" y2="1"><stop stop-color="#fff"/><stop offset="1" stop-color="#edece6"/></linearGradient>
+  <linearGradient id="top" x2="0.6" y2="1"><stop stop-color="#ff994d"/><stop offset="1" stop-color="#ff5114"/></linearGradient>
+  <linearGradient id="base" x2="1" y2="1"><stop stop-color="#4d5153"/><stop offset="1" stop-color="#202327"/></linearGradient>
+  <pattern id="lines" width="5" height="5" patternUnits="userSpaceOnUse" patternTransform="rotate(25)"><path d="M0 0v5" stroke="#181818" opacity=".4"/></pattern>
+  <path id="lid" d="M82 130Q73 125 82 120L220 44Q228 40 236 44L438 154Q447 159 438 164L300 240Q292 244 284 240Z"/>
+  <path id="side" d="M77.5 125v18q0 3 5 6L284 259q8 4 16 0l138-76q5-3 5-6v-18L292 240Z"/>
+</defs>
+<path d="M4 188 419 414M18 92 510 360M15 375 509 105M61 423 508 178" stroke="#babab2" stroke-dasharray="3 5"/>
+<use href="#lid" y="169" fill="url(#lines)"/>
+<g transform="translate(0 130)" stroke="#191d20" stroke-width="1.5">
+  <use href="#side" fill="#15181b"/><use href="#lid" fill="url(#base)"/>
+  <path d="m98 147 57 31" stroke="#aaa" stroke-width="3"/>
+  <path d="m339 228 8-4m6-3 8-4m6-3 8-4" stroke="#fc7e38" stroke-width="4"/>
+</g>
+<path d="M78 125v131m365-97v130m-151-46v130M228 43v140" stroke="#323332" stroke-dasharray="4 4"/>
+<g transform="translate(0 69)" stroke="#363636" stroke-width="1.5">
+  <use href="#side" fill="#cccac3"/><use href="#side" fill="url(#lines)"/><use href="#lid" fill="url(#paper)"/>
+  <use href="#lid" transform="translate(25 14) scale(.90)" stroke-dasharray="5 4" stroke="#aaa"/>
+</g>
+<g stroke="#9f370d" stroke-width="1.5">
+  <use href="#side" fill="#d9440d"/><use href="#side" fill="url(#lines)"/><use href="#lid" fill="url(#top)"/>
+  <path d="m82 120 195 17 23 103" fill="#ff7836"/>
+  <path d="m82 120 171 19 47 101" stroke="#ffb17b"/>
+  <path d="m229 43 18 129q1 7 13 6l180-18" fill="#bc400e" stroke="none"/>
+  <path d="m229 43 18 120q1 7 13 6l180-11" fill="url(#top)"/>
+  <path d="M82 122 223 45q6-3 13 1l202 110" stroke="#ffce9f" stroke-width="3"/>
+</g>
+<g fill="#343535" font-family="monospace" font-size="13" letter-spacing="1">
+  <path fill="none" d="M330 116 395 51h103M112 241l-41 42H9M391 329l42 41h72" stroke="#444"/>
+  <circle cx="330" cy="116" r="4"/><circle cx="112" cy="241" r="4"/><circle cx="391" cy="329" r="4" fill="#ff7635"/>
+  <text x="418" y="42">MESSAGE</text><text x="10" y="302">WORKER</text><text x="445" y="390">OUTBOX</text>
+</g>
+</svg>

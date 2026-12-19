@@ -1,0 +1,150 @@
+{
+  "raw": {
+    "kind": "raw",
+    "to": "test@example.invalid",
+    "senderId": "primary",
+    "expiresAt": "2030-01-01T00:00:00Z",
+    "subject": "Receipt",
+    "text": "A42"
+  },
+  "registered": {
+    "kind": "template",
+    "to": "test@example.invalid",
+    "senderId": "primary",
+    "expiresAt": "2030-01-01T00:00:00Z",
+    "template": {
+      "id": "receipt",
+      "version": 1,
+      "locale": "en",
+      "vars": {
+        "order": "A42"
+      }
+    }
+  },
+  "calls": [
+    {
+      "name": "outpost_send_message",
+      "arguments": {
+        "message": {
+          "kind": "template",
+          "to": "test@example.invalid",
+          "senderId": "primary",
+          "expiresAt": "2030-01-01T00:00:00Z",
+          "template": {
+            "id": "receipt",
+            "version": 1,
+            "locale": "en",
+            "vars": {
+              "order": "A42"
+            }
+          }
+        },
+        "idempotencyKey": "event_0001"
+      },
+      "structuredContent": {
+        "correlationId": "12345678-1234-4abc-9def-123456789000",
+        "requestId": "12345678-1234-4abc-9def-123456789001",
+        "state": "pending_approval"
+      }
+    },
+    {
+      "name": "outpost_get_message_status",
+      "arguments": {
+        "messageId": "12345678-1234-4abc-9def-123456789001"
+      },
+      "structuredContent": {
+        "correlationId": "12345678-1234-4abc-9def-123456789000",
+        "messageId": "12345678-1234-4abc-9def-123456789001",
+        "state": "queued"
+      }
+    },
+    {
+      "name": "outpost_list_templates",
+      "arguments": {},
+      "structuredContent": {
+        "correlationId": "12345678-1234-4abc-9def-123456789000",
+        "templates": [
+          {
+            "id": "receipt",
+            "version": 1,
+            "locale": "en"
+          }
+        ],
+        "truncated": false
+      }
+    },
+    {
+      "name": "outpost_get_template_schema",
+      "arguments": {
+        "id": "receipt",
+        "version": 1,
+        "locale": "en"
+      },
+      "structuredContent": {
+        "correlationId": "12345678-1234-4abc-9def-123456789000",
+        "id": "receipt",
+        "version": 1,
+        "locale": "en",
+        "variables": {
+          "order": {
+            "type": "string",
+            "maxLength": 24
+          }
+        }
+      }
+    },
+    {
+      "name": "outpost_preview_message",
+      "arguments": {
+        "template": {
+          "id": "receipt",
+          "version": 1,
+          "locale": "en",
+          "vars": {
+            "order": "A42"
+          }
+        }
+      },
+      "structuredContent": {
+        "correlationId": "12345678-1234-4abc-9def-123456789000",
+        "valid": true,
+        "bytes": 16
+      }
+    },
+    {
+      "name": "outpost_request_replay",
+      "arguments": {
+        "messageId": "12345678-1234-4abc-9def-123456789001",
+        "idempotencyKey": "replay_0002"
+      },
+      "structuredContent": {
+        "correlationId": "12345678-1234-4abc-9def-123456789000",
+        "messageId": "12345678-1234-4abc-9def-123456789001",
+        "state": "queued"
+      }
+    },
+    {
+      "name": "outpost_get_health",
+      "arguments": {},
+      "structuredContent": {
+        "correlationId": "12345678-1234-4abc-9def-123456789000",
+        "health": "ready"
+      }
+    },
+    {
+      "name": "outpost_get_metrics",
+      "arguments": {},
+      "structuredContent": {
+        "correlationId": "12345678-1234-4abc-9def-123456789000",
+        "queued": 0,
+        "failed": 0,
+        "asOf": "2030-01-01T00:00:00Z"
+      }
+    }
+  ],
+  "duplicate": {
+    "correlationId": "12345678-1234-4abc-9def-123456789000",
+    "messageId": "12345678-1234-4abc-9def-123456789001",
+    "deduplicated": true
+  }
+}

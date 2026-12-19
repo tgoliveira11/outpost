@@ -1,0 +1,37 @@
+{
+  "name": "outpost-server-control",
+  "version": "0.2.0-dev.0",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": "26.x"
+  },
+  "scripts": {
+    "prepare:runtime": "node prepare.mjs",
+    "build": "next build",
+    "typecheck": "tsc --noEmit"
+  },
+  "devDependencies": {
+    "@tailwindcss/postcss": "4.3.5",
+    "@types/node": "24.19.5",
+    "@types/pg": "8.23.1",
+    "@types/react": "19.2.17",
+    "@types/react-dom": "19.2.3",
+    "tailwindcss": "4.3.5",
+    "typescript": "5.9.3"
+  },
+  "dependencies": {
+    "@simplewebauthn/browser": "13.3.0",
+    "@tgoliveira/outpost": "2.1.1",
+    "@tgoliveira/secure-auth": "0.15.0",
+    "@vercel/oidc": "6.0.5",
+    "drizzle-orm": "0.45.4",
+    "next": "16.5.1",
+    "next-auth": "4.24.15",
+    "pg": "8.23.1",
+    "postgres": "3.4.9",
+    "react": "19.2.4",
+    "react-dom": "19.2.4",
+    "zod": "4.6.7"
+  }
+}

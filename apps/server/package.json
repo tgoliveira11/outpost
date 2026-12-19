@@ -1,0 +1,29 @@
+{
+  "name": "outpost-server",
+  "version": "0.2.0-dev.0",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": "26.x"
+  },
+  "scripts": {
+    "test": "node --test test/*.test.mjs",
+    "typecheck": "tsc -p tsconfig.json",
+    "check:published": "node --conditions=react-server provenance/installed.mjs",
+    "check:release": "node provenance/verify.mjs",
+    "check:flags": "node --conditions=react-server provenance/flags.mjs",
+    "check:portal": "node provenance/portal.mjs"
+  },
+  "devDependencies": {
+    "@types/node": "24.19.5",
+    "@types/pg": "8.23.1",
+    "typescript": "5.9.3"
+  },
+  "dependencies": {
+    "@tgoliveira/outpost": "2.1.1",
+    "@tgoliveira/secure-auth": "0.15.0",
+    "drizzle-orm": "0.45.4",
+    "pg": "8.23.1",
+    "postgres": "3.4.9"
+  }
+}
