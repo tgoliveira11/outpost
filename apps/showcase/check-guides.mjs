@@ -3,7 +3,7 @@ import { execFileSync } from "node:child_process";
 import { createRequire } from "node:module";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
-import { pages, origin, example } from "./guides.ts";
+import { pages, origin, example, versions, serverRelease, mcpPackage, standaloneRelease, launchSlug } from "./guides.ts";
 
 const cwd = resolve(".reader");
 const require = createRequire(resolve(cwd, "package.json"));
@@ -59,6 +59,10 @@ for (const slug of ["", ...Object.keys(pages)]) {
   assert.equal($("main#main").length,1);
   assert.equal($("img:not([alt])").length,0);
   assert.ok($("footer").text().includes(pkg.version));
+  for(const [name,version,url] of [["Standalone",versions.standalone,standaloneRelease],["Server",versions.server,serverRelease],["MCP",versions.mcp,mcpPackage]]){
+    assert.ok($(`footer a[href="${url}"]`).text().includes(name+" "+version));
+  }
+  if(!slug)assert.equal($(".launch a").attr("href"),serverRelease);
   if (slug) {
     assert.equal($("h1").text(),pages[slug][1]);
     titles.add($("h1").text());
@@ -88,6 +92,7 @@ const bundles=articles.map(({title,slug,excerpt,category,tags},id)=>{
 globalThis.journalFixture={featuredPost:bundles[0],recent:bundles.slice(1)};
 const journal=load(renderToStaticMarkup(await site.Home()));
 delete globalThis.journalFixture;
+assert.equal(journal(".launch a").attr("href"),"/blog/"+launchSlug);
 assert.equal(journal('#journal form[action="/search"] input[name=q]').length,1);
 assert.equal(journal('#journal time').length,articles.length);
 assert.equal(journal('#journal small').text().split("Featured").length,2);

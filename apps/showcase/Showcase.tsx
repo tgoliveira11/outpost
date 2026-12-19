@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 import { publicPostPath } from "@/modules/posts/slug";
 import { getHomePagePosts } from "@/modules/public/public-posts.service";
-import { pages, github, tag, mcpRegistry, mcpPackage } from "./guides";
+import { pages, github, versions, standaloneRelease, serverRelease, launchSlug, mcpRegistry, mcpPackage } from "./guides";
 import "./style.css";
 
 export function Frame({children}: {children: ReactNode}) {
@@ -9,12 +9,16 @@ export function Frame({children}: {children: ReactNode}) {
     <a href="#main" className="skip">Skip to content</a>
     <header><div className="wrap">
       <a className="brand" href="/"><img width="32" height="32" src="/mark.svg" alt=""/>Outpost</a>
-      <a className="version" href={tag+"CHANGELOG.md"}>v2.1.1</a>
+      <a className="version" href={standaloneRelease}>Standalone {versions.standalone}</a>
       <nav aria-label="Main"><a href="/start">Docs</a><a href="/#journal">Journal</a><a href="/roadmap">Server</a><a href={github}>GitHub ↗</a></nav>
     </div></header>
     <main id="main" className="wrap">{children}</main>
     <footer className="wrap">
-      <div className="release"><a href={tag+"CHANGELOG.md"}>Standalone 2.1.1</a> · Shipped · Reviewed <time dateTime="2026-12-19">19 December 2026</time></div><span>Outpost · MIT · <a className="credit" href="https://github.com/tgoliveira11/postforge">Powered by PostForge</a></span><a href="/security">Security</a><a href="/community">Community</a><a href="/rss.xml">RSS</a></footer>
+      <div className="release">
+        <a href={standaloneRelease}>Standalone {versions.standalone}</a>
+        <a href={serverRelease}>Server {versions.server} · Pre-release</a>
+        <a href={mcpPackage}>MCP {versions.mcp}</a>
+      </div><span>Outpost · MIT · <a className="credit" href="https://github.com/tgoliveira11/postforge">Powered by PostForge</a></span><a href="/security">Security</a><a href="/community">Community</a><a href="/rss.xml">RSS</a></footer>
   </div>
 }
 
@@ -22,6 +26,10 @@ export async function Home() {
   const {featuredPost, recent} = await getHomePagePosts();
   const entries = featuredPost ? [featuredPost, ...recent] : recent;
   return <Frame>
+    <aside className="launch" aria-label="Release announcement">
+      <div><strong>Outpost Server {versions.server}</strong> <span>First release candidate</span></div>
+      <a href={entries.some(({post})=>post.slug===launchSlug) ? publicPostPath(launchSlug) : serverRelease}>Read the announcement →</a>
+    </aside>
     <section className="hero">
       <div><small><i/>Transactional email · TypeScript</small>
         <h1>Queue it once.<br/><em>Follow every delivery.</em></h1>
@@ -38,13 +46,13 @@ export async function Home() {
       <small><i/>Deployment options</small><h2>Where should your queue live?</h2>
       <div className="pair">
         <div>
-          <small>01 · MIT package</small><h3>Standalone</h3>
+          <small>01 · MIT package · v{versions.standalone}</small><h3>Standalone</h3>
           <p>Keep the outbox inside your Node.js app. Save an order and its receipt in the same database transaction with a transaction-bound repository.</p>
           <ul><li>PostgreSQL and Drizzle adapters</li><li>Resend, SMTP or a custom transport</li><li>Next.js routes and React admin components</li></ul>
           <a href="/start">Install Standalone →</a>
         </div>
         <div>
-          <small>02 · Private deployment</small><h3>Outpost Server</h3>
+          <small>02 · Private deployment · v{versions.server}</small><h3>Outpost Server</h3>
           <p>Give each app its own credentials, sender policy and quotas. One team operates the central queue, the Worker and the provider connection.</p>
           <ul><li>Project keys issued through Secure Auth</li><li>Immediate Worker wake with scheduled recovery</li><li>Vault authorization for each message</li></ul>
           <a href="/roadmap">Explore the Server →</a>
@@ -85,7 +93,7 @@ export async function Home() {
       <a href="/agents">Explore the MCP tools →</a></div>
       <div><h3>Standalone actions</h3><p>The host resolves references into an approved recipient and message. An optional encrypted inbox gives the app its own copy.</p>
       <h3>Server project mail</h3><p>The private client uses a dedicated project key and a verified owner address. The host asks for approval on each send. Outpost renders approved text as HTML with a plain-text alternative.</p>
-        <div className="topics"><a href={mcpRegistry}>Official MCP Registry ↗</a><a href={mcpPackage}>npm · v1.0.0 ↗</a></div></div>
+        <div className="topics"><a href={mcpRegistry}>Official MCP Registry ↗</a><a href={mcpPackage}>npm · v{versions.mcp} ↗</a></div></div>
     </section>
     <section className="spread questions"><small><i/>Field notes</small><h2>Before you integrate</h2>
       <details><summary>Can I switch providers?</summary><p>In Standalone, swap the transport adapter at the composition root. Check its delivery events and idempotency guarantees before changing providers.</p></details>

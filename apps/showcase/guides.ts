@@ -1,9 +1,13 @@
 export const github = 'https://github.com/tgoliveira11/outpost'
-export const tag = github + '/blob/v2.1.1/'
-export const npm = 'https://registry.npmjs.org/@tgoliveira/outpost/2.1.1'
+export const versions = { standalone: "2.1.1", server: "1.0.0-rc.1", mcp: "1.0.0" } as const
+export const standaloneRelease = github + "/releases/tag/v" + versions.standalone
+export const serverRelease = github + "/releases/tag/server-v" + versions.server
+export const launchSlug = "outpost-server-1-0-0-rc-1"
+export const tag = github + '/blob/v' + versions.standalone + '/'
+export const npm = 'https://registry.npmjs.org/@tgoliveira/outpost/' + versions.standalone
 const doc = (slug: string, title: string) => `<a href="${tag}docs/${slug}.md">${title} ↗</a>`
-export const mcpRegistry = "https://registry.modelcontextprotocol.io/v0.1/servers/io.github.tgoliveira11%2Foutpost-mcp/versions/1.0.0"
-export const mcpPackage = "https://www.npmjs.com/package/@tgoliveira/outpost-mcp/v/1.0.0"
+export const mcpRegistry = "https://registry.modelcontextprotocol.io/v0.1/servers/io.github.tgoliveira11%2Foutpost-mcp/versions/" + versions.mcp
+export const mcpPackage = "https://www.npmjs.com/package/@tgoliveira/outpost-mcp/v/" + versions.mcp
 export const origin = "https://outpost.tgoliveira11.tech"
 export const example = `import { createOutpost } from "@tgoliveira/outpost";
 import { FakeEmailProvider, inMemoryRepositories }
@@ -71,8 +75,9 @@ POST       /webhooks/:provider</pre>
   community: ['Community','Build with Outpost','This guide covers the shipped standalone npm release 2.1.1 under the MIT license.',
   `<h2>Can I run without a worker?</h2><p>Enqueue works independently. Delivery needs a polling worker or scheduled tick.</p><h2>Does a successful send guarantee delivery?</h2><p>No. Enqueue, provider acceptance and delivery are separate. Review <a href="/providers">provider limits</a>.</p>
   <h2>Project links</h2><ul>${[['npm release metadata (JSON)',npm],['Changelog',tag+'CHANGELOG.md'],['License',tag+'LICENSE'],['Contributing',tag+'CONTRIBUTING.md'],['Security reporting',tag+'SECURITY.md'],['Roadmap','/roadmap']].map(([label,url])=>`<li><a href="${url}">${label}</a></li>`).join('')}</ul>`],
-  roadmap: ['Server','Operate email across projects','Outpost Server runs privately for connected applications, including this showcase. Standalone 2.1.1 is the public npm package.',
-  `<h2 id="admin">Set up a project</h2><ol>
+  roadmap: ['Server','Operate email across projects','Outpost Server 1.0.0-rc.1 is the first release candidate for private deployments. This showcase uses the shared service.',
+  `<h2>First release candidate</h2><p><a href="${serverRelease}">Outpost Server ${versions.server} release notes ↗</a> cover the deployment requirements, measurements and remaining checks. Existing Standalone installations can stay on their own release cycle.</p>
+  <h2 id="admin">Set up a project</h2><ol>
   <li>Create a project with its application origin. Bind a recovered encryption key before enabling traffic.</li>
   <li>Verify the sending domain directly in Resend. In the Server admin, select approved domains, set the default address and decide whether clients may override it.</li>
   <li>Sign in with MFA and issue a project machine key. Capture the secret once and store it in the application’s secret manager. Test the replacement before revoking an old key.</li>
