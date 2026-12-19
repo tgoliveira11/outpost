@@ -22,6 +22,21 @@ export default async function handler(req,res) {
     url.search="";
     sql=postgres(url.href,{ssl:"verify-full",max:1,prepare:false,connect_timeout:5,onnotice:()=>{}});
     const [row]=await sql`select * from outpost_leases.showcase_claim(${manual?req.body.id:null})`;
+    if(scheduled && process.env.PROJECT_MAIL==="enabled"){
+      const started=Date.now();
+      const results=await Promise.allSettled([
+        ...(row?[openForRelay(row)]:[]),
+        ...Array.from({length:3},async()=>{
+          for(let i=0;i<4 && Date.now()-started<20000;i++){
+            const [item]=await sql`select project_mail.claim() as lease`;
+            if(!item?.lease) break;
+            await openForRelay(item.lease,true);
+          }
+        })
+      ]);
+      if(results.some(r=>r.status==="rejected"))throw Error("Reconcile project delivery");
+      return res.status(204).end();
+    }
     if(!row) return res.status(manual?409:204).end();
     await openForRelay(row);
     return res.status(200).json({accepted:true});

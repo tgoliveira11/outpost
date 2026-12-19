@@ -1,3 +1,4 @@
+import {projectMode} from "./pilot";
 import "server-only";
 import {controlDb} from "./secure";
 import {createHash} from "node:crypto";
@@ -9,14 +10,14 @@ const jwks=createRemoteJWKSet(new URL(issuer+"/.well-known/jwks"),{timeoutDurati
 export const hash=(value:string)=>createHash("sha256").update(value).digest("hex");
 export const deny=()=>new Response(null,{status:403,headers:{"Cache-Control":"no-store"}});
 export const success=(data:object)=>Response.json(data,{headers:{"Cache-Control":"private, no-store"}});
-export async function workerRequest(req:Request,route:"claim"|"relay") {
-  const audience="https://outpost-server.vercel.app/api/showcase-"+route;
+export async function workerRequest(req:Request,route:"claim"|"relay",project=false) {
+  const audience="https://outpost-server.vercel.app/api/"+(project?"project-":"showcase-")+route;
   const server=process.env.VERCEL_DEPLOYMENT_ID;
   const token=/^Bearer ([\w.-]{64,8192})$/.exec(req.headers.get("authorization")??"")?.[1];
-  if(!enabled() || !server || !/^dpl_[\w-]+$/.test(server) || !token ||
+  if(!enabled() || (project && !projectMode()) || !server || !/^dpl_[\w-]+$/.test(server) || !token ||
     req.url!==audience || req.headers.has("origin") || req.headers.has("content-encoding") ||
     req.headers.get("content-type")!=="application/json" ||
-    !/^[1-9]\d{0,3}$/.test(req.headers.get("content-length")??"")) throw Error("Denied");
+    !/^[1-9]\d{0,4}$/.test(req.headers.get("content-length")??"")) throw Error("Denied");
   const {payload:p}=await jwtVerify(token,jwks,{issuer,audience,algorithms:["RS256"],
     subject:"owner:tgoliveira11:project:outpost-worker:environment:production",
     requiredClaims:["iat","exp","jti","deployment_id"]});
@@ -28,6 +29,6 @@ export async function workerRequest(req:Request,route:"claim"|"relay") {
   const [pin]=await sql`select worker from outpost_leases.showcase_release where singleton and server=${server}`;
   if(pin?.worker!==p.deployment_id) throw Error("Denied");
   const raw=await req.text();
-  if(Buffer.byteLength(raw)>4096 || p.jti!==hash(raw)) throw Error("Denied");
+  if(Buffer.byteLength(raw)>(project?92000:4096) || p.jti!==hash(raw)) throw Error("Denied");
   return JSON.parse(raw);
 }

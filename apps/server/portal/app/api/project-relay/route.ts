@@ -1,0 +1,41 @@
+import {verifyAccount,withSource} from "@/lib/account-source";
+import {pilotMode} from "@/lib/pilot";
+import {z} from "zod";
+import {controlDb} from "@/lib/secure";
+import {confirmShowcase} from "@/lib/service-vault";
+import {workerRequest,hash,success,deny} from "@/lib/showcase-worker";
+import {projectSecret,verifyDelivery} from "@/lib/project-envelope";
+import {providerHeaders} from "../../../runtime/src/senders.ts";
+
+export async function POST(req:Request) {
+  try {
+    const {id,binding,revision,payload}=z.strictObject({id:z.uuidv4(),binding:z.string().regex(/^[0-9a-f]{64}$/),
+      revision:z.int().positive(),payload:z.base64().max(90000)}).parse(await workerRequest(req,"relay",true));
+    const sql=controlDb();
+    await confirmShowcase(binding,revision,hash(payload));
+    const bytes=Buffer.from(payload,"base64");
+    const sealed=verifyDelivery(JSON.parse(new TextDecoder("utf-8",{fatal:true}).decode(bytes)),id);
+    bytes.fill(0);
+    if(sealed.id!==id || !sealed.sender || !sealed.mail)return deny();
+    const {to,subject,html,text}=sealed.mail;
+    if(!sealed.live && !pilotMode() && await verifyAccount(sealed.namespace,sealed.stream,to)!==sealed.recipient)return deny();
+    const deliver=async()=>{
+    const headers=providerHeaders(sealed.sender);
+    const key=projectSecret(sealed.namespace,"RESEND_KEY");
+    const [row]=await sql`select project_mail.fence(${id},${binding},'reserve',null,null) as ticket`;
+    if(row?.ticket?.namespace!==sealed.namespace || row.ticket.recipientMac!==sealed.recipient || row.ticket.stream!==sealed.stream || row.ticket.expiry!==sealed.expiry)return deny();
+    let receipt:string|null=null;
+    try {
+      const response=await fetch("https://api.resend.com/emails",{method:"POST",redirect:"error",cache:"no-store",
+        signal:AbortSignal.timeout(8000),headers:{Authorization:"Bearer "+key,"Content-Type":"application/json",
+          "Idempotency-Key":"outpost/"+sealed.namespace+"/"+id},body:JSON.stringify({to:[to],subject,html,text,...headers})});
+      if(response.ok) receipt=z.uuid().parse((await response.json()).id);
+    }finally{
+      const [result]=await sql`select project_mail.fence(${id},${binding},'finish',null,${receipt}::uuid) as result`;
+      if(result?.result?.accepted!==true)throw Error("Reconcile");
+    }
+    return receipt ? success({accepted:true}) : deny();
+    };
+    return await (sealed.live?withSource(sealed.namespace,sealed.stream,sealed.mail,deliver):deliver());
+  }catch{return deny()}
+}

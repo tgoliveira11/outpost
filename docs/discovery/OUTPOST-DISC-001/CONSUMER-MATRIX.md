@@ -1,5 +1,7 @@
 # D01 · Consumer integration patterns
 
+The [follow-up assessment](MIGRATION-PLAN.md) distinguishes embedded delivery from administration-only integration and direct transport.
+
 Read-only inventory on 2026-12-19 found four embedded applications using Core 2.1.1 and an optional Secure Auth adapter. Owner-scoped GitHub search, dependency locks, pinned source inspection and deployment metadata informed this summary. Index coverage is limited to accessible repositories and sampled revisions. The private evidence appendix preserves the per-application matrix, paths, line references and deployment evidence. The table below groups patterns across consumers without mapping them to a specific installation.
 
 |Integration surface|Observed patterns|Synthetic Server test|
