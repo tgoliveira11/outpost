@@ -1,6 +1,6 @@
 # OUTPOST-DISC-001 • review packet
 
-**G0 APPROVED** · [Delivery status](DELIVERY-STATUS.md) · **G1 IN REVIEW** · 2026-12-19 · [Executive summary](EXECUTIVE-SUMMARY.md) · [Independent review](INDEPENDENT-REVIEW.md) · [Validation](VALIDATION-REPORT.md)
+**G0 APPROVED** · [Delivery status](DELIVERY-STATUS.md) · **G1 APPROVED WITH EXCEPTION** · [G2 evidence](G2-STATUS.md) · 2026-12-19 · [Executive summary](EXECUTIVE-SUMMARY.md) · [Independent review](INDEPENDENT-REVIEW.md) · [Validation](VALIDATION-REPORT.md)
 
 |Decision area|Primary evidence and design|
 |---|---|

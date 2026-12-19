@@ -8,11 +8,16 @@
   },
   "scripts": {
     "test": "node --test test/*.test.mjs",
-    "typecheck": "tsc -p tsconfig.json"
+    "typecheck": "tsc -p tsconfig.json",
+    "check:published": "node --conditions=react-server provenance/installed.mjs",
+    "check:release": "node provenance/verify.mjs"
   },
   "devDependencies": {
     "@types/node": "24.19.5",
     "pg": "8.23.1",
     "typescript": "5.9.3"
+  },
+  "dependencies": {
+    "@tgoliveira/secure-auth": "0.15.0"
   }
 }

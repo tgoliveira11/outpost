@@ -1,5 +1,7 @@
 # Requirement crosswalk
 
+[G2 evidence](G2-STATUS.md) supersedes previous fixture instructions. Use real authorized evidence only for current acceptance.
+
 Source line numbers in the frozen owner handoff (hash in [manifest](EVIDENCE-MANIFEST.md)). Each R groups related obligations with the detailed clauses and subtests in its specification. Milestone line appended per row. Global constraints lines 3–15, 132, 148, 152, 156 and 160–175 apply throughout. [Requirements](PRODUCT-SPEC.md), [decision log](ADRS.md), [stories](CONSOLIDATED-BACKLOG.md), [checks](TEST-AND-EVAL-STRATEGY.md). Static means a bounded inspection only. Partial rows and unverified subclaims are detailed in [findings](FINDINGS-REGISTER.md). Mapping does not establish completeness of external evidence.
 
 |Lines|Requirement|Specification|Decisions|Story|Test|Target|Evidence|
@@ -16,10 +18,10 @@ Source line numbers in the frozen owner handoff (hash in [manifest](EVIDENCE-MAN
 |21,74,84, 137|R10|[API-SPEC](API-SPEC.md)|ADR-004, ADR-007|B10|T10|v0.2 · G1|[Local pass](DELIVERY-STATUS.md)|
 |74,94,128, 137|R11|[TARGET-ARCHITECTURE](TARGET-ARCHITECTURE.md)|ADR-018|B11|T11|v0.2 · G1|[Local pass](DELIVERY-STATUS.md)|
 |19,39,64,74, 137|R12|[FEATURE-MATRIX](FEATURE-MATRIX.md)|ADR-015|B12|T12|v0.2 · G1|[Pass with HTTP exception](DELIVERY-STATUS.md)|
-|23,78,80, 138|R13|[SECURE-AUTH-INTEGRATION](SECURE-AUTH-INTEGRATION.md)|ADR-003|B13|T13|v0.3 · G2|PLANNED|
-|74,78, 138|R14|[SECURE-AUTH-INTEGRATION](SECURE-AUTH-INTEGRATION.md)|ADR-003, ADR-004|B14|T14|v0.3 · G2|PLANNED|
-|78,80, 138|R15|[SECURE-AUTH-INTEGRATION](SECURE-AUTH-INTEGRATION.md)|ADR-011|B15|T15|v0.3 · G2|PLANNED|
-|78,80,128, 138|R16|[SECURE-AUTH-INTEGRATION](SECURE-AUTH-INTEGRATION.md)|ADR-010, ADR-014|B16|T16|v0.3 · G2|PLANNED|
+|23,78,80, 138|R13|[SECURE-AUTH-INTEGRATION](SECURE-AUTH-INTEGRATION.md)|ADR-003|B13|T13|v0.3 · G2|[Tag blocked](G2-STATUS.md)|
+|74,78, 138|R14|[SECURE-AUTH-INTEGRATION](SECURE-AUTH-INTEGRATION.md)|ADR-003, ADR-004|B14|T14|v0.3 · G2|[Code review only](G2-STATUS.md)|
+|78,80, 138|R15|[SECURE-AUTH-INTEGRATION](SECURE-AUTH-INTEGRATION.md)|ADR-011|B15|T15|v0.3 · G2|[Published verifier inspected](G2-STATUS.md)|
+|78,80,128, 138|R16|[SECURE-AUTH-INTEGRATION](SECURE-AUTH-INTEGRATION.md)|ADR-010, ADR-014|B16|T16|v0.3 · G2|[Schema only](G2-STATUS.md)|
 |64,84, 139|R17|[API-SPEC](API-SPEC.md)|ADR-022|B17|T17|v0.4 · G3|PLANNED|
 |64,84, 139|R18|[API-SPEC](API-SPEC.md)|ADR-009|B18|T18|v0.4 · G3|PLANNED|
 |88,96,128, 139|R19|[TEMPLATE-SPEC](TEMPLATE-SPEC.md)|ADR-005, ADR-007, ADR-012|B19|T19|v0.4 · G3|PLANNED|
@@ -42,7 +44,7 @@ Source line numbers in the frozen owner handoff (hash in [manifest](EVIDENCE-MAN
 |22,96,128, 144|R36|[MIGRATION-PLAN](MIGRATION-PLAN.md)|ADR-021|B36|T36|v0.9 · G8|PLANNED|
 |22,96,128, 144|R37|[MIGRATION-PLAN](MIGRATION-PLAN.md)|ADR-021|B37|T37|v0.9 · G8|PLANNED|
 |39,64,128,148, 145|R38|[SECURITY-REQUIREMENTS](SECURITY-REQUIREMENTS.md)|ADR-002, ADR-015, ADR-020|B38|T38|v1.0 · G9|PLANNED|
-|120-124,148, 145|R39|[SHOWCASE-AUDIT-AND-SPEC](SHOWCASE-AUDIT-AND-SPEC.md)|ADR-019|B39|T39|v1.0 · G9|[Local slice](DELIVERY-STATUS.md)|
+|120-124,148, 145|R39|[SHOWCASE-AUDIT-AND-SPEC](SHOWCASE-AUDIT-AND-SPEC.md)|ADR-019|B39|T39|v1.0 · G9|[PostForge build](G2-STATUS.md)|
 |128,148, 145|R40|[MIGRATION-PLAN](MIGRATION-PLAN.md)|ADR-021|B40|T40|v1.0 · G9|PLANNED|
 |78,146, 146|R41|[SECURE-AUTH-INTEGRATION](SECURE-AUTH-INTEGRATION.md)|ADR-011|B41|T41|v1.x · G10|PLANNED|
 |88,146, 146|R42|[TEMPLATE-SPEC](TEMPLATE-SPEC.md)|ADR-013|B42|T42|v1.x · G10|PLANNED|

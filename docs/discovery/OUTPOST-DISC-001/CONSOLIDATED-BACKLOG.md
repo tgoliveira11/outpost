@@ -1,6 +1,6 @@
 # Executable backlog • proposals
 
-[Delivery status](DELIVERY-STATUS.md) records G0 approval, G1 test results, the packed HTTP exception and the first B39 slice.
+[Delivery status](DELIVERY-STATUS.md) records G1 approval with the HTTP exception. [G2 evidence](G2-STATUS.md) covers the published package and the dynamic PostForge showcase.
 
 Each milestone is a Project epic. Each story has a task and acceptance test. Split implementation, negative tests, docs and rollback into reviewable changes under the same ID. Owner follows [responsibility map](AGENT-HANDBOOK.md) and [consumer patterns](CONSUMER-MATRIX.md). Paths for new packages are logical proposals. Secure Auth src is relative to packages/secure-auth. Estimate in engineering days including tests, excluding external waits. P0 gate-critical, P1 required before relevant launch, P2 optimization or tooling, P3 conditional. G0 work describes investigation effort or remaining closure, not authority to change product.
 

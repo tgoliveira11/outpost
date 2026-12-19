@@ -22,7 +22,7 @@ type Prepared = {
   dueAt?: Date;
   templateDigest?: string;
 };
-type Command = {
+export type Command = {
   key: string;
   correlation: string;
 } & (
@@ -92,6 +92,14 @@ async function requeue(db: Connection, grant: Grant, target: string, generation:
 }
 
 export async function accept(pool: Pool, keys: Keys, grant: Grant, command: Command): Promise<Receipt> {
+  return transaction(pool, "api", grant, db => acceptBound(db, keys, grant, command, async id => {
+    if (!grant.permits(id)) throw new Error("not_found");
+  }));
+}
+
+// Trusted composition only. The caller already bound the API role and namespace.
+export async function acceptBound(db: Connection, keys: Keys, grant: Grant, command: Command,
+  authorizeReceipt: (id: string) => Promise<void>): Promise<Receipt> {
   if (!grant.scopes.includes("messages:" + command.operation)) throw new Error("forbidden");
   if (!/^[A-Za-z0-9_-]{8,128}$/.test(command.key)) throw new Error("invalid");
   const ns = grant.namespace;
@@ -99,40 +107,38 @@ export async function accept(pool: Pool, keys: Keys, grant: Grant, command: Comm
   const id = target ?? randomUUID();
   const version = keys.current;
   const digest = fingerprint(keys, version, ns, command);
-  return transaction<Receipt>(pool, "api", grant, async db => {
-    // The unique constraint waits for concurrent writers. The next statement gets
-    // a fresh READ COMMITTED snapshot, including the winner after its commit.
-    const reserved = await db.query(
-      `INSERT INTO op.commands
-        (namespace_id,idempotency_key,operation,request_mac,key_version,target_id,message_id,correlation,expires_at)
-       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,now()+interval '30 days')
-       ON CONFLICT (namespace_id,idempotency_key) DO NOTHING`,
-      [ns, command.key, command.operation, digest.toString("hex"), version, target, id, command.correlation],
-    );
-    if (!reserved.rowCount) {
-      const { rows: [row] } = await db.query(
-        `SELECT c.key_version,c.request_mac,c.message_id,c.correlation,c.expires_at>clock_timestamp() AS active,
-                m.provider,m.account,m.sender,m.purpose
-         FROM op.commands c JOIN op.messages m ON m.namespace_id=c.namespace_id AND m.id=c.message_id
-         WHERE c.namespace_id=$1 AND c.idempotency_key=$2`, [ns, command.key]);
-      if (!row || row.provider !== grant.provider || row.account !== grant.account ||
-          row.sender !== grant.sender || row.purpose !== grant.purpose ||
-          !grant.permits(String(row.message_id))) throw new Error("not_found");
-      if (!row.active) throw new Error("conflict");
-      const previous = Buffer.from(String(row.request_mac), "hex");
-      const expected = fingerprint(keys, String(row.key_version), ns, command);
-      if (previous.length !== expected.length || !timingSafeEqual(previous, expected)) throw new Error("conflict");
-      return { messageId: String(row.message_id), correlationId: String(row.correlation), deduplicated: true };
-    }
-    if (command.operation === "send") await createMessage(db, grant, id, command.correlation, command.prepared);
-    else await requeue(db, grant, id, command.clearedGeneration);
-    const debit = await db.query(
-      `UPDATE op.quota SET tokens=tokens-1, updated_at=clock_timestamp()
-        WHERE namespace_id=$1 AND bucket='send' AND tokens>0`, [ns]);
-    if (!debit.rowCount) throw new Error("limited");
-    await db.query(
-      `INSERT INTO op.audit(namespace_id,id,actor,reason,correlation) VALUES ($1,$2,$3,$4,$5)`,
-      [ns, randomUUID(), grant.actor, command.operation, command.correlation]);
-    return { messageId: id, correlationId: command.correlation, state: "queued" };
-  });
+  // The unique constraint waits for concurrent writers. The next statement gets
+  // a fresh READ COMMITTED snapshot, including the winner after its commit.
+  const reserved = await db.query(
+    `INSERT INTO op.commands
+      (namespace_id,idempotency_key,operation,request_mac,key_version,target_id,message_id,correlation,expires_at)
+     VALUES ($1,$2,$3,$4,$5,$6,$7,$8,now()+interval '30 days')
+     ON CONFLICT (namespace_id,idempotency_key) DO NOTHING`,
+    [ns, command.key, command.operation, digest.toString("hex"), version, target, id, command.correlation],
+  );
+  if (!reserved.rowCount) {
+    const { rows: [row] } = await db.query(
+      `SELECT c.key_version,c.request_mac,c.message_id,c.correlation,c.expires_at>clock_timestamp() AS active,
+              m.provider,m.account,m.sender,m.purpose
+       FROM op.commands c JOIN op.messages m ON m.namespace_id=c.namespace_id AND m.id=c.message_id
+       WHERE c.namespace_id=$1 AND c.idempotency_key=$2`, [ns, command.key]);
+    if (!row || row.provider !== grant.provider || row.account !== grant.account ||
+        row.sender !== grant.sender || row.purpose !== grant.purpose) throw new Error("not_found");
+    await authorizeReceipt(String(row.message_id));
+    if (!row.active) throw new Error("conflict");
+    const previous = Buffer.from(String(row.request_mac), "hex");
+    const expected = fingerprint(keys, String(row.key_version), ns, command);
+    if (previous.length !== expected.length || !timingSafeEqual(previous, expected)) throw new Error("conflict");
+    return { messageId: String(row.message_id), correlationId: String(row.correlation), deduplicated: true };
+  }
+  if (command.operation === "send") await createMessage(db, grant, id, command.correlation, command.prepared);
+  else await requeue(db, grant, id, command.clearedGeneration);
+  const debit = await db.query(
+    `UPDATE op.quota SET tokens=tokens-1, updated_at=clock_timestamp()
+      WHERE namespace_id=$1 AND bucket='send' AND tokens>0`, [ns]);
+  if (!debit.rowCount) throw new Error("limited");
+  await db.query(
+    `INSERT INTO op.audit(namespace_id,id,actor,reason,correlation) VALUES ($1,$2,$3,$4,$5)`,
+    [ns, randomUUID(), grant.actor, command.operation, command.correlation]);
+  return { messageId: id, correlationId: command.correlation, state: "queued" };
 }

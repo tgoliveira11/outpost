@@ -1,10 +1,29 @@
-# Outpost Server · G1
+# Outpost Server · G2 in progress
 
 Private transaction and storage components for B08–B12. There is no listening process, public API, sender, deployed database or consumer migration. The standalone package has no dependency on this directory.
 
-## Run the checks
+## G2 published-package checks
 
-Use Node 24, npm and local PostgreSQL binaries including initdb and pg_ctl. Run as an unprivileged user from this directory with PGBIN set to the absolute PostgreSQL bin directory and TMPDIR set to a short local path without spaces.
+Use Node 26.14.0 and npm 11.21.3 from this directory. There is no authorized database setup step in this release.
+
+```sh
+npm ci --ignore-scripts
+npm run typecheck
+npm run check:published
+npm run check:release
+```
+
+The last check currently fails at the missing release tag. See [verification details](provenance/README.md). The installed check loads the actual Secure Auth root and Next server exports, verifies package integrity against the lock, inspects the published schema and counts migration files. TypeScript checks application code with skipLibCheck for upstream optional driver and Next declarations. Use the Node react-server condition and CommonJS export of the Next entry. Plain Node ESM failed to resolve next/server and the default CommonJS condition triggered the server-only guard.
+
+[Authority composition](src/secure-auth.ts) stays closed by code until a reviewed release decision. The published service owns verification, password handling and the usage touch. No alternate verifier or fallback. The host must provide a verified TLS context, authenticated source, two-stage rate limiter, real Secure Auth configuration and a dedicated transaction pool. Require config.db and that pool to point to the same Server database. A successful key lookup alone cannot establish tenancy.
+
+[Binding DDL](db/013.sql) and [policy DDL](db/014.sql) are unapplied drafts. The former requires the six official Secure Auth migrations and an authority owner permitted to lock the key row. The latter requires the G1 schema. Before activation review managed Postgres role creation and grants. Use a restricted NOINHERIT login allowed to switch to op_identity and op_api. The former needs only schema usage and execute on outpost_identity.resolve. Never grant it authority table access. The adapter locks binding and key, then changes local role and locks policy in the same transaction as the message. No credentials or role grants are bundled. A later integration check must prove lock behavior and credential revocation on the actual deployment.
+
+[Admission](src/admission.ts) covers internal send, replay and status only. Policy data must include a verified sender domain, service, enabled revision, allowed scopes, provider account, purpose, recipient MAC, template digest or explicit null, expiry in epoch milliseconds and explicit message grants where required. Replay also requires an operator grant and reason. No HTTP endpoint is exposed. See [gate evidence](../../docs/discovery/OUTPOST-DISC-001/G2-STATUS.md).
+
+## Historical G1 checks
+
+For the approved G1 snapshot only, use Node 24, npm and local PostgreSQL binaries including initdb and pg_ctl. Run as an unprivileged user from this directory with PGBIN set to the absolute PostgreSQL bin directory and TMPDIR set to a short local path without spaces.
 
 ```sh
 npm ci --ignore-scripts

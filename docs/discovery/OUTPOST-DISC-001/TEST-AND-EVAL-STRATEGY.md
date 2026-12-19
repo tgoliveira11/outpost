@@ -1,5 +1,7 @@
 # Acceptance catalogue
 
+[G2 evidence](G2-STATUS.md) supersedes previous fixture instructions. Use real authorized evidence only for current acceptance.
+
 Use the [baseline](AS-IS-INVENTORY.md) for executed checks. Product gates below are prospective. Start with fixed clock, two tenants × two applications × two environments, identical keys, overlapping recipients, distinct sender grants and an isolated fake or Mailpit with outbound traffic denied. Include one revoked key and an expired grant. Exercise direct, HTTP, SDK and MCP paths wherever exposed, including equivalent denials. Save digest, revision, runtime, command, expected and actual state, DB counts, fake calls, timing, trace redaction and reviewer. Reject tests silently skipped on required environments.
 
 For concurrency use actual PostgreSQL with two independent pools, transaction reuse and cancellation. Interleave send, callback, retention, replay and lease expiry. Inject failure before and after business commit, service commit, response, queue publish, provider call, state write and audit. Assert each durable occurrence is recoverable, closed or explicitly held. Count external effects separately from stored rows. Mirror auth checks across workers, UI, direct resource access and transport. Test fresh Server schema creation and rollback between Server revisions. Run the synthetic capacity scenarios. Verify no write access to standalone databases. A representative smoke cannot substitute for the fault matrix.
@@ -18,10 +20,10 @@ For concurrency use actual PostgreSQL with two independent pools, transaction re
 |T10|Pass API-1 at the command port with altered target, audit failure and concurrent callers|[Local pass](DELIVERY-STATUS.md)|
 |T11|Race signed duplicate, wrong account, early and late callback, verify one disposition and no opt-out leakage|[Local pass](DELIVERY-STATUS.md)|
 |T12|Install tarball with no Server dependency, roll back local transaction and verify no row or send|[Pass with HTTP exception](DELIVERY-STATUS.md)|
-|T13|Match attestation, tag and archive then show disabled or missing flags deny without local fallback|Pending G2|
-|T14|Require state-free duplicate receipts. Deny each wrong scope, sender, tenant and expired binding including admin-as-sender|Pending G2|
-|T15|Benchmark prescribed matrix, reject revoked secrets immediately and confirm no password changes|Pending G2|
-|T16|Take mail offline, recover with dual control, verify no decrypt grant on API and test prior key restore|Pending G2|
+|T13|Match attestation, tag and archive then show disabled or missing flags deny without local fallback|[Tag blocked](G2-STATUS.md)|
+|T14|Require state-free duplicate receipts. Deny each wrong scope, sender, tenant and expired binding including admin-as-sender|[Code review only](G2-STATUS.md)|
+|T15|Benchmark prescribed matrix, reject revoked secrets immediately and confirm no password changes|[Published verifier inspected](G2-STATUS.md)|
+|T16|Take mail offline, recover with dual control, verify no decrypt grant on API and test prior key restore|[Schema only](G2-STATUS.md)|
 |T17|Pass raw API-1/2 with suppressed, expired, malformed and unauthorized input|Pending G3|
 |T18|Pass API-3 including cancellation and identical retry bytes|Pending G3|
 |T19|Roll back local change then simulate lost 202 and verify one sealed committed snapshot by stable key|Pending G3|
@@ -44,7 +46,7 @@ For concurrency use actual PostgreSQL with two independent pools, transaction re
 |T36|Measure OTP latency and reject expired generations and weaker TLS routes|Pending G8|
 |T37|Revoke a synthetic binding during dispatch and reconcile the delayed webhook without a second send|Pending G8|
 |T38|Verify SBOM, signatures, reproducibility, Docker smoke, rollback, wire diff and unchanged standalone package|Pending G9|
-|T39|Pass WEB-1 to WEB-5 with isolated demos and verify the approved production hostname and rollback|[Local slice](DELIVERY-STATUS.md)|
+|T39|Pass WEB-1 to WEB-5 with isolated demos and verify the approved production hostname and rollback|[PostForge build](G2-STATUS.md)|
 |T40|Restore Server with independent keys and confirm zero writes to standalone systems|Pending G9|
 |T41|Reject forged repo, wrong ref, expiry and concurrent jti reuse before adopting|Pending G10|
 |T42|Document measured advantage over A/B and sandbox tests or decline|Pending G10|

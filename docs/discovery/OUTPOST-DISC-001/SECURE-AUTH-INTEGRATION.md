@@ -1,5 +1,7 @@
 # D03 · Identity, credentials and auth email
 
+[G2 evidence](G2-STATUS.md) records the current implementation and activation blockers. The proposed machine credential replacement and benchmark below remain deferred under the published-package-only decision.
+
 ## Observed baseline
 
 Secure Auth is [explicitly experimental](https://github.com/tgoliveira11/next-secure-auth-starter/blob/76e0ffa9df97000cbfd28457336d9f4cb73ad4a0/README.md#L9). Evidence below is pinned to that revision. Shipped means present in the package or documented as available, without a production endorsement.

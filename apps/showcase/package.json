@@ -1,14 +1,16 @@
 {
   "name": "outpost-showcase",
-  "version": "0.1.0",
   "private": true,
   "type": "module",
-  "scripts": {
-    "build": "node build.mjs",
-    "editorial": "node editorial.mjs",
-    "test": "node --test checks.test.mjs"
+  "engines": {
+    "node": "26.x"
   },
-  "devDependencies": {
-    "@tgoliveira/outpost": "2.1.1"
+  "scripts": {
+    "assemble": "node assemble.mjs",
+    "bootstrap": "npm run assemble && npm --prefix .reader ci --ignore-scripts",
+    "typecheck": "npm --prefix .reader run typecheck",
+    "build": "npm --prefix .reader run build && node check-routes.mjs",
+    "dev": "npm --prefix .reader run dev",
+    "editorial": "node assemble.mjs --editorial && npm --prefix .postforge ci --ignore-scripts"
   }
 }

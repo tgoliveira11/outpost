@@ -5,7 +5,7 @@
 ## Confirmed scope
 
 - Build a new public showcase on Vercel at [outpost.tgoliveira11.tech](https://outpost.tgoliveira11.tech). This is the intended destination. No production site, domain binding or performance score is claimed.
-- Deliver Outpost Server independently. Leave the standalone package, its applications, databases, keys, queues and schedules unchanged. Use synthetic tenants for integration, recovery and acceptance. Consider migrations only after the centralized version is deployed and its readiness has been demonstrated.
+- Deliver Outpost Server independently. Leave the standalone package, its applications, databases, keys, queues and schedules unchanged. Use only authorized real evidence for further acceptance. Consider migrations only after the centralized version is deployed and its readiness has been demonstrated.
 - Defer cost analysis. No pricing assumptions, financial projections, savings claims or proposed budget inform this decision.
 - Maintain all new documentation, code, examples and repository updates in English. Keep each change aligned with its contracts, tests, release status and evidence in the repository.
 
@@ -17,4 +17,4 @@ A published-package test reused the original row after the subject changed under
 
 ## Decisions requested
 
-Review the [22 proposed ADRs](ADRS.md), particularly identity hardening, isolation, generation checks and the Server package boundary. Review G1 evidence and the existing standalone HTTP exception before G2. The [roadmap](ROADMAP.md), [backlog](CONSOLIDATED-BACKLOG.md) and [trace](REQUIREMENTS-TRACEABILITY.md) preserve the original IDs. Consult the [validation record](VALIDATION-REPORT.md) and [review findings](INDEPENDENT-REVIEW.md) for evidence limits. No consumer selection or financial decision is requested.
+Review the [22 proposed ADRs](ADRS.md), particularly identity hardening, isolation, generation checks and the Server package boundary. G1 was approved with the existing standalone HTTP exception. Review [G2 evidence](G2-STATUS.md) before any activation. The [roadmap](ROADMAP.md), [backlog](CONSOLIDATED-BACKLOG.md) and [trace](REQUIREMENTS-TRACEABILITY.md) preserve the original IDs. Consult the [validation record](VALIDATION-REPORT.md) and [review findings](INDEPENDENT-REVIEW.md) for evidence limits. No consumer selection or financial decision is requested.
