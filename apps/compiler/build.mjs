@@ -55,7 +55,10 @@ function compile([input, snapshots, commit, output]) {
     requireValid(Buffer.byteLength(canonical(manifest))<=131072)
     const rendered=renderTemplate(manifest,golden.values)
     requireValid(canonical(rendered)===canonical(golden.locales[locale]))
-    requireValid([rendered.subject,rendered.text,rendered.html.replace(/<[^>]*>/g,'')].every(v=>/[\p{L}\p{N}]/u.test(v)))
+    // The renderer already validated markup. Inspect text spans without rewriting HTML.
+    const visible = /[\p{L}\p{N}]/u
+    requireValid(visible.test(rendered.subject) && visible.test(rendered.text) &&
+      rendered.html.split(/<[^>]*>/).some(span=>visible.test(span)))
     const slots=v=>JSON.stringify((v.match(/\{\{[^{}]+\}\}/g)??[]).sort())
     const parity=slots(fields.subject)+'/'+slots(fields.text)
     requireValid(slots(fields.text)===slots(fields.html) && (!signature || signature===parity))

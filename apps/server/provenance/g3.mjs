@@ -335,7 +335,7 @@ async function run(email,race,final){
   step('negative inputs')
   ensure((await post(server,undefined,null)).status===401)
   ensure((await post(server,JSON.stringify(raw).slice(0,-1))).status===400)
-  ensure((await post(server,JSON.stringify(raw).replace('{','{"kind":"raw",'))).status===400)
+  ensure((await post(server,'{"kind":"raw",'+JSON.stringify(raw).slice(1))).status===400)
   ensure((await post(server,JSON.stringify({...raw,expiresAt:new Date().toISOString()}))).status===422)
   ensure((await post(server,undefined,token,{'Idempotency-Key':occurrence+','+occurrence})).status===400)
   ensure((await post(server,JSON.stringify({...raw,provider}))).status===400)
