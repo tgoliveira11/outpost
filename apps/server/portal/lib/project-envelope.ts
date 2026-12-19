@@ -83,12 +83,20 @@ export function checkMarkup(html:string,origins:string[]){
   }
  }
 }
-export function projectSecret(ns:string,label:string){
+function projectPrefix(ns:string){
  if(!/^[a-z][a-z0-9-]{2,47}$/.test(ns) || ns==="outpost-showcase")deny();
+ return "PROJECT_"+ns.toUpperCase().replaceAll("-","_")+"_";
+}
+function projectPublicKey(ns:string){
+ const encoded=process.env[projectPrefix(ns)+"PUBLIC"]?.trim()||deny();
+ return Buffer.from(encoded,"base64");
+}
+export function projectSecret(ns:string,label:"RESEND_KEY"|"SOURCE_URL"|"MAC"){
+ const prefix=projectPrefix(ns);
  if(ns===mcpProject && label==="RESEND_KEY")return process.env.RESEND_API_KEY?.trim()||deny();
  if(ns===mcpProject && label==="SOURCE_URL")deny();
  if(ns===showcaseProject && label==="RESEND_KEY")return process.env.SHOWCASE_RESEND_KEY?.trim()||deny();
- return process.env["PROJECT_"+ns.toUpperCase().replaceAll("-","_")+"_"+label]?.trim()||deny();
+ return process.env[prefix+label]?.trim()||deny();
 }
 export async function prepareProject(cfg:Config,id:string,stream:string,input:z.infer<typeof message>){
  if(!cfg.streams.includes(stream))deny();
@@ -110,7 +118,7 @@ export async function prepareProject(cfg:Config,id:string,stream:string,input:z.
  const fingerprint=mac("request",stream,mail,from,replyTo);
  secret.fill(0);
  const sender=resolveSender(cfg.settings,{from,replyTo});
- const der=Buffer.from(projectSecret(cfg.slug,"PUBLIC"),"base64");
+ const der=projectPublicKey(cfg.slug);
  if("v1-"+createHash("sha256").update(der).digest("hex")!==cfg.key_id||cfg.key_id===productionKeyId)deny();
  const key=createPublicKey({key:der,format:"der",type:"spki"});
  if(key.asymmetricKeyType!=="ml-kem-768")deny();

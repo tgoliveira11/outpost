@@ -52,6 +52,10 @@ test("MCP sealing pins sender, origin and canary policy, with isolated provider 
    ...[{custom:true},{replies:true},{defaultFrom:{email:"other@mail.tgoliveira11.tech"}}].map(s=>({settings:{...settings,...s}}))]){
    await assert.rejects(prepareProject({...cfg,...change},id,"account",input));
  }
+ delete process.env.PROJECT_OUTPOST_MCP_PUBLIC;
+ await assert.rejects(prepareProject(cfg,id,"account",input));
+ process.env.PROJECT_OUTPOST_MCP_PUBLIC=der.toString("base64");
+ delete process.env.RESEND_API_KEY;
  const {sealed}=await prepareProject(cfg,id,"account",input);
  const opener=new MlKem768OpenEncryptor([{keyId,privateKey}]);
  const encoded=await opener.open(sealed,{messageId:JSON.stringify([mcpProject,id]),column:"body"});
