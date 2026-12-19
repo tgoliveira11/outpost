@@ -2,3 +2,5 @@
 .postforge/
 .reader/
 .portal/
+.preview/
+.preview-stage-*/

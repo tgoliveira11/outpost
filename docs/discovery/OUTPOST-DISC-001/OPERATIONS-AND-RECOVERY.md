@@ -27,3 +27,5 @@ P1 page immediately, acknowledge within 10 min, contain within 30, updates every
 ## G7 evidence
 
 See [local wake recovery and shortened capacity trials](G7-STATUS.md) for the measured boundaries and remaining acceptance criteria.
+
+See [G9 qualification evidence and remaining checks](G9-STATUS.md).

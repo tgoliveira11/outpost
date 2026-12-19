@@ -10,10 +10,11 @@ export function Frame({children}: {children: ReactNode}) {
     <header><div className="wrap">
       <a className="brand" href="/"><img width="32" height="32" src="/mark.svg" alt=""/>Outpost</a>
       <a className="version" href={tag+"CHANGELOG.md"}>v2.1.1</a>
-      <nav><a href="/start">Docs</a><a href="/blog">Journal</a><a href="/roadmap">Roadmap</a><a href={github}>GitHub ↗</a></nav>
+      <nav aria-label="Main"><a href="/start">Docs</a><a href="/blog">Journal</a><a href="/roadmap">Roadmap</a><a href={github}>GitHub ↗</a></nav>
     </div></header>
     <main id="main" className="wrap">{children}</main>
-    <footer className="wrap"><span>Outpost · MIT · <a className="credit" href="https://github.com/tgoliveira11/postforge">Powered by PostForge</a></span><a href="/security">Security</a><a href="/community">Community</a><a href="/rss.xml">RSS</a></footer>
+    <footer className="wrap">
+      <div className="release"><a href={tag+"CHANGELOG.md"}>Standalone 2.1.1</a> · Shipped · Reviewed <time dateTime="2026-12-19">19 December 2026</time></div><span>Outpost · MIT · <a className="credit" href="https://github.com/tgoliveira11/postforge">Powered by PostForge</a></span><a href="/security">Security</a><a href="/community">Community</a><a href="/rss.xml">RSS</a></footer>
   </div>
 }
 
@@ -24,7 +25,7 @@ export async function Home() {
     <section className="hero">
       <div><small><i/>Transactional outbox for Node.js</small>
         <h1>Queue email in PostgreSQL.<br/><em>Track what happens next.</em></h1>
-        <p>Outpost persists transactional email alongside your business data. A worker handles retries. Provider webhooks track delivery.</p>
+        <p>Outpost persists transactional email alongside your business data. A worker handles retries. Provider acceptance comes first. Verified Resend webhooks track delivery.</p>
         <div className="actions"><a className="button" href="/start">Get started →</a><a href="/blog">Read the journal</a></div>
       </div>
       <figure><img src="/stack.svg" width="520" height="428" alt="An envelope above a worker and its persistent outbox"/></figure>

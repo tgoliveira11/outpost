@@ -21,9 +21,9 @@ The owner approved G0 and authorized Codex development of the 44-story roadmap a
 |B28–B29|[G6 closed with deferred checks](G6-STATUS.md)|Compiler and protected publisher implemented. Live provenance pending.|
 |B30–B31|[G7 closed with deferred checks](G7-STATUS.md)|Local wake recovery passed. Full capacity trials remain open.|
 |B32–B37|[G8 closed with deferred checks](G8-STATUS.md)|Synthetic fault checks, MCP compatibility, approval and project key lifecycle tested locally.|
-|B38|Queued by gate|Later milestones retain their dependencies.|
-|B39|Portal live|[Showcase](https://outpost.tgoliveira11.tech) on Vercel with Cloudflare DNS. [PostForge publisher](../../../apps/showcase/README.md) sign-in confirmed. Embedded Outpost recorded Resend acceptance. Editorial publication and rollback checks remain open.|
-|B40|Queued|Final release checks after dependencies.|
+|B38|Distribution locally exercised|[G9 evidence and remaining work](G9-STATUS.md)|
+|B39|Portal promoted with metrics deferred|[G9 evidence and remaining work](G9-STATUS.md)|
+|B40|Local restore exercised|[G9 evidence and remaining work](G9-STATUS.md)|
 |B41–B44|Conditional|Separate decision per extension.|
 
 ## Historical G1 verification and exceptions

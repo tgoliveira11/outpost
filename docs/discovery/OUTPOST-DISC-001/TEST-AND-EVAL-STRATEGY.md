@@ -47,9 +47,9 @@ For concurrency use actual PostgreSQL with two independent pools, transaction re
 |T35|Crash after HTTP acceptance and verify one command with no duplicate submission|[Local evidence and deferrals](G8-STATUS.md)|
 |T36|Measure OTP latency and reject expired generations and weaker TLS routes|[Local evidence and deferrals](G8-STATUS.md)|
 |T37|Revoke a synthetic binding during dispatch and reconcile the delayed webhook without a second send|[Local evidence and deferrals](G8-STATUS.md)|
-|T38|Verify SBOM, signatures, reproducibility, Docker smoke, rollback, wire diff and unchanged standalone package|Pending G9|
-|T39|Pass WEB-1 to WEB-5 with isolated demos and verify the approved production hostname and rollback|[Portal live, publisher signed in, WEB checks partial](G2-STATUS.md)|
-|T40|Restore Server with independent keys and confirm zero writes to standalone systems|Pending G9|
+|T38|Verify SBOM, signatures, reproducibility, Docker smoke, rollback, wire diff and unchanged standalone package|[Distribution locally exercised](G9-STATUS.md)|
+|T39|Pass WEB-1 to WEB-5 with isolated demos and verify the approved production hostname and rollback|[Portal promoted with metrics deferred](G9-STATUS.md)|
+|T40|Restore Server with independent keys and confirm zero writes to standalone systems|[Local restore exercised](G9-STATUS.md)|
 |T41|Reject forged repo, wrong ref, expiry and concurrent jti reuse before adopting|Pending G10|
 |T42|Document measured advantage over A/B and sandbox tests or decline|Pending G10|
 |T43|Require separate channel consent, capability negotiation and denial tests per adapter|Pending G10|

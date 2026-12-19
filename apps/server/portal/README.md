@@ -11,7 +11,7 @@ Never send anyone the password, setup image, enrollment secret, codes, email lin
 
 ## Deployment
 
-Use Node 26. From this directory run `npm ci --ignore-scripts`, `npm run prepare:runtime`, `npm run typecheck` and `npm audit`. The prepare step copies the reviewed health handler and its local dependencies, including the storage indicator into an ignored runtime folder. Vercel builds this directory alone for the outpost-server project. Preserve the existing health route and production database secrets. Run `npm run check:portal` from the parent directory after promotion. Check authenticated behavior separately with the authorized owner. Roll back to the prior health-only deployment if an access boundary fails.
+Use Node 26. From this directory run `npm ci --ignore-scripts`, `npm run prepare:runtime`, `npm run typecheck` and `npm audit`. The prepare step copies the reviewed health handler and its local dependencies, including the storage indicator into an ignored runtime folder. Vercel uses the portal as its project root within the repository. Preserve the existing health route and production database secrets. Run `npm run check:portal` from the parent directory after promotion. Check authenticated behavior separately with the authorized owner. Roll back to the prior health-only deployment if an access boundary fails.
 
 Apply [016](../db/016.sql) once per authorized branch after runtime grants. Use a dedicated outpost_control TLS connection to outpost_server in SERVER_AUTH_DATABASE_URL. The login cannot access the showcase, application messaging, machine credentials or user role updates. The dashboard permission is application-level. Do not grant database administration.
 
@@ -56,3 +56,7 @@ The owner can open **Manage MCP clients** from Server access. This development f
 With activation and the scoped database grants in place, select an eligible project, enter a non-sensitive client name and choose only the required scopes. Confirm the project and scopes before issuing. Save the credential directly in the trusted MCP host’s secret manager. The panel clears the display after one minute or dismissal. If creation is uncertain or the credential is lost, reload the list and revoke the affected client before creating another. Expand a client and confirm its ID to revoke it.
 
 The panel uses POST /api/control/mcp-clients for list, create and revoke. Requests require current owner MFA, same-origin JSON and a five-minute session-bound proof. Refresh the page if the proof expires. This endpoint does not accept machine credentials.
+
+### Vercel monorepo settings
+
+Use the repository checkout with project root `apps/server/portal`, Node 26, Next.js and access to parent source files for [runtime preparation](prepare.mjs). The build runs preparation before Next.js. Uploading the portal directory alone cannot supply the parent files. Use a clean checkout. Keep automatic Git deployments disabled and coordinate the deployment pins with the [Worker](../worker/README.md). Production credentials must stay in their original project and environment.

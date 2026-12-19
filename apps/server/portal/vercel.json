@@ -2,5 +2,5 @@
   "framework":"nextjs",
   "regions":["gru1"],
   "installCommand":"npm ci --ignore-scripts",
-  "buildCommand":"npm run build"
+  "buildCommand":"npm run prepare:runtime && npm run build"
 }

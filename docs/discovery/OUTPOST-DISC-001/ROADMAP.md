@@ -15,7 +15,7 @@
 |v0.7|Compiler and CI|B28–B29|[G6 closed with deferred checks](G6-STATUS.md) · Provenance, partial release and rollback drills pass|Restore previous deployment lock|
 |v0.8|Optional wake and capacity|B30–B31|[G7 closed with deferred checks](G7-STATUS.md) · Recovery remains independent of queue under synthetic load|Disable wake and keep scheduler|
 |v0.9|MCP, remote auth adapter and synthetic resilience|B32–B37|[G8 closed with deferred checks](G8-STATUS.md) · Interop, approval and synthetic fault cases pass|Disable capabilities and stop new assignments|
-|v1.0|Stable Server distribution and new Vercel showcase|B38–B40|G9 · Stable contracts, reproducible builds, independent security review and verified site|Restore previous compatible artifacts and retain forward readers|
+|v1.0|Stable Server distribution and new Vercel showcase|B38–B40|[G9 in progress](G9-STATUS.md) · Stable contracts, reproducible builds, independent security review and verified site|Restore previous compatible artifacts and retain forward readers|
 |v1.x|Conditional extensions|B41–B44|G10 · Separate ADR and explicit approval per extension|Disable each optional capability|
 
 Discovery has no package release. Candidate Server tags start at 0.2.0-rc.1 and follow each numeric row with .0-rc.1 through 1.0.0-rc.1. Pin published Core 2.1.1 for compatibility checks. Reuse public ports where sufficient. A missing extension point requires an explicit scope review. No Core release or change is scheduled. Require an independently reviewed Secure Auth candidate after 0.15.0, proposed 0.16.0-rc.1, pin exact peer matrix. Proposed client 0.1.0-rc.1 at G3 and 1.0.0 after wire freeze. CLI internal first. No package, branch or release automation implied by the proposals.
