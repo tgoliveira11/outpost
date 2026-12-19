@@ -1,5 +1,7 @@
 # Platform release train
 
+[Delivery status](DELIVERY-STATUS.md) records G0 approval, G1 test results, the packed HTTP exception and the first B39 slice.
+
 [GitHub Project 2](https://github.com/users/tgoliveira11/projects/2) holds draft epics keyed by OUTPOST-DISC-001 plus milestone. No dates, implementation approval or issue publication implied. Use [stories](CONSOLIDATED-BACKLOG.md) and [trace](REQUIREMENTS-TRACEABILITY.md) for scope. Evidence at each exit includes corresponding T rows, reviewed revision, failure log, rollback rehearsal and owner decision. Require previous gate before next build. No gate permits external side effects automatically.
 
 |Server target|Epic|Stories|Exit|Rollback|

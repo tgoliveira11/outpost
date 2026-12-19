@@ -13,11 +13,11 @@ For concurrency use actual PostgreSQL with two independent pools, transaction re
 |T05|Run API-SPEC fixture block and reject identity fields on eight tools|See validation report|
 |T06|Verify technical scenarios and exclude financial assumptions from release decisions|See validation report|
 |T07|Check all artifact names, eleven project drafts, proposed statuses and private separation with fresh reviewer|See validation report|
-|T08|Bootstrap a clean database twice, isolate equal keys in two namespaces and verify no standalone connection|Pending G1|
-|T09|Run isolation matrix through pooled connections and two workers including privileged controls, require zero leaks|Pending G1|
-|T10|Pass API-1 at the command port with altered target, audit failure and concurrent callers|Pending G1|
-|T11|Race signed duplicate, wrong account, early and late callback, verify one disposition and no opt-out leakage|Pending G1|
-|T12|Install tarball with no Server dependency, roll back local transaction and verify no row or send|Pending G1|
+|T08|Bootstrap a clean database twice, isolate equal keys in two namespaces and verify no standalone connection|[Local pass](DELIVERY-STATUS.md)|
+|T09|Run isolation matrix through pooled connections and two workers including privileged controls, require zero leaks|[Local pass](DELIVERY-STATUS.md)|
+|T10|Pass API-1 at the command port with altered target, audit failure and concurrent callers|[Local pass](DELIVERY-STATUS.md)|
+|T11|Race signed duplicate, wrong account, early and late callback, verify one disposition and no opt-out leakage|[Local pass](DELIVERY-STATUS.md)|
+|T12|Install tarball with no Server dependency, roll back local transaction and verify no row or send|[Pass with HTTP exception](DELIVERY-STATUS.md)|
 |T13|Match attestation, tag and archive then show disabled or missing flags deny without local fallback|Pending G2|
 |T14|Require state-free duplicate receipts. Deny each wrong scope, sender, tenant and expired binding including admin-as-sender|Pending G2|
 |T15|Benchmark prescribed matrix, reject revoked secrets immediately and confirm no password changes|Pending G2|
@@ -44,7 +44,7 @@ For concurrency use actual PostgreSQL with two independent pools, transaction re
 |T36|Measure OTP latency and reject expired generations and weaker TLS routes|Pending G8|
 |T37|Revoke a synthetic binding during dispatch and reconcile the delayed webhook without a second send|Pending G8|
 |T38|Verify SBOM, signatures, reproducibility, Docker smoke, rollback, wire diff and unchanged standalone package|Pending G9|
-|T39|Pass WEB-1 to WEB-5 with isolated demos and verify the approved production hostname and rollback|Pending G9|
+|T39|Pass WEB-1 to WEB-5 with isolated demos and verify the approved production hostname and rollback|[Local slice](DELIVERY-STATUS.md)|
 |T40|Restore Server with independent keys and confirm zero writes to standalone systems|Pending G9|
 |T41|Reject forged repo, wrong ref, expiry and concurrent jti reuse before adopting|Pending G10|
 |T42|Document measured advantage over A/B and sandbox tests or decline|Pending G10|

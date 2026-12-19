@@ -1,5 +1,7 @@
 # Findings and unresolved evidence
 
+[Delivery status](DELIVERY-STATUS.md) records G0 approval, G1 test results, the packed HTTP exception and the first B39 slice.
+
 Discovery severity indicates consequence if ignored. These observations do not establish a production incident.
 
 |ID / severity|Observation and evidence|Owner, disposition and closure|

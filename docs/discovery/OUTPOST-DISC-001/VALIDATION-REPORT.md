@@ -1,6 +1,6 @@
 # G0 verification record
 
-**READY_FOR_REVIEW** under the revised owner scope. F05 is resolved by the new site decision. F06 and F07 are deferred. This status covers discovery documentation only. Implementation, deployment and migration are separate decisions.
+**G0 approved** · [Delivery status](DELIVERY-STATUS.md) tracks subsequent tests. Discovery was reviewed under the revised owner scope. F05 is resolved by the new site decision. F06 and F07 are deferred. This status covers discovery documentation only. Implementation, deployment and migration are separate decisions.
 
 |Check|Observed|Limit|
 |---|---|---|

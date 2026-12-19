@@ -1,5 +1,7 @@
 # D08 · Public product experience
 
+[Delivery status](DELIVERY-STATUS.md) records G0 approval, G1 test results, the packed HTTP exception and the first B39 slice.
+
 ## Observed 2026-12-19
 
 The verified public surface is a portfolio card, linked repository and npm package. The card uses a bordered list item, heading link with visible focus styling, MIT label and a short description covering persistence, enqueue deduplication, providers and lifecycle. The link returned 200. The portfolio response includes title, description, canonical and SoftwareSourceCode structured data. Its sitemap includes the collection, and robots permits public crawling. It does not give Outpost its own deployment guide, demo or version matrix. Source and domain coordinates are retained separately.

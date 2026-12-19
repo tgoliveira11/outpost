@@ -1,6 +1,6 @@
 # OUTPOST-DISC-001 · Owner review
 
-**G0 · READY_FOR_REVIEW.** The owner clarified the showcase, cost and rollout scope. Approval of the discovery and permission to implement or deploy remain outstanding.
+**G0 approved.** The owner authorized development. [Delivery status](DELIVERY-STATUS.md) records the implementation evidence and remaining decisions.
 
 ## Confirmed scope
 
@@ -17,4 +17,4 @@ A published-package test reused the original row after the subject changed under
 
 ## Decisions requested
 
-Review the [22 proposed ADRs](ADRS.md), particularly identity hardening, isolation, generation checks and the Server package boundary. Confirm whether to proceed to G1 in a separate authorization. The [roadmap](ROADMAP.md), [backlog](CONSOLIDATED-BACKLOG.md) and [trace](REQUIREMENTS-TRACEABILITY.md) preserve the original IDs. Consult the [validation record](VALIDATION-REPORT.md) and [review findings](INDEPENDENT-REVIEW.md) for evidence limits. No consumer selection or financial decision is requested.
+Review the [22 proposed ADRs](ADRS.md), particularly identity hardening, isolation, generation checks and the Server package boundary. Review G1 evidence and the existing standalone HTTP exception before G2. The [roadmap](ROADMAP.md), [backlog](CONSOLIDATED-BACKLOG.md) and [trace](REQUIREMENTS-TRACEABILITY.md) preserve the original IDs. Consult the [validation record](VALIDATION-REPORT.md) and [review findings](INDEPENDENT-REVIEW.md) for evidence limits. No consumer selection or financial decision is requested.

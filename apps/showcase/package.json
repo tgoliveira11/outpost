@@ -1,0 +1,14 @@
+{
+  "name": "outpost-showcase",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "node build.mjs",
+    "editorial": "node editorial.mjs",
+    "test": "node --test checks.test.mjs"
+  },
+  "devDependencies": {
+    "@tgoliveira/outpost": "2.1.1"
+  }
+}

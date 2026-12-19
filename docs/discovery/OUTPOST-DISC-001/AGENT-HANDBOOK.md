@@ -1,6 +1,6 @@
 # Agent operating agreement • candidate profiles
 
-Documentation only. Use English for repository documentation, code, tests and examples. Update affected contracts, acceptance evidence and public claims alongside each change. Keep cost and cutover profiles dormant until separate owner direction. These portable profiles are dormant. No runner, hooks, privilege, installed agent or policy change. Existing [repository instructions](../../../AGENTS.md) and [.cursor roles](../../../.cursor/agents/) remain intact. Their Grok-specific runtime instruction requires owner resolution before future product work in another runner. This Codex discovery used distinct research sessions at the owner's request. Never transfer authorizations from another project.
+Documentation only. Use English for repository documentation, code, tests and examples. Update affected contracts, acceptance evidence and public claims alongside each change. Keep cost and cutover profiles dormant until separate owner direction. These portable profiles are dormant. No runner, hooks, privilege, installed agent or policy change. Existing [repository instructions](../../../AGENTS.md) and [.cursor roles](../../../.cursor/agents/) remain intact. The owner explicitly selected Codex agents and skills for this delivery. This Codex discovery used distinct research sessions at the owner's request. Never transfer authorizations from another project.
 
 |Workstream|Responsible role and procedure|Handoff|
 |---|---|---|
