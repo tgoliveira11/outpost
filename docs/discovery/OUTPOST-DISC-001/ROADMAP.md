@@ -10,7 +10,7 @@
 |v0.2|Tenant isolation|B08–B12|G1 · Fresh Server schema, standalone immutability and adversarial isolation pass|Freeze scoped writes, keep scoped readers|
 |v0.3|Authority and key lifecycle|B13–B15 active scope, B16 canceled|[G2 closed](G2-STATUS.md) · B13 and B14 passed, B15 comparison deferred|Keep message opening and dispatch blocked|
 |v0.4|REST, SDK and durable polling|B17–B21|[G3 closed for progression](G3-STATUS.md) · Remaining validation deferred by owner|Pause relay and reconcile|
-|v0.5|Operations and controlled rehearsal|B22–B25|[G4 in progress](G4-STATUS.md) · Dashboards, restore and approved real-data rehearsal|Revert Server revision, reconcile its ledger|
+|v0.5|Operations and controlled rehearsal|B22–B25|[G4 closed with deferred checks](G4-STATUS.md) · Dashboards, restore and approved real-data rehearsal|Revert Server revision, reconcile its ledger|
 |v0.6|Registry and remote rendering|B26–B27|G5 · Immutable pinning, safe rendering and snapshot retry pass|Disable new registry renders|
 |v0.7|Compiler and CI|B28–B29|G6 · Provenance, partial release and rollback drills pass|Restore previous deployment lock|
 |v0.8|Optional wake and capacity|B30–B31|G7 · Recovery remains independent of queue under synthetic load|Disable wake and keep scheduler|

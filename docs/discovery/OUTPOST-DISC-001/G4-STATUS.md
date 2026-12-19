@@ -1,10 +1,10 @@
 # G4 · Operations and controlled rehearsal
 
-**Open.** [PR #43](https://github.com/tgoliveira11/outpost/pull/43) integrated Discovery through G2 by squash at [ae9d84e](https://github.com/tgoliveira11/outpost/commit/ae9d84ee3c8afa91783353916e8890a2c35f3153). The merged tree matched the reviewed head. [G3](G3-STATUS.md) remains separate with deferred checks. G4 has no production deployment, persistent grants, scheduler, paging integration or delivery authorization.
+**Closed for progression by owner decision.** Remaining T22–T25 checks are deferred. The evidence below records the limits of that decision. G5 development can proceed without activating production. [PR #43](https://github.com/tgoliveira11/outpost/pull/43) integrated Discovery through G2 by squash at [ae9d84e](https://github.com/tgoliveira11/outpost/commit/ae9d84ee3c8afa91783353916e8890a2c35f3153). The merged tree matched the reviewed head. [G3](G3-STATUS.md) remains separate with deferred checks. G4 has no production deployment, persistent grants, scheduler, paging integration or delivery authorization.
 
 ## Evidence by story
 
-| Story | Implemented and checked | Open acceptance |
+| Story | Implemented and checked | Deferred acceptance |
 | --- | --- | --- |
 | B22 | [Owner overview](../../../apps/server/portal/app/admin/overview/page.tsx) and [scoped operations](../../../apps/server/portal/README.md#b22-scoped-operations). Aggregate queues, failures, quota, bindings, domains, service state, key counts and disable audit. Session-bound confirmation with reason and revision check. Empty scope summary and no-grant denial passed. | Exercise all views with a real grant. Revoke an operator during a request. Read back successful and stale decisions under lock. No owner existed in the isolated source. |
 | B23 | [Routing and quotas](../../../apps/server/provenance/routing.md). Transactional admission, tenant, account and domain budgets, auth reservations, pinned route and shared scheduler cursor. Missing budget raised PZ503. The scheduler returned no turn. | No eligible work or funded routes. Concurrent debit, capacity and cross-tenant progress require authorized traffic on independent replicas. |
