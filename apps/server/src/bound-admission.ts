@@ -29,10 +29,19 @@ export function boundAdmission(db: Connection, p: Principal, keys: Keys, audienc
       "SELECT op.current_policy($1) AS policy FROM op.namespaces WHERE namespace_id=$2 AND tenant_id=$3 AND application_id=$4 AND environment=$5",
       [p.grantRevision,p.namespace,p.tenantId,p.applicationId,p.environment]);
     const policy = row?.policy as Record<string,unknown> | undefined;
-    if (!policy || policy.enabled !== true || policy.domainVerified !== true ||
+    const permanent = p.permanentShowcase === true && p.namespace === "outpost-showcase" &&
+      p.audience === "outpost-showcase-mail" && p.applicationId === "outpost-showcase" &&
+      p.environment === "production" && p.tenantId === "tgoliveira11" && scope === "messages:send" &&
+      p.scopes.length === 1 && policy?.neverExpires === true && policy.expiresAt === null &&
+      policy.account === "outpost-showcase" && policy.purpose === "showcase-identity" &&
+      policy.provider === "resend" && sender === "server@mail.tgoliveira11.tech" &&
+      Array.isArray(policy.scopes) && policy.scopes.length === 1;
+    const deadline = permanent ? p.expiresAt : policy?.expiresAt;
+    if (!policy || (p.permanentShowcase === true || policy.neverExpires === true) !== permanent ||
+        policy.enabled !== true || policy.domainVerified !== true ||
         policy.serviceAccountId !== p.serviceAccountId || policy.sender !== sender || !present(sender) ||
         !present(policy.provider) || !present(policy.account) || !present(policy.purpose) ||
-        !Number.isSafeInteger(policy.expiresAt) || Number(policy.expiresAt) <= Date.now() ||
+        !Number.isSafeInteger(deadline) || Number(deadline) <= Date.now() ||
         !Array.isArray(policy.scopes) || !policy.scopes.every(s => scopes.has(s)) ||
         !policy.scopes.includes(scope) || (scope === "messages:replay" && policy.operator !== true))
       throw new Error("forbidden");
@@ -46,7 +55,7 @@ export function boundAdmission(db: Connection, p: Principal, keys: Keys, audienc
         throw new Error(existing ? "not_found" : "forbidden");
     };
     const result = await action(grant, check, policy);
-    if (Math.min(p.expiresAt, Number(policy.expiresAt)) <= Date.now()) throw new Error("unauthorized");
+    if (Math.min(p.expiresAt, Number(deadline)) <= Date.now()) throw new Error("unauthorized");
     return result;
   }
   async function resource(grant: Grant, id: string) {
