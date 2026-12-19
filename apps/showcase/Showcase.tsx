@@ -9,7 +9,11 @@ export function Frame({children}: {children: ReactNode}) {
     <a href="#main" className="skip">Skip to content</a>
     <header><div className="wrap">
       <a className="brand" href="/"><img width="32" height="32" src="/mark.svg" alt=""/>Outpost</a>
-      <a className="version" href={standaloneRelease}>Standalone {versions.standalone}</a>
+      <nav aria-label="Product releases" className="versions">
+        <a href={standaloneRelease}>Standalone <b>{versions.standalone}</b></a>
+        <a href={serverRelease}>Server <b>{versions.server}</b> <span>Pre-release</span></a>
+        <a href={mcpPackage}>MCP <b>{versions.mcp}</b></a>
+      </nav>
       <nav aria-label="Main"><a href="/start">Docs</a><a href="/#journal">Journal</a><a href="/roadmap">Server</a><a href={github}>GitHub ↗</a></nav>
     </div></header>
     <main id="main" className="wrap">{children}</main>

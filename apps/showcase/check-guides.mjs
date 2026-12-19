@@ -60,7 +60,12 @@ for (const slug of ["", ...Object.keys(pages)]) {
   assert.equal($("img:not([alt])").length,0);
   assert.ok($("footer").text().includes(pkg.version));
   for(const [name,version,url] of [["Standalone",versions.standalone,standaloneRelease],["Server",versions.server,serverRelease],["MCP",versions.mcp,mcpPackage]]){
-    assert.ok($(`footer a[href="${url}"]`).text().includes(name+" "+version));
+    for(const area of ["header .versions","footer"]){
+      const link=$(`${area} a[href="${url}"]`);
+      assert.equal(link.length,1);
+      assert.ok(link.text().includes(name+" "+version));
+      assert.equal(link.text().includes("Pre-release"),name==="Server");
+    }
   }
   if(!slug)assert.equal($(".launch a").attr("href"),serverRelease);
   if (slug) {
