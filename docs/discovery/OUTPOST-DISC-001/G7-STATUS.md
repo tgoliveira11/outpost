@@ -1,6 +1,6 @@
 # G7 · Optional wake and capacity
 
-Open after [G6 closure](G6-STATUS.md). T28 and T29 remain deferred. The owner authorized synthetic data for G7 and the remaining work through the 44-story roadmap. Label simulated traffic separately from live evidence. No provider, production database, standalone, hosted queue or cost projection is part of this exercise.
+Closed for progression by owner decision with T30 and T31 deferred. Resume the remaining gate evidence below before rollout. This gate follows [G6 closure](G6-STATUS.md). T28 and T29 remain deferred. The owner authorized synthetic data for G7 and the remaining work through the 44-story roadmap. Label simulated traffic separately from live evidence. No provider, production database, standalone, hosted queue or cost projection is part of this exercise.
 
 ## R30 · B30 · T30
 

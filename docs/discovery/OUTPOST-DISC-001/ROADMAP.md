@@ -13,7 +13,7 @@
 |v0.5|Operations and controlled rehearsal|B22–B25|[G4 closed with deferred checks](G4-STATUS.md) · Dashboards, restore and approved real-data rehearsal|Revert Server revision, reconcile its ledger|
 |v0.6|Registry and remote rendering|B26–B27|[G5 closed with deferred checks](G5-STATUS.md) · Immutable pinning, safe rendering and snapshot retry pass|Disable new registry renders|
 |v0.7|Compiler and CI|B28–B29|[G6 closed with deferred checks](G6-STATUS.md) · Provenance, partial release and rollback drills pass|Restore previous deployment lock|
-|v0.8|Optional wake and capacity|B30–B31|[G7 in progress](G7-STATUS.md) · Recovery remains independent of queue under synthetic load|Disable wake and keep scheduler|
+|v0.8|Optional wake and capacity|B30–B31|[G7 closed with deferred checks](G7-STATUS.md) · Recovery remains independent of queue under synthetic load|Disable wake and keep scheduler|
 |v0.9|MCP, remote auth adapter and synthetic resilience|B32–B37|G8 · Interop, approval and synthetic fault cases pass|Disable capabilities and stop new assignments|
 |v1.0|Stable Server distribution and new Vercel showcase|B38–B40|G9 · Stable contracts, reproducible builds, independent security review and verified site|Restore previous compatible artifacts and retain forward readers|
 |v1.x|Conditional extensions|B41–B44|G10 · Separate ADR and explicit approval per extension|Disable each optional capability|

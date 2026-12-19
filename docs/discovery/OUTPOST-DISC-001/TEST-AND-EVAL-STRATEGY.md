@@ -39,8 +39,8 @@ For concurrency use actual PostgreSQL with two independent pools, transaction re
 |T27|Pass registered API-1 and TPL-2/3, assert zero outbound I/O and identical retry content with registry offline|[Deferred](G5-STATUS.md)|
 |T28|Compare two clean builds and reject unrepresentable dynamic slots with local rendering guidance|[Deferred](G6-STATUS.md)|
 |T29|Reject fork, tampered provenance and partial locale set before deployment, prove publisher cannot send|[Deferred](G6-STATUS.md)|
-|T30|Drop, duplicate and reorder ID-only signals, reconcile orphans without changing durable ACK|[Partial](G7-STATUS.md)|
-|T31|Run cold, steady and burst scenarios with lost wakes and compare technical SLOs|[Partial](G7-STATUS.md)|
+|T30|Drop, duplicate and reorder ID-only signals, reconcile orphans without changing durable ACK|[Deferred](G7-STATUS.md)|
+|T31|Run cold, steady and burst scenarios with lost wakes and compare technical SLOs|[Deferred](G7-STATUS.md)|
 |T32|Race revocation and resolver timeout per T32. Two resets create two keys, old generation fails at dispatch, recovery succeeds with central offline|Pending G8|
 |T33|Pass MCP-1 through MCP-3 and retain legacy stdio transcripts with two real client versions|Pending G8|
 |T34|Race approvals, revoke initiator, change digest and loop through REST, require one debit at most and no bypass|Pending G8|
