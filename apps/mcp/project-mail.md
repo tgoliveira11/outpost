@@ -13,3 +13,11 @@ Configure the trusted host to require an explicit human approval on every invoca
 5. To stop access, suspend the project and revoke the key. Reconcile outstanding work before rotating credentials or moving domains.
 
 Run `node --test apps/mcp/*.test.mjs` to check the isolated transport and receipt projection. Listing tools exercises the SDK without delivering a message.
+
+## Codex on macOS
+
+The installed owner host is registered as `outpost-mail`. Its allowlist contains only `outpost_send_message`. The per-tool approval mode is `prompt`. The local installation adds a separate native confirmation before the HTTP request. Review the destination, subject and complete text, then choose **Send once**. Cancellation, a failed prompt or a 90-second timeout prevents submission. The SDK entry point in this repository alone does not implement the macOS prompt.
+
+The host runs a bundled snapshot of the adapter and reads its machine key from the macOS Keychain at startup. It passes the key to the child process in memory through its environment. The Codex configuration contains only the launcher path and policy. Do not store the key in TOML. The storage helper only creates a new item. For rotation, stop the host, remove the prior local item, store the replacement and restart. Confirm access before revoking the old Server key. Updating the checkout does not refresh the installed bundle. Preserve the native confirmation when rebuilding it.
+
+For incident response, suspend the project and revoke the affected credential in the Server first. Then stop the host, remove its Keychain item and check the ledger for pending work. A successful tools/list call proves discovery only. An end-to-end test requires explicit confirmation, a queue receipt and provider evidence.
