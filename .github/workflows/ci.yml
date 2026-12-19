@@ -13,12 +13,12 @@ jobs:
     if: github.event_name == 'pull_request'
     runs-on: ubuntu-latest
     steps:
-      - name: Require feature/, fix/, docs/, or chore/ branch prefix
+      - name: Require feature/, fix/, docs/, chore/, or codex/ branch prefix
         env:
           BRANCH: ${{ github.head_ref }}
         run: |
-          if [[ ! "$BRANCH" =~ ^(feature|fix|docs|chore)/ ]]; then
-            echo "::error::Branch '${BRANCH}' must start with feature/, fix/, docs/, or chore/ (see docs/contributing.md)."
+          if [[ ! "$BRANCH" =~ ^(feature|fix|docs|chore|codex)/ ]]; then
+            echo "::error::Branch '${BRANCH}' must start with feature/, fix/, docs/, chore/, or codex/ (see docs/contributing.md)."
             exit 1
           fi
 

@@ -67,8 +67,6 @@ try {
       assert.throws(() => centralAdmission({
         enabled: centralAuthEnabled, audience: origin, authority: [config],
       }), expected === 'host' ? denied : failure(expected))
-      console.log('PASS',process.version,release.version,'host',optIn ?? 'omitted',
-        'apiKeys',flag ?? 'omitted','denied by',expected)
     }
   }
 } finally {
@@ -76,6 +74,7 @@ try {
   else process.env.OUTPOST_CENTRAL_AUTH = original
 }
 assert.equal(activationApproved(), false)
+console.log('PASS all nine host, module and release guard combinations denied')
 console.log('PASS published disabled service refused and enabled service recognized')
 
 // Guard against silently carrying these findings forward across package changes.
