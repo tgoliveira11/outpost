@@ -1,5 +1,7 @@
 # G2 · Published Secure Auth and deployment boundaries
 
+**Follow-up after PR #44.** [B16 reopened for showcase delivery](SHOWCASE-CUTOVER.md). The later owner decision replaces the prior cancellation and two-person requirement with two independent credentials controlled by one owner. Earlier records below are historical.
+
 **Closed by owner on 2026-12-19.** G3 development may proceed. The owner accepted the [available evidence](https://github.com/tgoliveira11/outpost/commit/2d6364b5174e3b7e4c147a411bdd2eed0e985e77) and deferred the remaining T15 comparison. B16 stays canceled. This decision leaves production admission, opening and dispatch blocked.
 
 ## Follow-up G2-T15

@@ -1,0 +1,60 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import { intent, enqueue } from "./identity-intent.ts";
+
+const to = "editor@example.invalid";
+const token = Buffer.alloc(32, 1).toString("base64url");
+const account = {status:"active", verified:true};
+const prefix = "https://outpost.tgoliveira11.tech/";
+const notice = {to, subject:"New sign-in to Outpost", html:"never forward", text:"never forward"};
+
+test("only reviewed notices for the verified publisher", () => {
+  for (const [subject, kind] of [
+    ["New sign-in to Outpost","sign-in"], ["Your Outpost password was changed","password-changed"],
+    ["Two-factor authentication disabled on Outpost","two-factor-disabled"],
+    ["Your Outpost email address was changed","email-changed"]
+  ]) assert.deepEqual(intent({...notice,subject},to,account),{kind});
+  for (const change of [{to:"other@example.invalid"}, {subject:"validation"}, {subject:"Sign in to Outpost"}])
+    assert.throws(()=>intent({...notice,...change},to,account));
+  for (const record of [undefined,{...account,status:"inactive"},{...account,verified:null}])
+    assert.throws(()=>intent(notice,to,record));
+});
+test("verification and reset preserve only the canonical token", () => {
+  for (const [subject,path,kind] of [["Verify your email — Outpost","verify-email","verify"],
+      ["Reset your password — Outpost","reset-password","reset"]]) {
+    const text = prefix+path+"?token="+token;
+    const mail = {to,subject,text:"Hello\n\n"+text+"\n\nThanks"};
+    assert.deepEqual(intent(mail,to,account),{kind,token});
+    const unverified = {...account,verified:null};
+    if (kind === "verify") assert.deepEqual(intent(mail,to,unverified),{kind,token});
+    else assert.throws(()=>intent(mail,to,unverified));
+    for (const changed of [undefined,text+"#fragment", text+"&other=x", text+"\n"+text,
+        text.replace(prefix,"https://other.invalid/"),text.slice(0,-1),text.replace(path,"admin")])
+      assert.throws(()=>intent({...mail,text:changed},to,account));
+  }
+});
+test("one fixed Server request per attempt, no forwarding, retry or fallback", async t => {
+  let calls = 0;
+  const statuses = [202,200,401,503];
+  const key = "test-key";
+  const mock = t.mock.method(globalThis,"fetch",async ()=>new Response(null,{status:statuses[calls++]}));
+  const message = intent(notice,to,account);
+  await enqueue(message,key);
+  for (let i=1;i<statuses.length;i++) await assert.rejects(enqueue(message,key),/unavailable/);
+  assert.equal(calls,statuses.length);
+  for (const {arguments:[url, options]} of mock.mock.calls) {
+    assert.equal(url,"https://outpost-server.vercel.app/api/showcase-mail");
+    assert.equal(options.redirect,"error");
+    assert.equal(options.headers.Authorization,"Bearer "+key);
+    assert.match(options.headers["Idempotency-Key"],/^[a-f0-9-]{36}$/);
+    assert.equal(options.body,JSON.stringify({kind:"sign-in"}));
+  }
+});
+test("same account link deduplicates while other actions retain their own key", async t => {
+  const mock=t.mock.method(globalThis,"fetch",async()=>new Response(null,{status:202}));
+  for(const kind of ["verify","verify","reset"]) await enqueue({kind,token},"test");
+  const ids=mock.mock.calls.map(c=>c.arguments[1].headers["Idempotency-Key"]);
+  assert.equal(ids[0],ids[1]);
+  assert.notEqual(ids[0],ids[2]);
+  assert.match(ids[0],/^[a-f0-9]{8}-[a-f0-9]{4}-8[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/);
+});

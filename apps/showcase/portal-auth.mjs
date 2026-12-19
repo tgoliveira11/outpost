@@ -2,7 +2,7 @@ import { readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 
 // Apply once to the pinned PostForge source. Fail the build on upstream drift.
-export async function configureAuth(root) {
+export async function configureAuth(root, central = false) {
   const path = file => join(root, "src", file);
   const read = file => readFile(path(file), "utf8");
   const save = (file, body) => writeFile(path(file), body);
@@ -106,6 +106,14 @@ async function currentPublisher(id: string, email?: string | null): Promise<bool
 `]);
   await edit("lib/email/outpost-email-provider.ts",
     ['process.env.POSTFORGE_SHOWCASE_DEPLOYMENT === "1" && process.env.VERCEL_ENV === "production"', 'process.env.EMAIL_PROVIDER === "outpost"']);
+  if (central) {
+    await edit("app/api/auth/register/route.ts",
+      ['import { getOutpost } from "@/lib/email/outpost";', 'import { checkMail } from "@/lib/email/server-mail";'],
+      ["readEnv, readAdminEmail", "readAdminEmail"],
+      [/    if \(readEnv\("EMAIL_PROVIDER"\)[^\n]+\n    getOutpost\(\);[^\n]+/, "    checkMail();"]);
+    await save("lib/email/email-provider-factory.ts", 'export { createEmailProvider } from "./server-mail";\n');
+    return;
+  }
   await edit("app/api/cron/outpost/route.ts",
     [/^  if \(readEnv\("POSTFORGE_SHOWCASE_DEPLOYMENT"\).*\n/m, ""]);
 }

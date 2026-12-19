@@ -21,7 +21,7 @@ Source line numbers in the frozen owner handoff (hash in [manifest](EVIDENCE-MAN
 |23,78,80, 138|R13|[SECURE-AUTH-INTEGRATION](SECURE-AUTH-INTEGRATION.md)|ADR-003|B13|T13|v0.3 · G2|[Passed release and independent guard checks](G2-STATUS.md)|
 |74,78, 138|R14|[SECURE-AUTH-INTEGRATION](SECURE-AUTH-INTEGRATION.md)|ADR-003, ADR-004|B14|T14|v0.3 · G2|[Passed message scope and incident replay checks](G2-STATUS.md)|
 |78,80, 138|R15|[SECURE-AUTH-INTEGRATION](SECURE-AUTH-INTEGRATION.md)|ADR-011|B15|T15|v0.3 · G2|[Rotation, revocation and rollups passed, comparison deferred](G2-STATUS.md)|
-|78,80,128, 138|R16|[SECURE-AUTH-INTEGRATION](SECURE-AUTH-INTEGRATION.md)|ADR-010, ADR-014|B16|T16|v0.3 · G2|[Canceled by owner, recovery unverified](G2-STATUS.md)|
+|78,80,128, 138|R16|[SECURE-AUTH-INTEGRATION](SECURE-AUTH-INTEGRATION.md)|ADR-010, ADR-014|B16|T16|v0.3 · G2|[Reopened · production recovery unverified](SHOWCASE-CUTOVER.md)|
 |64,84, 139|R17|[API-SPEC](API-SPEC.md)|ADR-022|B17|T17|v0.4 · G3|[HTTPS passed locally, API-1/2 gaps](G3-STATUS.md)|
 |64,84, 139|R18|[API-SPEC](API-SPEC.md)|ADR-009|B18|T18|v0.4 · G3|[Installed SDK and Edge preflight passed](G3-STATUS.md)|
 |88,96,128, 139|R19|[TEMPLATE-SPEC](TEMPLATE-SPEC.md)|ADR-005, ADR-007, ADR-012|B19|T19|v0.4 · G3|[Atomic rollback and lost 202 passed](G3-STATUS.md)|

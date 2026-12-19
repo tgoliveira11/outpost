@@ -53,7 +53,7 @@ const admin = await load(origin+"/admin",307);
 const login = new URL(admin.headers.get("location"), origin);
 assert.equal(login.origin+login.pathname, origin+"/login");
 await admin.body?.cancel();
-for (const [path,status] of [["/api/cron/outpost",401],["/api/mcp",404],["/missing-page",404]]) {
+for (const [path,status] of [["/api/cron/outpost",process.argv.includes("--server-mail") ? 404 : 401],["/api/mcp",404],["/missing-page",404]]) {
   await (await load(origin+path,status)).body?.cancel();
 }
 assert.deepEqual(await (await load(origin+"/api/auth/session")).json(),{});

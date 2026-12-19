@@ -12,7 +12,7 @@ The owner approved G0 and authorized Codex development of the 44-story roadmap a
 |B12|Packed compatibility passed with HTTP exception|[Consumer checks](../../../apps/server/compatibility/README.md) passed native key, revocation, action, permanent failure, transactional rollback and committed retry scenarios. See exception below.|
 |B13–B14|Passed|[Release, independent guards, scoped message authorization and incident replay](G2-STATUS.md) passed. Production message admission remains closed.|
 |B15|[G2 closed with follow-up](G2-STATUS.md#follow-up-g2-t15)|[Usage aggregation and lifecycle](../../../apps/server/provenance/B15.md) passed development rollback checks. Comparative performance remains unverified.|
-|B16|Canceled by owner|Historical [owner MFA](G2-STATUS.md) and [Vault controls](SERVER-KEY-CUSTODY.md) remain in place. Recovery remains unverified.|
+|B16|[Reopened](SHOWCASE-CUTOVER.md)|Historical [owner MFA](G2-STATUS.md) and [Vault controls](SERVER-KEY-CUSTODY.md) remain in place. Recovery remains unverified.|
 |B17–B18|[G3 closed with deferred checks](G3-STATUS.md)|Local raw HTTPS, installed SDK and Edge preflight passed. Full deployed parity remains open.|
 |B19|T19 passed in isolation|[Atomic rollback and lost 202](G3-STATUS.md#execution-record) passed using the encrypted host ledger.|
 |B20–B21|Implemented, partial evidence|[Queue and retention](G3-STATUS.md) passed bounded pre-dispatch checks and erasure replay on a temporary copy. Provider and independent backup exercises remain open.|
