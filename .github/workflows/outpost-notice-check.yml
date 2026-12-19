@@ -1,0 +1,12 @@
+name: Check Outpost gate notice
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  verify:
+    uses: tgoliveira11/outpost/.github/workflows/outpost-templates.yml@ea8cc9221ffd720f21f10f632190aee623b24fac
+    with:
+      source: apps/server/templates/gate-closed.json
+      goldens: apps/compiler/gate-closed.golden.json
+      publish: false

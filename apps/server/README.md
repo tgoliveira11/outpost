@@ -1,4 +1,4 @@
-# Outpost Server · G5 closed with deferred checks
+# Outpost Server · G6 in progress
 
 [G3 work](../../docs/discovery/OUTPOST-DISC-001/G3-STATUS.md) covers [raw HTTPS](src/http.ts), the [private client](../client/), [relay](../relay/) and [queue and retention](provenance/b20-b21.md). Run `node provenance/b17.mjs` to check the error and state vocabulary and closed response. No messaging route is exposed.
 
@@ -76,3 +76,5 @@ The permanent [message policy caller](src/message-policy.ts) requests a one-use 
 This consumer stops at the policy decision. A denial or a positive decision with delivery disabled leaves a failed row with an audit reason. No provider adapter, opening key or recurring production schedule is enabled. The Worker database role and the Vercel Worker identity are separate. A trusted host selects namespace context. The database login alone is not a per-tenant security boundary.
 
 [G5 evidence](../../docs/discovery/OUTPOST-DISC-001/G5-STATUS.md) covers the private registry and registered admission. Publication and delivery remain disabled.
+
+[G6](../../docs/discovery/OUTPOST-DISC-001/G6-STATUS.md) adds a private compiler and a protected registry adapter. Neither the manual check nor the Server currently enables publication.

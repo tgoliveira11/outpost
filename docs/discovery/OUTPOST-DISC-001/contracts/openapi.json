@@ -219,6 +219,20 @@
         "parameters": [
           {
             "in": "header",
+            "name": "X-Outpost-Provenance",
+            "required": true,
+            "description": "GitHub Actions OIDC JWT with audience outpost:templates: followed by the lowercase SHA-256 hex of the lock bytes.",
+            "schema": { "type": "string", "minLength": 1, "maxLength": 8192 }
+          },
+          {
+            "in": "header",
+            "name": "X-Outpost-Lock",
+            "required": true,
+            "description": "Unpadded base64url of the complete canonical deployment lock.",
+            "schema": { "type": "string", "maxLength": 6144, "pattern": "^[A-Za-z0-9_-]+$" }
+          },
+          {
+            "in": "header",
             "name": "X-Correlation-Id",
             "required": false,
             "schema": {

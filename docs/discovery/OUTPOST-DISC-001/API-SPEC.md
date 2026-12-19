@@ -85,3 +85,7 @@ For the synthetic raw input in contracts/examples.json, use POST /v1/messages wi
 ## Registered admission status
 
 The private adapter accepts pinned templates under a digest-bound policy. [G5 evidence](G5-STATUS.md) records the remaining checks before public activation.
+
+## Private publisher
+
+PUT /v1/templates requires both proof headers in the OpenAPI draft and a dedicated Secure Auth bearer. [Admission details](../../../apps/server/provenance/B29.md) define the trust pins and signed audience. The endpoint remains unmounted.
