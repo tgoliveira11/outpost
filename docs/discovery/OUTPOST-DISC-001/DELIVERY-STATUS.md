@@ -13,7 +13,9 @@ The owner approved G0 and authorized Codex development of the 44-story roadmap a
 |B13–B14|Passed|[Release, independent guards, scoped message authorization and incident replay](G2-STATUS.md) passed. Production message admission remains closed.|
 |B15|[G2 closed with follow-up](G2-STATUS.md#follow-up-g2-t15)|[Usage aggregation and lifecycle](../../../apps/server/provenance/B15.md) passed development rollback checks. Comparative performance remains unverified.|
 |B16|Canceled by owner|Historical [owner MFA](G2-STATUS.md) and [Vault controls](SERVER-KEY-CUSTODY.md) remain in place. Recovery remains unverified.|
-|B17–B38|Queued by gate|[B20 partial evidence](SERVER-KEY-CUSTODY.md#ordinary-queue-and-failure-recovery) covers ordinary Worker recovery before dispatch. G2 cleared the way for G3 development.|
+|B17|[G3 in progress](G3-STATUS.md)|Internal HTTP response mapping started. No live message route.|
+|B18–B21|Await B17|[B20 partial evidence](SERVER-KEY-CUSTODY.md#ordinary-queue-and-failure-recovery) covers ordinary Worker recovery before dispatch. See the [remaining checks](G3-STATUS.md#remaining-acceptance).|
+|B22–B38|Queued by gate|Await G3 and subsequent milestones.|
 |B39|Portal live|[Showcase](https://outpost.tgoliveira11.tech) on Vercel with Cloudflare DNS. [PostForge publisher](../../../apps/showcase/README.md) sign-in confirmed. Embedded Outpost recorded Resend acceptance. Editorial publication and rollback checks remain open.|
 |B40|Queued|Final release checks after dependencies.|
 |B41–B44|Conditional|Separate decision per extension.|
