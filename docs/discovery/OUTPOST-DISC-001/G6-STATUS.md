@@ -1,6 +1,6 @@
 # G6 · Compiler and CI
 
-Open following [G5 closure](G5-STATUS.md). T26 and T27 remain deferred. This branch adds private tooling and a reusable workflow. It does not deploy the publisher, change a standalone, grant a role or enable sending.
+Closed for progression by owner decision with T28 and T29 deferred. Resume the remaining checks below before activation. This gate follows [G5 closure](G5-STATUS.md). T26 and T27 remain deferred. This branch adds private tooling and a reusable workflow. It does not deploy the publisher, change a standalone, grant a role or enable sending.
 
 |Requirement|Implementation|Observed locally|Remaining acceptance|
 |---|---|---|---|
