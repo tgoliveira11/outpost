@@ -94,7 +94,7 @@ after all callers have stopped.
 
 The same command also created 100 distinct sealed synthetic account messages
 using project_mail.enqueue as op_api in a single transaction. The local
-project had a 200/hour test allowance and the 10,000 sent history rows were
+project had a 200/hour test allowance on the initial run (400/hour for the expanded paired run) and the 10,000 sent history rows were
 one day old. Eight established connections raced through project_mail.claim
 as op_showcase_worker, then project_mail.fence as outpost_control for sign,
 reserve and finish, each with a synthetic receipt UUID at finish. A separate
@@ -113,3 +113,28 @@ measurement excludes admission, cold start, wake transport, real Broker
 authorization, decryption, provider and delivery. Synthetic receipts only
 model success. The run cannot establish end-to-end latency, exactly-once
 provider behavior, retry safety after crashes or fairness between projects.
+
+## Alternating warm admissions
+
+Expanded harness on the same disposable platform, 200 transactions alternating modes.
+The test calls the actual armRecovery and checkRecovery functions with a pg
+tag adapter. An immediate synthetic receipt replaces external publication.
+One lost wake is isolated from the ordinary samples. The provider attempt
+boundary is the acknowledgement of the SQL reserve fence. Values in ms.
+
+| Mode | Stage | n | p50 | p95 | p99 | Maximum |
+| --- | --- | ---: | ---: | ---: | ---: | ---: |
+| Baseline | BEGIN through commit | 100 | 1.76 | 2.01 | 2.45 | 3.12 |
+| Guard | BEGIN through commit | 99 | 2.09 | 2.38 | 2.73 | 2.73 |
+| Baseline | Commit to simulated attempt | 100 | 2.04 | 2.49 | 4.08 | 6.74 |
+| Guard | Commit to simulated attempt | 99 | 2.01 | 2.21 | 2.38 | 2.38 |
+| Baseline | BEGIN to simulated attempt | 100 | 3.81 | 4.75 | 6.09 | 8.36 |
+| Guard | BEGIN to simulated attempt | 99 | 4.11 | 4.51 | 5.11 | 5.11 |
+
+The last immediate wake was discarded. The guard read the committed row
+and drove reserve in 2.28 ms excluding the scheduling delay, then observed
+terminal state. The subsequent eight-session burst returned 100 distinct
+receipts with 52.25/83.85/88.18/88.48 ms to claim. These runs exercise
+database and guard logic only. The 0.37 ms increase in admission p95
+excludes HTTP, signing infrastructure, credential validation and real queue
+round trips. No production latency or improvement is established.

@@ -1,3 +1,4 @@
+import {armRecovery,checkRecovery} from "../portal/lib/recovery.ts"
 // Run from apps/server. The helper creates networkless, disposable PostgreSQL.
 import {withServer} from '../provenance/local-postgres.mjs'
 import {readFileSync} from 'node:fs'
@@ -135,8 +136,58 @@ await withServer(async(pool,q)=>{
  }finally{observer.release(true)}
  // One commit makes every contender visible together. Time only post-commit work.
  await run(`INSERT INTO op.sender_domains VALUES('example.invalid','project-a',true);
- UPDATE project_mail.projects SET limit_hour=200 WHERE slug='project-a'`)
+ UPDATE project_mail.projects SET limit_hour=400 WHERE slug='project-a'`)
  const credential=(await run("select id from project_mail.keys where project='project-a'")).rows[0].id
+ // Paired warm SQL measurements. No HTTP, no external provider or queue.
+ const tagged=(parts,...values)=>run(parts.reduce((text,part,i)=>text+(i?'$'+i:'')+part,''),values)
+ const byMode=[[],[]]
+ const watcher=await pool.connect()
+ try{
+  await watcher.query('set role op_api')
+  const read=async id=>(await watcher.query('select project_mail.guard_state($1) as state',[id])).rows[0].state
+  for(let i=0;i<200;i++){
+   const guarded=i%2
+   const mid=randomUUID()
+   const envelope=await sealMessage('project-a',mid,Buffer.from('synthetic'))
+   const start=performance.now()
+   await run('begin; set local role op_api')
+   await run(`select project_mail.enqueue($1,'project-a',1,$2,$2,$3,$3,'account',$4,now()+interval '14 minutes')`,
+    [credential,mid,mac,envelope])
+   if(guarded)await armRecovery(tagged,mid,async id=>{
+    assert.equal(id,mid)
+    return {messageId:randomUUID()}
+   })
+   await run('commit')
+   const committed=performance.now()
+   let attempt
+   const deliver=async()=>{
+    await run('set role op_showcase_worker')
+    const {lease}=(await run(project)).rows[0]
+    assert.equal(lease.id,mid)
+    await run('set role outpost_control')
+    const digest=createHash('sha256').update(lease.snapshot).digest('hex')
+    for(const step of ['sign','reserve','finish']){
+     if(step==='finish')attempt=performance.now()
+     const {result}=(await run('select project_mail.fence($1,$2,$3,$4,$5) as result',
+      [mid,lease.binding,step,digest,step==='finish'?randomUUID():null])).rows[0]
+     if(step==='finish')assert.equal(result.accepted,true)
+    }
+    await run('reset role')
+   }
+   // Drop the final immediate wake. Only the recovered check can deliver it.
+   if(i!==199)await deliver()
+   if(guarded)assert.equal(await checkRecovery(mid,read,deliver),'done')
+   if(i===199)console.log('PASS lost wake via guard (no timer), ms', (attempt-committed).toFixed(2))
+   else byMode[guarded].push([committed-start,attempt-committed,attempt-start])
+  }
+  for(const rows of byMode){
+   console.log('warm n',rows.length,'admission, postcommit, total to simulated attempt ms')
+   for(const col of [0,1,2]){
+    const sorted=rows.map(row=>row[col]).sort((a,b)=>a-b)
+    console.log([50,95,99,100].map(p=>sorted[Math.ceil(p*rows.length/100)-1].toFixed(2)))
+   }
+  }
+ }finally{watcher.release(true)}
  const sessions=[]
  try{
   for(let i=0;i<8;i++)sessions.push(await pool.connect())

@@ -83,7 +83,10 @@ export async function POST(req:Request){
   if(!receipt.deduplicated){
     const mode=process.env.OUTPOST_RECOVERY;
     if(mode && !["shadow","guarded","off"].includes(mode))throw Error("Recovery configuration");
-    if(mode==="guarded")await armRecovery(sql,id,schedule);
+    if(mode==="guarded"){
+      try{await armRecovery(sql,id,schedule)}
+      catch{throw Error("Recovery unavailable")}
+    }
     if(mode==="shadow")shadowId=id;
   }
   return reply(receipt.deduplicated?200:202,{...receipt,correlationId:randomUUID()});
