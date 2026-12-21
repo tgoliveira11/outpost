@@ -80,3 +80,21 @@ test("a warm request cannot take a lease", async()=>{
   assert.equal(relays.length,0);
   assert.equal(queue.length,1);
 });
+
+test("empty legacy, compact and drained ticks retain immediate wake",async t=>{
+ t.after(()=>{delete process.env.OUTPOST_CRON_MODE;delete process.env.OUTPOST_LEGACY_QUEUE});
+ for(const [mode,legacy,calls] of [["","",4],["compact","",2],["compact","disabled-and-drained",1]]){
+   process.env.OUTPOST_CRON_MODE=mode;
+   process.env.OUTPOST_LEGACY_QUEUE=legacy;
+   queries.length=0;
+   assert.equal(await invoke(true),204);
+   assert.equal(queries.length,calls);
+   queue.push({id:"new"});
+   assert.equal(await invoke(),204);
+   assert.equal(queue.length,0);
+ }
+ queue.push(...Array.from({length:13},(_,id)=>({id})));
+ assert.equal(await invoke(true),204);
+ assert.equal(queue.length,1);
+ assert.equal(new Set(relays.slice(-12).map(([r])=>r.id)).size,12);
+});

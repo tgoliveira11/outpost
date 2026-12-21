@@ -39,14 +39,21 @@ export default async function handler(req,res) {
       if(item?.lease) await openForRelay(item.lease,true,req.body.hint);
       return res.status(204).end();
     }
-    const [row]=await stats.query("legacy",()=>sql`select * from outpost_leases.showcase_claim(${manual?req.body.id:null})`);
+    const retired=scheduled && process.env.PROJECT_MAIL==="enabled" &&
+      process.env.OUTPOST_LEGACY_QUEUE==="disabled-and-drained";
+    const [row]=retired?[]:await stats.query("legacy",()=>sql`select * from outpost_leases.showcase_claim(${manual?req.body.id:null})`);
     if(scheduled && process.env.PROJECT_MAIL==="enabled"){
       const started=Date.now();
+      // Opt-in only. NULL can mean a suppression, so keep normal fanout
+      // unless delayed recovery of the next FIFO row is acceptable.
+      const compact=process.env.OUTPOST_CRON_MODE==="compact";
+      const probe=compact && !row;
+      const first=probe?(await stats.query("project",()=>sql`select project_mail.claim() as lease`))[0]?.lease:null;
       const results=await Promise.allSettled([
         ...(row?[openForRelay(row)]:[]),
-        ...Array.from({length:3},async()=>{
+        ...Array.from({length:probe&&!first?0:3},async(_,lane)=>{
           for(let i=0;i<4 && Date.now()-started<20000;i++){
-            const [item]=await stats.query("project",()=>sql`select project_mail.claim() as lease`);
+            const [item]=first && !lane && !i?[{lease:first}]:await stats.query("project",()=>sql`select project_mail.claim() as lease`);
             if(!item?.lease) break;
             await openForRelay(item.lease,true);
           }
