@@ -55,6 +55,8 @@ export async function POST(req:Request){
   const {apiKeyService}=await auth.getServices();
   const key=await apiKeyService.validateKey(token);
   if(!key||key.scopes.length!==1||key.scopes[0]!=="messages:send")return reply(401);
+  // Overlap connection warmup with policy lookup. No claim before commit.
+  if(!pilotMode())void warmWorker();
   let shadowId:string|undefined;
   let pending:Promise<string|undefined>|undefined;
   const response=await sql.begin(async sql=>{
@@ -67,7 +69,6 @@ export async function POST(req:Request){
   const {recipient,fingerprint,sealed}=await prepareProject(cfg,id,stream,input);
   if(!pilotMode()){
     pending=prepareHint(cfg.slug,id,decisionRevision);
-    void warmWorker();
   }
   if(cfg.full_delivery){
     await withSource(cfg.slug,stream,input,async()=>true);

@@ -40,6 +40,40 @@ definitions and the final Server deployment metadata included both the outpost-r
 200. The final release ran the same recovery implementation but did not
 repeat the intentionally interrupted email test.
 
+## Queue redelivery and release verification
+
+The v2beta consumer accepts inline signed guards and empty notifications
+that identify a queued message. For an empty notification the SDK retrieves
+the message with deployment credentials. Both paths verify the topic and
+guard MAC before reading PostgreSQL or waking the Worker. A pending guard
+requests another delivery. A terminal message needs no further wake.
+
+Check that the active Server and Worker deployment IDs match the Neon
+singleton as well as the Vercel pins. Health endpoints alone do not prove
+the claim path. Verify a 200 claim and relay, a single receipt per message,
+and signed delivery events. Measure ordinary and delayed dispatch separately.
+Report webhook ingestion lag separately from provider delivery time.
+
+### Production retest on 2026-12-21 (UTC)
+
+The release included a deployment-only exercise restricted to one MCP
+occurrence until 16:19 UTC. The source branch omits that exception. For
+this message the Server withheld the immediate wake and requested a retry
+on delivery one. The two callbacks at 16:10:25.849 and 16:10:37.355 both
+returned 200. The Worker claimed the message after the second callback.
+
+| Path | Row to sent | Sent to delivered | Row to delivered | HTTP ingress to delivered |
+| --- | ---: | ---: | ---: | ---: |
+| Forced retry | 29.460 s | 1.212 s | 30.672 s | 37.203 s |
+| Ordinary wake | 3.041 s | 1.025 s | 4.066 s | 5.865 s |
+
+Each message had one receipt and three signed events (sent, delivered,
+opened). All six webhook requests returned 204. The ordinary guard callback
+returned 200 after delivery. An older release still received a 403 on an
+earlier guard. Group logs by deployment when checking a cutover. These
+samples measure from row creation and HTTP request arrival respectively.
+Neither measures a latency percentile. An open can be an image proxy.
+
 ## Operations and rollback
 
 Check queue delivery age, callback errors and repeated delivery counts on

@@ -32,13 +32,35 @@ const consume=handleCallback(async (data,metadata)=>{
 });
 export async function POST(request:Request){
  if(!["shadow","guarded"].includes(process.env.OUTPOST_RECOVERY??""))return new Response(null,{status:404});
- // Reject untrusted callbacks before the SDK can act on receipt metadata.
+ // Inline notifications carry the signed guard. Reference notifications
+ // require the SDK to retrieve it with the deployment's queue credentials.
+ // Both paths authenticate the payload in the handler before any database IO.
  const h=request.headers;
- const size=Number(h.get("content-length"));
+ const group=h.get("ce-vqsconsumergroup")??"";
+ const message=h.get("ce-vqsmessageid")??"";
+ const region=h.get("ce-vqsregion");
+ const denied=()=>new Response(null,{status:403});
  if(h.get("ce-type")!=="com.vercel.queue.v2beta" || h.get("ce-vqsqueuename")!==topic ||
-    !h.get("ce-vqsreceipthandle") || !Number.isInteger(size) || size<1 || size>512 ||
-    h.has("content-encoding"))return new Response(null,{status:403});
- try{verifiedId(await request.clone().json(),topic)}
- catch{return new Response(null,{status:403})}
+    !/^[a-zA-Z0-9_-]{1,256}$/.test(group) || !/^[a-zA-Z0-9_-]{1,256}$/.test(message) ||
+    (region!==null && !/^[a-z]{2,5}[0-9]{1,2}$/.test(region)) ||
+    h.has("content-encoding"))return denied();
+ const inline=!!h.get("ce-vqsreceipthandle");
+ const limit=inline?512:0;
+ const length=h.get("content-length");
+ if(length!==null && (!/^\d+$/.test(length)||Number(length)>limit))return denied();
+ const reader=request.clone().body?.getReader();
+ try{
+   const bytes=new Uint8Array(limit);
+   let size=0;
+   while(reader){
+     const {done,value}=await reader.read();
+     if(done)break;
+     if(size+value.length>limit){void reader.cancel();return denied()}
+     bytes.set(value,size);
+     size+=value.length;
+   }
+   if(length!==null && size!==Number(length))return denied();
+   if(inline)verifiedId(JSON.parse(new TextDecoder().decode(bytes.subarray(0,size))),topic);
+ }catch{return denied()}
  return consume(request);
 }
