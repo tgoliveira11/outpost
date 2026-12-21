@@ -177,8 +177,8 @@ if (!editorial) {
     .replace(/    language: readSettingOrEnv.*$/m, '    language: "en",'));
   const discovery = "src/modules/public/ai-discovery.ts";
   if (!read(discovery).includes("@/outpost/guides")) {
-    save(discovery, 'import { pages as guides } from "@/outpost/guides";\n'+read(discovery)
-      .replace('["Home", "/"],', '["Home", "/"],\n    ...Object.entries(guides).map(([slug, [label]]) => [(slug === "roadmap" ? "Outpost Server 1.0.0-rc.1 · " : slug === "agents" ? "Outpost MCP 1.0.0 · " : "Outpost Standalone 2.1.1 · ") + label, "/" + slug] as const),'));
+    save(discovery, 'import { pages as guides, versions } from "@/outpost/guides";\n'+read(discovery)
+      .replace('["Home", "/"],', '["Home", "/"],\n    ...Object.entries(guides).map(([slug, [label]]) => [(slug === "roadmap" ? "Outpost Server " + versions.server + " · " : slug === "agents" ? "Outpost MCP " + versions.mcp + " · " : "Outpost Standalone " + versions.standalone + " · ") + label, "/" + slug] as const),'));
   }
   const next = read("next.config.ts");
   if (!next.includes("X-Robots-Tag")) save("next.config.ts", next.replace(

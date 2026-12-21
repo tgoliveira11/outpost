@@ -53,4 +53,4 @@ The RSS handler uses `Cache-Control: no-store` to avoid retaining an empty pre-p
 
 ### Release display
 
-The product versions in [guides.ts](guides.ts) follow independent release lines. Confirm the stable Standalone tag, Server pre-release tag and npm MCP version before changing the links. The home announcement links to the native [PostForge article](journal/outpost-server-1-0-0-rc-1.md) while it is featured or recent and falls back to the GitHub release otherwise. Keep the existing editorial feature unless the publisher requests a change. Verify the public slug in the blog, search, canonical RSS feed and sitemap after publication.
+The product versions in [guides.ts](guides.ts) follow independent release lines. Confirm the stable Standalone tag, Server pre-release tag and npm MCP version before changing the links. The home announcement links to the native [PostForge article](journal/outpost-server-1-0-0-rc-2.md) while it is featured or recent and falls back to the GitHub release otherwise. Keep the existing editorial feature unless the publisher requests a change. Verify the public slug in the blog, search, canonical RSS feed and sitemap after publication.
