@@ -1,3 +1,4 @@
+import {claimMetrics} from "../lib/claim-metrics.mjs";
 import {timingSafeEqual} from "node:crypto";
 import postgres from "postgres";
 import {openForRelay,verifyWake,warmVault} from "../lib/vault.mjs";
@@ -21,6 +22,7 @@ export default async function handler(req,res) {
     try {await verifyWake(req.body,req.headers.authorization)}
     catch {return res.status(403).end()}
   }
+  const stats=claimMetrics(scheduled?"cron":manual?"manual":req.body.warm?"warm":"wake");
   let sql;
   try {
     const url=new URL(process.env.SHOWCASE_WORKER_DATABASE_URL);
@@ -33,18 +35,18 @@ export default async function handler(req,res) {
       return res.status(204).end();
     }
     if(wake){
-      const [item]=await sql`select project_mail.claim() as lease`;
+      const [item]=await stats.query("project",()=>sql`select project_mail.claim() as lease`);
       if(item?.lease) await openForRelay(item.lease,true,req.body.hint);
       return res.status(204).end();
     }
-    const [row]=await sql`select * from outpost_leases.showcase_claim(${manual?req.body.id:null})`;
+    const [row]=await stats.query("legacy",()=>sql`select * from outpost_leases.showcase_claim(${manual?req.body.id:null})`);
     if(scheduled && process.env.PROJECT_MAIL==="enabled"){
       const started=Date.now();
       const results=await Promise.allSettled([
         ...(row?[openForRelay(row)]:[]),
         ...Array.from({length:3},async()=>{
           for(let i=0;i<4 && Date.now()-started<20000;i++){
-            const [item]=await sql`select project_mail.claim() as lease`;
+            const [item]=await stats.query("project",()=>sql`select project_mail.claim() as lease`);
             if(!item?.lease) break;
             await openForRelay(item.lease,true);
           }
@@ -56,5 +58,5 @@ export default async function handler(req,res) {
     if(!row) return res.status(manual?409:204).end();
     await openForRelay(row);
     return res.status(200).json({accepted:true});
-  } catch {return res.status(503).end()}
+  } catch {return res.status(503).end()} finally {stats.flush()}
 }
