@@ -2,7 +2,9 @@
 
 21 December 2026 UTC. Baseline f9184a4, branch codex/idle-recovery. [Decision and diagrams](../adr/0011-hosted-idle-recovery.md) · [PostgreSQL](database.md) · [UI, health and SDK](ui.md) · [Fault and latency model](model.md).
 
-**Recommendation.** Keep the current production recovery path. Test a signed delayed verification per fresh committed intention with the existing immediate Worker. Do not migrate the old scheduler, create a service or change capacity for this experiment. No production SQL, deployment, provisioning, data migration or real mail was performed.
+**Production update.** See [production cutover](production.md) for the subsequently authorized permanent configuration and recovery result. The investigation below records the earlier baseline. Its pilot-only flags and no-change statements apply to that earlier phase.
+
+**Initial recommendation.** Keep the current production recovery path. Test a signed delayed verification per fresh committed intention with the existing immediate Worker. Do not migrate the old scheduler, create a service or change capacity for this experiment. No production SQL, deployment, provisioning, data migration or real mail was performed.
 
 ## Attribution
 

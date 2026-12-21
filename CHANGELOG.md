@@ -11,7 +11,7 @@ Conventions for contributors and agents: [docs/contributing.md](./docs/contribut
 
 ### Added
 
-- Private Server pilot for delayed recovery checks, sampled Worker claim outcomes and a database-free liveness route. Existing polling remains the default. See the [pilot runbook](docs/idle/README.md).
+- Hosted Server delayed recovery checks, sampled Worker claim outcomes and a database-free liveness route. The hosted Worker no longer polls every minute. Standalone schedules are unchanged. See the [production runbook](docs/idle/production.md).
 
 - Published the restricted local MCP client as `@tgoliveira/outpost-mcp` 1.0.0 and listed it in the Official MCP Registry.
 - Expanded the PostForge showcase with deployment guides, native editorial discovery and three technical articles.

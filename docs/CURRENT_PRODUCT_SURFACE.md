@@ -147,8 +147,8 @@ claim the quality session or a release.
 | `.github/workflows/ci.yml` | PR + push to `main` validation |
 | `.github/workflows/publish.yml` | **Manual** npm publish + tag + GitHub Release |
 
-## Hosted Server pilot
+## Hosted Server recovery
 
 The private portal adds GET /api/live (process only) and POST /api/recovery
-(disabled by default, signed queue callbacks only). See the
-[isolated recovery pilot](idle/README.md). No SDK route or export changes.
+(signed queue callbacks only). See the
+[production recovery runbook](idle/production.md). No SDK route or export changes.

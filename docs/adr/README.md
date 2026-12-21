@@ -37,4 +37,4 @@ updated to point at it). Numbers are stable.
 | [0008](./0008-channel-agnostic-core-email-only.md) | Channel-agnostic core, email-only provider in v1. Optional inbox is not a second transport. | `EmailProvider` port, sealed inbox store |
 | [0009](./0009-trusted-publishing-provenance.md) | Trusted publishing (OIDC) + provenance for npm releases. | `publishConfig.provenance`, GitHub Actions OIDC |
 | [0010](./0010-ml-kem-768-at-rest.md) | Optional ML-KEM-768 at rest | Standalone encryption |
-| [0011](./0011-hosted-idle-recovery.md) | Proposed hosted project recovery pilot | Server guard and Worker flags |
+| [0011](./0011-hosted-idle-recovery.md) | Hosted project recovery | Server guard and Worker flags |

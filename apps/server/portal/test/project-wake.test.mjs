@@ -41,8 +41,10 @@ test("only fresh committed admissions request a wake",async t=>{
  };
  globalThis.schedule=()=>{events.push("wake");if(mode==="unavailable")throw Error()};
  globalThis.guard=()=>{events.push("arm");return {messageId:mode==="failure"?null:"ack"}};
- t.after(()=>{delete globalThis.guard;delete process.env.OUTPOST_RECOVERY});
+ t.after(()=>{delete globalThis.guard;delete process.env.OUTPOST_LEGACY_QUEUE;delete process.env.OUTPOST_RECOVERY});
  for(const [scenario,status,expected,config] of [
+ ["retired",503,[],"off"],
+ ["retired",202,["arm","commit","wake"],"guarded"],
  ["fresh",202,["arm","commit","wake"],"guarded"],
  ["failure",503,["arm"],"guarded"],
  ["failure",202,["commit","wake"],"shadow"],
@@ -50,6 +52,7 @@ test("only fresh committed admissions request a wake",async t=>{
  ["duplicate",200,["commit"],"guarded"],
  ["rollback",503,[]],["duplicate",200,["commit"]],["fresh",202,["commit","wake"]],["unavailable",202,["commit","wake"]]]){
   process.env.OUTPOST_RECOVERY=config??"";
+  process.env.OUTPOST_LEGACY_QUEUE=scenario==="retired"?"disabled-and-drained":"";
   mode=scenario;events.length=0;
   const res=await POST(new Request("https://outpost-server.vercel.app/api/v1/messages",{method:"POST",body:"{}",headers:{
    "content-length":"2","content-type":"application/json","x-forwarded-proto":"https","idempotency-key":"event123",authorization:"Bearer sa_"+"x".repeat(32)

@@ -82,6 +82,7 @@ export async function POST(req:Request){
   const receipt=result!.receipt;
   if(!receipt.deduplicated){
     const mode=process.env.OUTPOST_RECOVERY;
+    if(process.env.OUTPOST_LEGACY_QUEUE==="disabled-and-drained" && mode!=="guarded")throw Error("Recovery required");
     if(mode && !["shadow","guarded","off"].includes(mode))throw Error("Recovery configuration");
     if(mode==="guarded"){
       try{await armRecovery(sql,id,schedule)}

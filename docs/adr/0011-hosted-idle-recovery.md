@@ -1,11 +1,11 @@
 # ADR 0011: Let the hosted project queue sleep between admissions
 
-- Status: Proposed
+- Status: Accepted
 - Date: 2026-12-21
 
 ## Context
 
-Disabled by default. Standalone keeps ADR 0002. Hosted guarded mode makes an explicit exception to the ingestion queue-write rule for an opaque verification only. No change to the SDK, published artifacts, public enqueue schema, existing schedules, project quotas or provider policy. See the [evidence, economics and rollout](../idle/README.md).
+The [production configuration](../idle/production.md) enables this on the hosted Server. Standalone keeps ADR 0002. Hosted guarded mode makes an explicit exception to the ingestion queue-write rule for an opaque verification only. No change to the SDK, published artifacts, public enqueue schema, Standalone schedules, project quotas or provider policy. See the [evidence, economics and rollout](../idle/README.md).
 
 ### Existing deployment at f9184a4
 
@@ -60,7 +60,7 @@ sequenceDiagram
   end
 ```
 
-Fresh admission only. The advisory lock precedes scheduling and lives until commit or abort. SQL 053 takes the matching nonblocking lock and uses a second statement under READ COMMITTED. A premature check cannot mistake an uncommitted row for rollback. A hash collision adds contention. A queue timeout can leave a harmless orphan verification. The 175 ms application timeout covers the receipt wait, excluding SQL round trips, and cannot cancel an already submitted request. A transaction-local two-second idle timeout bounds abandoned sessions. Failure returns 503 before acceptance. Retry the same occurrence. No delivery signal on rollback. Shadow schedules after commit and observes without waking. Shadow cannot prove protection of the commit gap.
+Fresh admission only. The advisory lock precedes scheduling and lives until commit or abort. SQL 053 takes the matching nonblocking lock and uses a second statement under READ COMMITTED. A premature check cannot mistake an uncommitted row for rollback. A hash collision adds contention. A queue timeout can leave a harmless orphan verification. The 1,200 ms application timeout covers the receipt wait, excluding SQL round trips, and cannot cancel an already submitted request. A transaction-local two-second idle timeout bounds abandoned sessions. Failure returns 503 before acceptance. Retry the same occurrence. No delivery signal on rollback. Shadow schedules after commit and observes without waking. Shadow cannot prove protection of the commit gap.
 
 The delayed payload is an opaque random UUID and a topic-bound HMAC. Use a dedicated key per deployment environment. The Server checks proof before SDK processing and again inside the handler. The internal op_api function returns three states and no envelope or project fields. IDs are globally unique. It must never become a client status endpoint. The consumer releases its transaction before waking. It cannot select a recipient, project, lease, priority, secret or sender. The existing signed wake serves a shared FIFO. A check for A can cause eligible B to progress under B's own credentials. It cannot open B under A or mark A done from B's result. Loss of isolation or a requirement for dedicated tenant queues blocks rollout.
 

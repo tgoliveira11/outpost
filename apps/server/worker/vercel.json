@@ -11,10 +11,5 @@
       "main": false
     }
   },
-  "crons": [
-    {
-      "path": "/api/showcase",
-      "schedule": "* * * * *"
-    }
-  ]
+  "crons": []
 }

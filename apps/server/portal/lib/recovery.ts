@@ -9,7 +9,7 @@ export async function armRecovery(sql:TransactionSql,id:string,schedule:Schedule
   let timer:ReturnType<typeof setTimeout>|undefined;
   try {
     const receipt=await Promise.race([schedule(id,10),new Promise<never>((_,reject)=>{
-      timer=setTimeout(()=>reject(Error("Recovery unavailable")),175);
+      timer=setTimeout(()=>reject(Error("Recovery unavailable")),1200);
     })]);
     if(!receipt?.messageId)throw Error("Recovery unavailable");
   }finally{clearTimeout(timer)}
