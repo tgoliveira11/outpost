@@ -9,5 +9,15 @@
     "deploymentEnabled": {
       "main": false
     }
+  },
+  "functions": {
+    "app/api/recovery/route.ts": {
+      "experimentalTriggers": [
+        {
+          "type": "queue/v2beta",
+          "topic": "outpost-recovery-v1"
+        }
+      ]
+    }
   }
 }

@@ -25,6 +25,7 @@
     "@tgoliveira/outpost": "2.1.1",
     "@tgoliveira/secure-auth": "0.15.0",
     "@vercel/oidc": "6.0.5",
+    "@vercel/queue": "0.12.1",
     "drizzle-orm": "0.45.4",
     "jose": "6.3.1",
     "next": "16.5.1",

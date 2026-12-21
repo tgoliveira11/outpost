@@ -146,3 +146,9 @@ claim the quality session or a release.
 | `npm run audit:security:integrations` | Node 24 profile. Temporary lock of `zod` plus the seven optional peers at the exact versions in `package-lock.json`, including `@modelcontextprotocol/server@2.4.0`, audited with `--package-lock-only`. Does not materialize `node_modules`. |
 | `.github/workflows/ci.yml` | PR + push to `main` validation |
 | `.github/workflows/publish.yml` | **Manual** npm publish + tag + GitHub Release |
+
+## Hosted Server recovery
+
+The private portal adds GET /api/live (process only) and POST /api/recovery
+(signed queue callbacks only). See the
+[production recovery runbook](idle/production.md). No SDK route or export changes.

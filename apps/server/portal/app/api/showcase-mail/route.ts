@@ -4,7 +4,7 @@ export const runtime = "nodejs";
 let instance:ReturnType<typeof connectShowcase> | undefined;
 export async function POST(request:Request) {
   const unavailable = () => new Response(null,{status:503,headers:{"Cache-Control":"no-store"}});
-  if (!enabled() || !request.url.startsWith("https://") ||
+  if (process.env.OUTPOST_LEGACY_QUEUE==="disabled-and-drained" || !enabled() || !request.url.startsWith("https://") ||
       request.headers.get("x-forwarded-proto")!=="https") return unavailable();
   try {
     instance ??= connectShowcase().catch(()=>{instance=undefined;throw Error("Unavailable")});
