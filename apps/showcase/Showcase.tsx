@@ -31,8 +31,8 @@ export async function Home() {
   const entries = featuredPost ? [featuredPost, ...recent] : recent;
   return <Frame>
     <aside className="launch" aria-label="Release announcement">
-      <div><strong>Outpost Server {versions.server}</strong> <span>First release candidate</span></div>
-      <a href={entries.some(({post})=>post.slug===launchSlug) ? publicPostPath(launchSlug) : serverRelease}>Read the announcement →</a>
+      <div><strong>Outpost Server {versions.server}</strong> <span>Recovery without idle polling</span></div>
+      <a href={entries.some(({post})=>post.slug===launchSlug) ? publicPostPath(launchSlug) : serverRelease}>Explore the release →</a>
     </aside>
     <section className="hero">
       <div><small><i/>Transactional email · TypeScript</small>
@@ -101,7 +101,7 @@ export async function Home() {
     </section>
     <section className="spread questions"><small><i/>Field notes</small><h2>Before you integrate</h2>
       <details><summary>Can I switch providers?</summary><p>In Standalone, swap the transport adapter at the composition root. Check its delivery events and idempotency guarantees before changing providers.</p></details>
-      <details><summary>What happens if the Worker is offline?</summary><p>The saved message stays in the database. The Server cron checks for eligible work every minute. Expiry and suppression still apply, and uncertain sends can be held for review.</p></details>
+      <details><summary>What happens if the Worker is offline?</summary><p>The saved message stays in the database. A delayed check can wake the Worker again if the immediate signal fails. Expiry and suppression still apply, and uncertain sends can be held for review.</p></details>
       <details><summary>What can the provider see?</summary><p>Encryption protects stored recipient and body fields when enabled. The delivery provider receives readable content. Plan retention for messages, audit records and backups separately.</p></details>
     </section>
     <section className="journal" id="journal">

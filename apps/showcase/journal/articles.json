@@ -26,5 +26,12 @@
     "excerpt": "Follow a sign-in email through the shared queue, see how projects keep separate permissions and find out what our first release candidate still needs to prove.",
     "category": "Releases",
     "tags": ["Server", "Delivery", "MCP"]
+  },
+  {
+    "title": "How Outpost Server 1.0.0-rc.2 lets PostgreSQL sleep",
+    "slug": "outpost-server-1-0-0-rc-2",
+    "excerpt": "We replaced 1,440 daily polls with a recovery check for each message. Here is what happened when we deliberately dropped a Worker signal, and what it means for compute costs.",
+    "category": "Releases",
+    "tags": ["Server", "Delivery"]
   }
 ]

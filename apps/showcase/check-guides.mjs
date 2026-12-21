@@ -87,6 +87,11 @@ assert.equal(descriptions.size,titles.size);
 console.log("PASS installed example, exports, empty journal, guides, internal navigation and discovery");
 
 const articles=JSON.parse(readFileSync("journal/articles.json","utf8"));
+const launch=articles.find(entry=>entry.slug===launchSlug);
+assert.ok(launch?.title.includes(versions.server));
+assert.ok(pages.roadmap[2].includes(versions.server));
+assert.ok(pages.roadmap[3].includes("Vercel Queues"));
+assert.ok(readFileSync("journal/"+launchSlug+".md","utf8").includes(serverRelease));
 const bundles=articles.map(({title,slug,excerpt,category,tags},id)=>{
   const body=readFileSync("journal/"+slug+".md","utf8");
   for(const match of body.matchAll(/\]\((\/[^)]+)\)/g))assert.ok(sitemap.has(origin+match[1]));

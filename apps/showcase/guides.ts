@@ -1,8 +1,8 @@
 export const github = 'https://github.com/tgoliveira11/outpost'
-export const versions = { standalone: "2.1.1", server: "1.0.0-rc.1", mcp: "1.0.0" } as const
+export const versions = { standalone: "2.1.1", server: "1.0.0-rc.2", mcp: "1.0.0" } as const
 export const standaloneRelease = github + "/releases/tag/v" + versions.standalone
 export const serverRelease = github + "/releases/tag/server-v" + versions.server
-export const launchSlug = "outpost-server-1-0-0-rc-1"
+export const launchSlug = "outpost-server-" + versions.server.replaceAll(".", "-")
 export const tag = github + '/blob/v' + versions.standalone + '/'
 export const npm = 'https://registry.npmjs.org/@tgoliveira/outpost/' + versions.standalone
 const doc = (slug: string, title: string) => `<a href="${tag}docs/${slug}.md">${title} ↗</a>`
@@ -73,10 +73,10 @@ GET DELETE /suppressions/:hash
 POST       /webhooks/:provider</pre>
   <p>New messages return 202, duplicates return 200. Reject unverified events. Check the HTTP error mapping in your installed build. Signed ignored events can return 200 without a lifecycle transition.</p>${doc('api','API contract')}`],
   community: ['Community','Build with Outpost','This guide covers the shipped standalone npm release 2.1.1 under the MIT license.',
-  `<h2>Can I run without a worker?</h2><p>Enqueue works independently. Delivery needs a polling worker or scheduled tick.</p><h2>Does a successful send guarantee delivery?</h2><p>No. Enqueue, provider acceptance and delivery are separate. Review <a href="/providers">provider limits</a>.</p>
+  `<h2>Can I run without a worker?</h2><p>Standalone needs a polling worker or scheduled tick for delivery. The hosted Server wakes its Worker after commit and schedules a separate recovery check.</p><h2>Does a successful send guarantee delivery?</h2><p>No. Enqueue, provider acceptance and delivery are separate. Review <a href="/providers">provider limits</a>.</p>
   <h2>Project links</h2><ul>${[['npm release metadata (JSON)',npm],['Changelog',tag+'CHANGELOG.md'],['License',tag+'LICENSE'],['Contributing',tag+'CONTRIBUTING.md'],['Security reporting',tag+'SECURITY.md'],['Roadmap','/roadmap']].map(([label,url])=>`<li><a href="${url}">${label}</a></li>`).join('')}</ul>`],
-  roadmap: ['Server','Operate email across projects','Outpost Server 1.0.0-rc.1 is the first release candidate for private deployments. This showcase uses the shared service.',
-  `<h2>First release candidate</h2><p><a href="${serverRelease}">Outpost Server ${versions.server} release notes ↗</a> cover the deployment requirements, measurements and remaining checks. Existing Standalone installations can stay on their own release cycle.</p>
+  roadmap: ['Server','Operate email across projects',`Outpost Server ${versions.server} starts delivery after commit and schedules a recovery check for each new message. This showcase uses the shared service.`,
+  `<h2>Recovery without idle polling</h2><p><a href="${serverRelease}">Outpost Server ${versions.server} release notes ↗</a> cover the deployment requirements, measurements and remaining checks. Existing Standalone installations can stay on their own release cycle.</p>
   <h2 id="admin">Set up a project</h2><ol>
   <li>Create a project with its application origin. Bind a recovered encryption key before enabling traffic.</li>
   <li>Verify the sending domain directly in Resend. In the Server admin, select approved domains, set the default address and decide whether clients may override it.</li>
@@ -84,7 +84,8 @@ POST       /webhooks/:provider</pre>
   <li>Start with the owner account. Check sender identity, delivery events and quota before opening delivery to eligible users.</li></ol>
   <h2>Follow a request</h2><p>A backend sends a project key and a stable event identifier to <code>POST /api/v1/messages</code>. The Server checks policy and recipient eligibility, then persists an encrypted message. A 202 response confirms new admission. A matching retry can return the existing receipt with 200.</p>
   <p>The Server cannot commit inside another application’s database transaction. When the business event and delivery intent must commit together, persist the intent locally and forward it using the same key on retry.</p>
-  <h2>Dispatch and recovery</h2><p>After commit, the Server signals the Worker with a short-lived identity proof. A minute cron independently checks for pending work. Both use the same database lease. The Service Vault checks authorization for each opening. An administrator can revoke Worker access with a passkey.</p>
+  <h2>Dispatch and recovery</h2><p>Before committing a new message, the Server schedules a signed check with Vercel Queues. After commit, it signals the Worker immediately. If the signal is lost, the check can wake the same Worker. Both paths share a database lease. This lets PostgreSQL suspend between requests. The Service Vault checks authorization for each opening. An administrator can revoke Worker access with a passkey.</p>
+  <p>If the scheduler cannot confirm the check, the Server rolls back the new message and returns HTTP 503. Retry with the same idempotency key. Keep the old scheduler until recovery is verified and legacy work has drained.</p>
   <p>Review uncertain attempts before resending. A delayed webhook or a lost response can leave a successful send looking incomplete.</p>
   <h2 id="opens">Read the delivery record</h2><p>Signed Resend events distinguish acceptance from delivery. For eligible showcase account emails, the Server adds a single image with a project-specific token. The owner can review first loads with MFA for up to 30 days. The tracking table stores no IP address or browser details. No links are rewritten.</p>
   <p>A mail proxy can fetch the image automatically. Blocking images can hide a real open. Use these events as delivery diagnostics rather than proof of reading.</p>
