@@ -36,5 +36,10 @@
     "react": "19.2.4",
     "react-dom": "19.2.4",
     "zod": "4.6.7"
+  },
+  "overrides": {
+    "@vercel/queue": {
+      "minimatch": "11.0.10"
+    }
   }
 }

@@ -28,6 +28,8 @@ Conventions for contributors and agents: [docs/contributing.md](./docs/contribut
 
 ### Fixed
 
+- Pin the hosted portal's Vercel Queues dependency on `minimatch` to 11.0.10 to address GHSA-g3hv-75wg-m249 and GHSA-c859-jr93-m5j4. Remove the scoped override once the SDK accepts a patched version.
+
 - Restore admin sender policy saves for the showcase and client projects by binding JSON as text on the shared Drizzle connection.
 
 ### Added
