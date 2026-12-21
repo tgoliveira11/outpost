@@ -25,6 +25,14 @@ export default async function handler(req,res) {
   const stats=claimMetrics(scheduled?"cron":manual?"manual":req.body.warm?"warm":"wake");
   let sql;
   try {
+    const retired=scheduled && process.env.PROJECT_MAIL==="enabled" &&
+      process.env.OUTPOST_LEGACY_QUEUE==="disabled-and-drained";
+    // Short-lived operator attestation. Invalid or expired configuration
+    // automatically restores polling, including after a forgotten pilot.
+    const until=Date.parse(process.env.OUTPOST_GUARDS_VERIFIED_UNTIL??"");
+    const start=Date.parse(process.env.OUTPOST_GUARDS_VERIFIED_AT??"");
+    if(retired && process.env.OUTPOST_CRON_MODE==="guarded" &&
+       start<=Date.now() && until>Date.now() && until-start<=8*86400000)return res.status(204).end();
     const url=new URL(process.env.SHOWCASE_WORKER_DATABASE_URL);
     if(url.username!=="outpost_mail_worker" || !url.hostname.endsWith(".neon.tech") ||
       url.pathname!=="/outpost_server" || !url.password) throw Error("Unavailable");
@@ -39,8 +47,6 @@ export default async function handler(req,res) {
       if(item?.lease) await openForRelay(item.lease,true,req.body.hint);
       return res.status(204).end();
     }
-    const retired=scheduled && process.env.PROJECT_MAIL==="enabled" &&
-      process.env.OUTPOST_LEGACY_QUEUE==="disabled-and-drained";
     const [row]=retired?[]:await stats.query("legacy",()=>sql`select * from outpost_leases.showcase_claim(${manual?req.body.id:null})`);
     if(scheduled && process.env.PROJECT_MAIL==="enabled"){
       const started=Date.now();

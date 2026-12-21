@@ -1,3 +1,5 @@
+import {armRecovery} from "@/lib/recovery";
+import {schedule} from "@/lib/guard-queue";
 import {prepareHint} from "@/lib/revision-hint";
 import {decisionRevision} from "@/lib/service-vault";
 import {after} from "next/server";
@@ -53,6 +55,7 @@ export async function POST(req:Request){
   const {apiKeyService}=await auth.getServices();
   const key=await apiKeyService.validateKey(token);
   if(!key||key.scopes.length!==1||key.scopes[0]!=="messages:send")return reply(401);
+  let shadowId:string|undefined;
   let pending:Promise<string|undefined>|undefined;
   const response=await sql.begin(async sql=>{
   await sql`set local role op_api`;
@@ -77,13 +80,25 @@ export async function POST(req:Request){
   const [result]=await sql`select project_mail.enqueue(${key.keyId},${cfg.slug},${cfg.revision},${id},
    ${occurrence},${fingerprint},${recipient},${stream},${sql.json({...sealed})}::jsonb,${input.expiresAt}) as receipt`;
   const receipt=result!.receipt;
+  if(!receipt.deduplicated){
+    const mode=process.env.OUTPOST_RECOVERY;
+    if(mode && !["shadow","guarded","off"].includes(mode))throw Error("Recovery configuration");
+    if(mode==="guarded")await armRecovery(sql,id,schedule);
+    if(mode==="shadow")shadowId=id;
+  }
   return reply(receipt.deduplicated?200:202,{...receipt,correlationId:randomUUID()});
   });
   // postgres.js resolves begin only after COMMIT. A failed hint cannot undo acceptance.
   if(response.status===202){
     try {after(async()=>{
       const hint=await Promise.race([pending,new Promise<undefined>(resolve=>setTimeout(resolve,100))]);
-      await wakeWorker(hint);
+      const wake=wakeWorker(hint);
+      if(shadowId){
+        try{
+          if(!(await schedule(shadowId,10)).messageId)throw Error("Deferred");
+        }catch{console.warn("Shadow recovery unavailable")}
+      }
+      await wake;
     })} catch {console.warn("Worker scheduling unavailable")}
   }
   return response;

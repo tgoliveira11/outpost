@@ -98,3 +98,28 @@ test("empty legacy, compact and drained ticks retain immediate wake",async t=>{
  assert.equal(queue.length,1);
  assert.equal(new Set(relays.slice(-12).map(([r])=>r.id)).size,12);
 });
+
+test("guarded pilot skips SQL for 60 ticks, preserves wakes and restores recovery",async t=>{
+ const env=process.env;
+ t.after(()=>{delete env.OUTPOST_CRON_MODE;delete env.OUTPOST_LEGACY_QUEUE;delete env.OUTPOST_GUARDS_VERIFIED_AT;delete env.OUTPOST_GUARDS_VERIFIED_UNTIL});
+ t.mock.timers.enable({apis:["Date"],now:Date.now()});
+ env.OUTPOST_CRON_MODE="guarded";
+ env.OUTPOST_GUARDS_VERIFIED_AT=new Date().toISOString();
+ env.OUTPOST_GUARDS_VERIFIED_UNTIL=new Date(Date.now()+3600000).toISOString();
+ await invoke(true);
+ assert.equal(queries.length,4);
+ env.OUTPOST_LEGACY_QUEUE="disabled-and-drained";
+ queries.length=0;
+ for(let tick=0;tick<60;tick++){
+   assert.equal(await invoke(true),204);
+   t.mock.timers.tick(60000);
+ }
+ assert.equal(queries.length,0);
+ queue.push({id:"reset"});
+ assert.equal(await invoke(),204);
+ assert.equal(relays.length,1);
+ queue.push({id:"pending"});
+ assert.equal(await invoke(true),204);
+ assert.equal(relays.length,2);
+ assert.equal(queue.length,0);
+});

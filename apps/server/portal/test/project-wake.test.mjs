@@ -4,6 +4,8 @@ import {registerHooks} from "node:module";
 
 test("only fresh committed admissions request a wake",async t=>{
  const stubs={
+  "@/lib/guard-queue":"export const schedule=async()=>globalThis.guard()",
+
   "@/lib/revision-hint":"export const prepareHint=async()=>undefined",
   "@/lib/service-vault":"export const decisionRevision=async()=>1",
   "next/server":"export const after=()=>globalThis.schedule()",
@@ -19,6 +21,7 @@ test("only fresh committed admissions request a wake",async t=>{
   postgres:"export default ()=>globalThis.testSql"
  };
  const hook=registerHooks({resolve(id,ctx,next){
+  if(id==="@/lib/recovery")return {url:new URL("../lib/recovery.ts",import.meta.url).href,shortCircuit:true};
   if(Object.hasOwn(stubs,id))return {url:"data:text/javascript,"+encodeURIComponent(stubs[id]),shortCircuit:true};
   return next(id,ctx);
  }});
@@ -37,7 +40,16 @@ test("only fresh committed admissions request a wake",async t=>{
    return result;
  };
  globalThis.schedule=()=>{events.push("wake");if(mode==="unavailable")throw Error()};
- for(const [scenario,status,expected] of [["rollback",503,[]],["duplicate",200,["commit"]],["fresh",202,["commit","wake"]],["unavailable",202,["commit","wake"]]]){
+ globalThis.guard=()=>{events.push("arm");return {messageId:mode==="failure"?null:"ack"}};
+ t.after(()=>{delete globalThis.guard;delete process.env.OUTPOST_RECOVERY});
+ for(const [scenario,status,expected,config] of [
+ ["fresh",202,["arm","commit","wake"],"guarded"],
+ ["failure",503,["arm"],"guarded"],
+ ["failure",202,["commit","wake"],"shadow"],
+ ["rollback",503,["arm"],"guarded"],
+ ["duplicate",200,["commit"],"guarded"],
+ ["rollback",503,[]],["duplicate",200,["commit"]],["fresh",202,["commit","wake"]],["unavailable",202,["commit","wake"]]]){
+  process.env.OUTPOST_RECOVERY=config??"";
   mode=scenario;events.length=0;
   const res=await POST(new Request("https://outpost-server.vercel.app/api/v1/messages",{method:"POST",body:"{}",headers:{
    "content-length":"2","content-type":"application/json","x-forwarded-proto":"https","idempotency-key":"event123",authorization:"Bearer sa_"+"x".repeat(32)
