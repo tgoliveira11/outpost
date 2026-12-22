@@ -2,6 +2,10 @@
 
 Queue an explicitly approved transactional email through a pre-provisioned Outpost Server project. This local stdio client exposes one tool, `outpost_send_message`, and opens no network listener. Installing it does not create an account or grant sending access.
 
+Outpost MCP v1.0.0 · [Official MCP Registry](https://registry.modelcontextprotocol.io/v0.1/servers/io.github.tgoliveira11%2Foutpost-mcp/versions/1.0.0) · [npm](https://www.npmjs.com/package/@tgoliveira/outpost-mcp/v/1.0.0) · [Security scan · Grade A by mcprush](https://mcprush.com/thiago-goulart-de-oliveira/outpost-mcp)
+
+The grade applies only to the scanned version of the local MCP client.
+
 ## Configure a trusted host
 
 Use Node.js 26 or newer. Configure the host to launch `npx` with arguments `-y` and `@tgoliveira/outpost-mcp@1.0.0`. Require a human confirmation on **every** invocation before enabling the tool. Review the recipient, subject and complete text. The CLI has no approval dialog of its own.

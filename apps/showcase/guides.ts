@@ -7,6 +7,7 @@ export const tag = github + '/blob/v' + versions.standalone + '/'
 export const npm = 'https://registry.npmjs.org/@tgoliveira/outpost/' + versions.standalone
 const doc = (slug: string, title: string) => `<a href="${tag}docs/${slug}.md">${title} ↗</a>`
 export const mcpRegistry = "https://registry.modelcontextprotocol.io/v0.1/servers/io.github.tgoliveira11%2Foutpost-mcp/versions/" + versions.mcp
+export const mcpScan = "https://mcprush.com/thiago-goulart-de-oliveira/outpost-mcp"
 export const mcpPackage = "https://www.npmjs.com/package/@tgoliveira/outpost-mcp/v/" + versions.mcp
 export const origin = "https://outpost.tgoliveira11.tech"
 export const example = `import { createOutpost } from "@tgoliveira/outpost";
@@ -53,7 +54,7 @@ export const pages = {
   <h2>Set retention</h2><p>Schedule tickRetention(). Default outbox redaction removes sensitive content from eligible terminal rows after the webhook window. Older webhook rows are deleted. Check backups separately.</p>
   <h2>Connect telemetry</h2><p>Telemetry defaults to a no-op. Install @opentelemetry/api ^1.9.0 to opt in.</p>${doc('observability','Observability')} · ${doc('admin','Admin setup')}`],
   agents: ['Agents','Keep agent actions inside a trusted host','The optional stdio launcher exposes two tools. The host resolves references and controls tenant, recipient and content.',
-  `<h2>Install the local Server client</h2><p><a href="${mcpRegistry}">Official MCP Registry entry (JSON) ↗</a> · <a href="${mcpPackage}">@tgoliveira/outpost-mcp 1.0.0 on npm ↗</a></p>
+  `<h2>Install the local Server client</h2><p>Outpost MCP v1.0.0 · <a rel="noopener noreferrer" href="${mcpRegistry}">Official MCP Registry ↗</a> · <a rel="noopener noreferrer" href="${mcpPackage}">npm ↗</a> · <a rel="noopener noreferrer" href="${mcpScan}">Security scan · Grade A by mcprush ↗</a></p>
   <p>Use Node.js 26 or newer with a trusted host. Configure the launch command as <code>npx</code> with arguments <code>-y</code> and <code>@tgoliveira/outpost-mcp@1.0.0</code>. Installation requires a separately provisioned project for sending.</p>
   <p>Supply <code>OUTPOST_MCP_KEY</code> and <code>OUTPOST_MCP_RECIPIENT</code> from host secret storage. Run <code>tools/list</code> to confirm the single tool <code>outpost_send_message</code> without sending email.</p>
   <h2>Approve a message</h2><p>The dedicated project mail client runs locally over stdio. The host must require human approval on every invocation. It supplies a Secure Auth machine key from secret storage and limits delivery to the verified owner. The agent provides a stable event key, subject, approved text and expiry. The Server applies the sender policy and renders the HTML. A receipt confirms admission or a duplicate. Check provider events for delivery.</p><p>The project client is separate from the two Standalone tools below. Neither requires exposing a public MCP endpoint.</p>
