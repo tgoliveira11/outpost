@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
 import { execFileSync } from "node:child_process";
-import { copyFileSync, mkdirSync, readFileSync, writeFileSync, existsSync, readdirSync } from "node:fs";
+import { copyFileSync, mkdirSync, renameSync, readFileSync, writeFileSync, existsSync, readdirSync } from "node:fs";
 import { pages } from "./guides.ts";
 
 const revision = "d183de8c8340c694fa10dd7a65f59f0301b4f3d4";
@@ -172,6 +172,30 @@ if (!editorial) {
 if (portal) {
   const { configureAuth } = await import("./portal-auth.mjs");
   await configureAuth(root);
+  // Only the full portal has the separate reader connection.
+  const product = "src/app/(product)/";
+  mkdirSync(root+product);
+  for (const file of ["product-config.ts","home-journal.ts"])
+    copyFileSync(file,root+dest+file);
+  const productMetadata = source => {
+    const result = source
+      .replace('import { getBlogConfig } from "@/modules/public/blog-config";',
+        'import { productConfig } from "@/outpost/product-config";')
+      .replaceAll("await getBlogConfig()", "productConfig");
+    if (!result.includes("productConfig") || result.includes("getBlogConfig"))
+      throw Error("Review product metadata binding");
+    return result;
+  };
+  save(product+"layout.tsx",productMetadata(read(base+"layout.tsx")));
+  for (const slug of ["", ...Object.keys(pages)]) {
+    const file = (slug ? slug+"/" : "")+"page.tsx";
+    mkdirSync(root+product+slug,{recursive:true});
+    renameSync(root+base+file,root+product+file);
+    save(product+file,productMetadata(read(product+file)));
+  }
+  const home = read(dest+"Showcase.tsx");
+  if (!home.includes("@/modules/public/public-posts.service")) throw Error("Review Home reader");
+  save(dest+"Showcase.tsx",home.replace("@/modules/public/public-posts.service","@/outpost/home-journal"));
   for (const file of ["server-mail.ts", "identity-intent.ts"])
     copyFileSync(file,root+"src/lib/email/"+file);
   save("next.config.ts", read("next.config.ts").replace("  turbopack:", "  experimental: { authInterrupts: true },\n  turbopack:"));
@@ -179,6 +203,7 @@ if (portal) {
     '<a href="/login">Sign in</a><a href="/register">Create account</a></footer>'));
   save("check-routes.mjs", read("check-routes.mjs")
     .replace("const routes = [", "const routes = [..." + encode(JSON.parse(readFileSync("portal-routes.json","utf8"))) + ",")
+    .replace('const product = "(public)"', 'const product = "(product)"')
     .replace("reader allowlist","portal allowlist"));
 }
 

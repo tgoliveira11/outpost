@@ -1,6 +1,42 @@
 # Outpost showcase · B39
 
-The site runs the MIT-licensed [PostForge 0.5.0 Next.js application](https://github.com/tgoliveira11/postforge/tree/d183de8c8340c694fa10dd7a65f59f0301b4f3d4). The home page reads published articles through PostForge's public repository. The journal at `/blog`, editorial dashboard at `/admin`, search, RSS and [Publisher MCP](https://github.com/tgoliveira11/postforge/blob/d183de8c8340c694fa10dd7a65f59f0301b4f3d4/docs/article-mcp.md) are upstream features. The deployed profile excludes Publisher MCP. Ten versioned guides stay in source control. The home page compares Standalone with private Server delivery, maps features to guides and distinguishes the two MCP integrations. The existing /roadmap URL also covers Server onboarding, dispatch and tracking. The former offline delivery simulation and draft exporter have been retired. An empty journal displays documentation links until an editor publishes an article.
+The site runs the MIT-licensed [PostForge 0.5.0 Next.js application](https://github.com/tgoliveira11/postforge/tree/d183de8c8340c694fa10dd7a65f59f0301b4f3d4). The production home page uses the PostForge publication filter and ordering through the isolated reader. The journal at `/blog`, editorial dashboard at `/admin`, search, RSS and [Publisher MCP](https://github.com/tgoliveira11/postforge/blob/d183de8c8340c694fa10dd7a65f59f0301b4f3d4/docs/article-mcp.md) are upstream features. The deployed profile excludes Publisher MCP. Ten versioned guides stay in source control. The home page compares Standalone with private Server delivery, maps features to guides and distinguishes the two MCP integrations. The existing /roadmap URL also covers Server onboarding, dispatch and tracking. The former offline delivery simulation and draft exporter have been retired. An empty journal displays documentation links until an editor publishes an article.
+
+## Product pages and idle compute
+
+The full portal assembles the Home and ten guides under the internal
+`(product)` route group. URLs, root authentication, canonical links and
+structured data remain in place. Product identity, English locale and
+default social preview follow the release. Editorial settings still apply
+to the journal and discovery routes. Updating product metadata requires a
+deployment. Neither the guide layout nor its metadata loads blog settings.
+
+The Home journal uses one live statement through `get-reader`. It limits
+published IDs before joining categories and tags and uses PostForge's
+pinned and featured ordering. Changes and withdrawals apply on the next
+request. No cross-request cache, writer privileges or catalog installer
+are needed. A Home request can still wake PostgreSQL. Fewer statements
+alone do not demonstrate lower compute cost.
+
+From this directory run `node check-portal-reader.mjs` after a clean portal
+assembly and installation, with the repository dev dependencies installed.
+The check uses local PGlite and the portal's query builder. It covers draft
+and future exclusion, tags, ordering, edits, withdrawal and empty results.
+It does not emulate production privileges. Run the built portal without DB
+credentials and request each guide to verify anonymous rendering. Check
+the public domain and anonymous admin redirect after promotion.
+
+On 2026-12-22 the shared compute was suspended 83.21% from 04:54 to 16:54
+UTC and 64.22% from 17:35 to 18:35 UTC. The latter included a coordinated
+deployment, readiness checks, a real delivery and six portal requests.
+The last guide preceded suspension by 313 seconds. Timing alone cannot
+identify a database caller. Compare equal UTC windows and similar traffic
+over multiple days using Neon start-to-suspend intervals clipped at the
+boundaries. Use Vercel route counts to separate guides, Home, editorial,
+admin, mail, probes and deployments. Retain all traffic in shared totals.
+Track both activation count and active seconds, targeting 80–90% suspended
+without hiding legitimate work. No SQL polling. Roll back only the showcase
+to the prior verified deployment if freshness, auth or rendering regresses.
 
 ## Production portal
 
