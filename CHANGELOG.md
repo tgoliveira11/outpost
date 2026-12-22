@@ -20,6 +20,8 @@ Conventions for contributors and agents: [docs/contributing.md](./docs/contribut
 
 ### Changed
 
+- Update the Showcase to PostForge 0.5.0 while retaining separate public reader views and editorial access. Queue and package behavior are unchanged.
+
 - Overlap read-only Vault revision lookup with authenticated admission and retain live checks before delivery.
 
 - Wake the production project Worker after a new message commits, retaining the minute cron for recovery.

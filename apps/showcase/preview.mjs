@@ -37,6 +37,7 @@ export const db = drizzle(async sql => {
   return { rows: [] };
 }, {schema:fullSchema});
 export type DbClient = typeof db;
+export function publisherDb(): DbClient { throw Error("Preview has no publisher"); }
 export type { BlogSchema };
 export async function closeDb() {}
 `);

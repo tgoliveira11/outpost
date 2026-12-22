@@ -1,10 +1,10 @@
 import { createHash } from "node:crypto";
 import { execFileSync } from "node:child_process";
-import { copyFileSync, mkdirSync, readFileSync, writeFileSync, existsSync } from "node:fs";
+import { copyFileSync, mkdirSync, readFileSync, writeFileSync, existsSync, readdirSync } from "node:fs";
 import { pages } from "./guides.ts";
 
-const revision = "0c780d94c08211231dc2d7dbb0789ec518a82c20";
-const digest = "b6de7c9fab6349120455aeaab66edbc2c282f31a3837e8d6601e2a4138b3a631";
+const revision = "d183de8c8340c694fa10dd7a65f59f0301b4f3d4";
+const digest = "3ee990fae65d7fd0e6ca8378869aff50756a4e0bf622ab7beed17797a3949951";
 const editorial = process.argv.includes("--editorial");
 const portal = process.argv.includes("--portal");
 
@@ -42,6 +42,19 @@ pkg.private=true;
 lock.version=lock.packages[""].version=pkg.version;
 lock.packages[""].dependencies=pkg.dependencies;
 Object.assign(lock.packages,overlay);
+if (!editorial) {
+  // The Outpost reader uses filtered database views with no PostForge writer
+  // role or shared catalog store. Never allow an inherited flag to switch it.
+  for (const entry of readdirSync(root+"src", { recursive: true })) {
+    if (!/\.tsx?$/.test(entry) || /\.test\.tsx?$/.test(entry)) continue;
+    const path = "src/" + entry;
+    const body = read(path);
+    const pinned = body.replace(/process\.env\.READER_(?:CATALOG|CATALOG_READS|ARTICLES|DISCOVERY|REDIRECT_INDEX|INLINE_MEDIA)\b/g,
+      '(undefined as string | undefined)');
+    if (pinned !== body) save(path, pinned);
+  }
+  pkg.scripts.build = "next build";
+}
 if (portal) {
   pkg.scripts = {build:"next build", typecheck:"tsc --noEmit", start:"next start"};
   for (const name of ["@tgoliveira/outpost","resend"]) {
@@ -94,7 +107,8 @@ for (const name of ["robots.txt","llms.txt","llms-full.txt","rss.xml"]) {
 }
 // PostForge reads fresh rows on every request, but a shared cache can hide new posts for an hour.
 const feed = "src/app/rss.xml/route.ts";
-const freshFeed = read(feed).replace("public, s-maxage=3600, stale-while-revalidate=600","no-store");
+const freshFeed = read(feed).replace(/"Cache-Control": [^\n]*"public, s-maxage=3600, stale-while-revalidate=600"/,
+  '"Cache-Control": "no-store"');
 if (!freshFeed.includes('"Cache-Control": "no-store"')) throw Error("Review upstream feed cache");
 save(feed,freshFeed);
 const config = read("next.config.ts");
