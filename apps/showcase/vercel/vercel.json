@@ -1,0 +1,8 @@
+{
+  "framework": "nextjs",
+  "regions": ["gru1"],
+  "git": { "deploymentEnabled": { "**": false, "main": true } },
+  "ignoreCommand": "test -n \"$VERCEL_GIT_PREVIOUS_SHA\" && git diff --quiet \"$VERCEL_GIT_PREVIOUS_SHA\" HEAD -- ../",
+  "installCommand": "node stage.mjs && npm ci --ignore-scripts",
+  "buildCommand": "npm run build && node check-routes.mjs"
+}

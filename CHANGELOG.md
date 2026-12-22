@@ -11,6 +11,8 @@ Conventions for contributors and agents: [docs/contributing.md](./docs/contribut
 
 ### Added
 
+- Connect the hosted portal to main with an isolated, digest-verified Vercel build and route checks.
+
 - Hosted Server delayed recovery checks, sampled Worker claim outcomes and a database-free liveness route. The hosted Worker no longer polls every minute. Standalone schedules are unchanged. See the [production runbook](docs/idle/production.md).
 
 - Published the restricted local MCP client as `@tgoliveira/outpost-mcp` 1.0.0 and listed it in the Official MCP Registry.
