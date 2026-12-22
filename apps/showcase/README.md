@@ -1,6 +1,6 @@
 # Outpost showcase · B39
 
-The site runs the MIT-licensed [PostForge 0.3.6 Next.js application](https://github.com/tgoliveira11/postforge/tree/0c780d94c08211231dc2d7dbb0789ec518a82c20). The home page reads published articles through PostForge's public repository. The journal at `/blog`, editorial dashboard at `/admin`, search, RSS and [Publisher MCP](https://github.com/tgoliveira11/postforge/blob/0c780d94c08211231dc2d7dbb0789ec518a82c20/docs/article-mcp.md) are upstream features. The deployed profile excludes Publisher MCP. Ten versioned guides stay in source control. The home page compares Standalone with private Server delivery, maps features to guides and distinguishes the two MCP integrations. The existing /roadmap URL also covers Server onboarding, dispatch and tracking. The former offline delivery simulation and draft exporter have been retired. An empty journal displays documentation links until an editor publishes an article.
+The site runs the MIT-licensed [PostForge 0.5.0 Next.js application](https://github.com/tgoliveira11/postforge/tree/d183de8c8340c694fa10dd7a65f59f0301b4f3d4). The home page reads published articles through PostForge's public repository. The journal at `/blog`, editorial dashboard at `/admin`, search, RSS and [Publisher MCP](https://github.com/tgoliveira11/postforge/blob/d183de8c8340c694fa10dd7a65f59f0301b4f3d4/docs/article-mcp.md) are upstream features. The deployed profile excludes Publisher MCP. Ten versioned guides stay in source control. The home page compares Standalone with private Server delivery, maps features to guides and distinguishes the two MCP integrations. The existing /roadmap URL also covers Server onboarding, dispatch and tracking. The former offline delivery simulation and draft exporter have been retired. An empty journal displays documentation links until an editor publishes an article.
 
 ## Production portal
 
@@ -11,6 +11,12 @@ The site runs the MIT-licensed [PostForge 0.3.6 Next.js application](https://git
 - Use `EMAIL_PROVIDER=outpost-server` and the [production credential for the selected mode](central-mail.md). The generated portal contains only the Server adapter. No embedded queue, cron or direct Resend dependency is installed. Secure Auth retains optional peer metadata. Public guides continue documenting the standalone package.
 - Keep both database URLs secret. Public content queries use `DATABASE_URL` with [reader projections](db/reader.sql). Authentication and protected editorial actions use `POSTFORGE_DATABASE_URL`. Provision separate credentials. Apply only the [publisher permissions](db/publisher.sql) for editorial actions. No queue grants are required. Retain the prior ledger until reconciliation and retention review.
 - Use public HTTPS media. Local media serving, analytics collection, imports, MCP, template demo mode and legacy wildcard routes are excluded. Do not enable template sample data.
+
+### Reader compatibility
+
+The public reader, isolated preview and Server portal keep the PostForge catalog and derived objects disabled during assembly. Outpost uses its own security-barrier views and separate publisher login. A missing article checks redirects through the public connection. Keep the existing database roles, queue permissions and private mail configuration unchanged. Do not install the upstream reader guard scripts or provision a catalog writer for these profiles.
+
+After updating the pinned archive, assemble each profile in a fresh directory, run its typecheck, then build and check its route manifest. Run `node check-guides.mjs` from the reader workspace parent. The preview uses an empty, read-only adapter and rejects publisher access. The full editorial checkout retains upstream defaults and is for private inspection only.
 
 ## Build and release
 

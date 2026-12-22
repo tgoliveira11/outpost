@@ -19,9 +19,11 @@ export async function configureAuth(root) {
   const original = await read("db/get-db.ts");
   await save("db/get-reader.ts", original.replaceAll("__postforge", "__outpostReader"));
   await edit("db/get-db.ts", [/\bDATABASE_URL\b/g, "POSTFORGE_DATABASE_URL"]);
-  for (const file of ["blog-config.ts", "public-posts.repository.ts"]) {
+  for (const file of ["blog-config.ts", "public-posts.repository.ts", "article-snapshot.ts", "media-index.ts"]) {
     await edit("modules/public/" + file, ['"@/db/get-db"', '"@/db/get-reader"']);
   }
+
+  await edit("modules/redirects/redirect-index.ts", ['"@/db/get-db"', '"@/db/get-reader"']);
 
   // Public pages share lookup helpers with the editor. Bind just those calls
   // to the security-barrier views while preserving editorial draft reads.
@@ -37,14 +39,9 @@ export async function configureAuth(root) {
     await save(file, 'import { db as reader } from "@/db/get-reader";\n' + source + "\n" + publicFn + "\n");
   }
   await edit("modules/public/inline-media.ts", ["{ listAssetsByPostId }", "{ listAssetsByPostIdPublic as listAssetsByPostId }"]);
-  for (const route of ["blog/[slug]", "[...legacyPath]"]) {
-    const file = "app/(public)/" + route + "/page.tsx";
-    if (route === "[...legacyPath]" && !(await read(file).catch(e => {
-      if (e.code !== "ENOENT") throw e;
-      return null;
-    }))) continue;
-    await edit(file, ["redirectsRepo.findRedirectBySourcePath(", "redirectsRepo.findRedirectBySourcePathPublic("]);
-  }
+  await edit("app/(public)/blog/[slug]/page.tsx",
+    [/const lookup = [^;]*redirectsRepo\.findRedirectBySourcePath;/,
+      "const lookup = redirectsRepo.findRedirectBySourcePathPublic;"]);
 
   await edit("lib/auth/secure-auth.ts", ['  afterLoginPath: "/admin",\n});', `  afterLoginPath: "/admin",
 }, {
