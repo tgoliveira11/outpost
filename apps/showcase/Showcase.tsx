@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 import { publicPostPath } from "@/modules/posts/slug";
 import { getHomePagePosts } from "@/modules/public/public-posts.service";
-import { pages, github, versions, standaloneRelease, serverRelease, launchSlug, mcpRegistry, mcpPackage } from "./guides";
+import { pages, github, versions, standaloneRelease, serverRelease, launchSlug, mcpRegistry, mcpPackage, mcpScan } from "./guides";
 import "./style.css";
 
 export function Frame({children}: {children: ReactNode}) {
@@ -97,7 +97,11 @@ export async function Home() {
       <a href="/agents">Explore the MCP tools →</a></div>
       <div><h3>Standalone actions</h3><p>The host resolves references into an approved recipient and message. An optional encrypted inbox gives the app its own copy.</p>
       <h3>Server project mail</h3><p>The private client uses a dedicated project key and a verified owner address. The host asks for approval on each send. Outpost renders approved text as HTML with a plain-text alternative.</p>
-        <div className="topics"><a href={mcpRegistry}>Official MCP Registry ↗</a><a href={mcpPackage}>npm · v{versions.mcp} ↗</a></div></div>
+        <div className="topics">
+          <a rel="noopener noreferrer" href={mcpRegistry}>Official MCP Registry ↗</a>
+          <a rel="noopener noreferrer" href={mcpPackage}>npm · v{versions.mcp} ↗</a>
+          <a rel="noopener noreferrer" href={mcpScan}>MCP v1.0.0 · Security scan · Grade A by mcprush ↗</a>
+        </div></div>
     </section>
     <section className="spread questions"><small><i/>Field notes</small><h2>Before you integrate</h2>
       <details><summary>Can I switch providers?</summary><p>In Standalone, swap the transport adapter at the composition root. Check its delivery events and idempotency guarantees before changing providers.</p></details>

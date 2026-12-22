@@ -3,7 +3,7 @@ import { execFileSync } from "node:child_process";
 import { createRequire } from "node:module";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
-import { pages, origin, example, versions, serverRelease, mcpPackage, standaloneRelease, launchSlug } from "./guides.ts";
+import { pages, origin, example, versions, serverRelease, mcpPackage, mcpRegistry, mcpScan, standaloneRelease, launchSlug } from "./guides.ts";
 
 const cwd = resolve(".reader");
 const require = createRequire(resolve(cwd, "package.json"));
@@ -50,6 +50,13 @@ for (const slug of ["", ...Object.keys(pages)]) {
   }
   const $=load(renderToStaticMarkup(slug ? site.Guide({slug}) : await site.Home()));
   rendered.set(url,$);
+  if (!slug || slug === "agents") {
+    for (const href of [mcpRegistry, mcpPackage, mcpScan]) {
+      assert.equal($('main a[rel="noopener noreferrer"]').filter((_,el)=>$(el).attr("href")===href).length,1);
+    }
+    assert.ok($("main").text().includes("Security scan · Grade A by mcprush"));
+    assert.equal($('[src*="mcprush.com"]').length,0);
+  }
   if(!slug){
     for(const phrase of ["Standalone","Outpost Server","Model Context Protocol","Service Vault","Secure Auth","React admin","Resend","SMTP"])
       assert.ok($("main").text().includes(phrase),phrase);
