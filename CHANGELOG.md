@@ -11,6 +11,8 @@ Conventions for contributors and agents: [docs/contributing.md](./docs/contribut
 
 ### Fixed
 
+- Authorize showcase admin pages before editorial reads and avoid speculative public journal queries.
+
 - Align Server and owner portal credential checks with the signed Secure Auth 0.16.3 release.
 
 - Keep the showcase and Server portal away from automatic login forms after sign-out.
