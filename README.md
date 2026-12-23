@@ -129,6 +129,8 @@ Upgrading from 1.x: [AGENTS.md — Upgrading from 1.x](./AGENTS.md#upgrading-fro
 | [docs/testing.md](./docs/testing.md) | In-memory repos, fakes, deterministic clock |
 | [docs/adr/](./docs/adr/) | Architecture Decision Records |
 
+[Custom MCP integration consulting with Thiago Goulart de Oliveira](https://www.tgoliveira11.tech/consulting/mcp-development)
+
 ## Status
 
 v1 ships email only; the core is channel-agnostic by design. Phase 2 adds

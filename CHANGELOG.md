@@ -9,6 +9,8 @@ Conventions for contributors and agents: [docs/contributing.md](./docs/contribut
 
 ## [Unreleased]
 
+- Add a contextual link to independent consulting in the public showcase and README.
+
 ### Added
 
 - Connect the hosted portal to main with an isolated, digest-verified Vercel build and route checks.
