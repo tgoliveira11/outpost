@@ -100,6 +100,7 @@ export async function Home() {
         <div className="topics">
           <a rel="noopener noreferrer" href={mcpRegistry}>Official MCP Registry ↗</a>
           <a rel="noopener noreferrer" href={mcpPackage}>npm · v{versions.mcp} ↗</a>
+          <a href="https://www.tgoliveira11.tech/consulting/mcp-development" target="_blank" rel="noopener noreferrer">Custom MCP integration consulting ↗</a>
           <a rel="noopener noreferrer" href={mcpScan}>MCP v1.0.0 · Security scan · Grade A by mcprush ↗</a>
         </div></div>
     </section>
