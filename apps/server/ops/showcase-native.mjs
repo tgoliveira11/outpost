@@ -8,7 +8,7 @@ import {authSchema} from '@tgoliveira/secure-auth/drizzle/schema'
 import {drizzle} from 'drizzle-orm/node-postgres'
 import {SECURE_AUTH_PACKAGE_VERSION} from '@tgoliveira/secure-auth'
 const {createSecureAuth}=createRequire(import.meta.url)('@tgoliveira/secure-auth/next')
-assert.equal(SECURE_AUTH_PACKAGE_VERSION,'0.16.2')
+assert.equal(SECURE_AUTH_PACKAGE_VERSION,'0.16.3')
 const ns='outpost-showcase'
 await withServer(async(pool,q)=>{
   for(const n of ['034','035','036','037','038','039']) await q('BEGIN;'+readFileSync('db/'+n+'.sql','utf8')+'COMMIT;')
@@ -51,6 +51,6 @@ await withServer(async(pool,q)=>{
     assert.equal(row.permanent,true)
     assert.equal(row.until_at,null)
     await client.query('COMMIT')
-    console.log('PASS published Secure Auth 0.16.2 expiryDays zero via control view, verifier and scoped resolver')
+    console.log('PASS published Secure Auth 0.16.3 expiryDays zero via control view, verifier and scoped resolver')
   } finally {client.release(true)}
 })

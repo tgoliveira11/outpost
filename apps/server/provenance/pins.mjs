@@ -1,10 +1,10 @@
 // A matching digest alone is insufficient to authorize a release.
 export const release = Object.freeze({
   name: "@tgoliveira/secure-auth",
-  version: "0.16.2",
-  tag: "secure-auth-v0.16.2",
-  commit: "81d5b942f3a9ffc709c719687d5d60a01cfebdd8",
+  version: "0.16.3",
+  tag: "secure-auth-v0.16.3",
+  commit: "d2ce4a32baed067b78117cabf2966dcda1faae2f",
   repository: "tgoliveira11/next-secure-auth-starter",
-  invocation: "51332157080/attempts/1",
-  sha512: "d512389e97e9ca51cc486d1a8479ff81e8c3a2484d158ded7a10907c7c7f5a9477aa3bd73156d9a29e8606485204a11d4a00c887ff415b3da5b096013bf4f1eb",
+  invocation: "51417118948/attempts/1",
+  sha512: "71aa6a330951a8a1ab30f4f0ca57f1abd426eefb64f6277854148701fe19b7fc1372e410ba0a7e7fd04430d84694c98163f31f6a3700a9868072ff9452cef8ca",
 });

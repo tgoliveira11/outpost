@@ -23,7 +23,7 @@ export async function operator(target,action){
     const u=new URL(url)
     ensure(u.hostname.endsWith('.neon.tech') && u.pathname==='/outpost_server' &&
       u.search==='?sslmode=verify-full' && u.username==='neondb_owner' && u.protocol==='postgresql:')
-    ensure(!activationApproved() && packageVersion()==='0.16.2')
+    ensure(!activationApproved() && packageVersion()==='0.16.3')
     stage='connection'
     db=new pg.Client({connectionString:url,connectionTimeoutMillis:10000,statement_timeout:12000})
     db.on('error',()=>{process.exitCode=1})

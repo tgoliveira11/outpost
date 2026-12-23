@@ -1,10 +1,10 @@
 # B13 · Secure Auth release check
 
-The local Server and portal pin 0.16.2. The package lock integrity matches
+The local Server and portal pin 0.16.3. The package lock integrity matches
 the npm attestation subject. The public registry reports source commit
-`81d5b942f3a9ffc709c719687d5d60a01cfebdd8`. On 2026-12-23,
+`d2ce4a32baed067b78117cabf2966dcda1faae2f`. On 2026-12-23,
 `npm run check:release` verified the archive integrity, npm signatures,
-build provenance and GitHub tag `secure-auth-v0.16.2`. Repeat this check
+build provenance and GitHub tag `secure-auth-v0.16.3`. Repeat this check
 before release.
 
 ## Historical 0.15.0 evidence
