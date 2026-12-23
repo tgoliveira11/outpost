@@ -1,3 +1,9 @@
+import { createRequire } from "node:module"
+const { parse } = createRequire(new URL("../portal/package.json",import.meta.url))("parse5")
+function* elements(node){
+  if(node.tagName)yield node
+  for(const child of node.childNodes??[])yield* elements(child)
+}
 // Public route checks. No credentials, mailbox access or form submissions.
 const origin='https://outpost-server.vercel.app'
 const paths=[
@@ -17,12 +23,13 @@ for(const [path,status,label] of paths){
     ok &&= new URL(r.headers.get('location'),origin).href===origin+expected
   }
   if(path==='/login'||path==='/login?step=password'){
-    const markup=body.replace(/<script\b[^>]*>[\s\S]*?<\/script>/gi,'')
-    const password=path.includes('step=password')
-    const block=markup.match(/<div\b[^>]*id="login-password-block"[^>]*>/)?.[0]
-    ok &&= !!block && /\shidden\b/.test(block)!==password &&
-      markup.includes('id="login-email"') && markup.includes('id="login-password"') &&
-      markup.includes('Checking passkey support')
+    const all=[...elements(parse(body))]
+    const byId=id=>all.find(el=>el.attrs.some(a=>a.name==="id"&&a.value===id))
+    const block=byId("login-password-block")
+    ok &&= !!block && block.attrs.some(a=>a.name==="hidden")!==path.includes("step=password") &&
+      byId("login-email")?.tagName==="input" && byId("login-password")?.tagName==="input" &&
+      all.some(el=>el.tagName==="button" && el.childNodes.some(n=>n.value?.includes("Checking passkey support")))
+
   }
   if(path==='/signed-out')ok &&=body.includes('Signed out')&&!/<(?:form|input)\b/i.test(body)
   if(path==='/api/auth/session')ok &&=body==='{}'
