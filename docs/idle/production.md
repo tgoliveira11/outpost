@@ -126,3 +126,49 @@ At the minimum size, $7.00 requires at most 8.805 active hours per day on
 average across the project, less when scaling. If measured spend exceeds
 this, separate genuine editorial DB reads from cached traffic before
 considering a shorter suspension interval. Do not weaken delivery recovery.
+
+## Open incident — rejected admissions on 2026-12-23
+
+The supplied 19:00–23:12:35 UTC observation window had 11 shared compute
+activations and no reported new project messages or provider events.
+The last activation overlapped nine Node POSTs to /api/v1/messages returning
+403. They started at 22:40:01, 22:43:11, 22:46:11, 22:50:11, 22:53:11,
+22:57:12, 23:01:11, 23:05:12 and 23:09:11 UTC. Another eight rejections
+appeared through 23:38:11 UTC. A separate 202 at 23:14:08 is evidence of
+admission only. No delivery was inferred from that response.
+
+**Delivery risk remains open.** The first refusal started 692 ms after a
+LIqSense RPC incident queue invocation began. That invocation returned 500.
+The next eight followed the start of risk recovery by 0–1.2 seconds within
+clock precision (one timestamp differs by 3 ms in the opposite direction).
+Other consumers had no corresponding sequence of account or cron routes.
+The leading hypothesis is a legitimate administrative incident notice.
+The production client source at 8d6b390 uses a 180-second lease on a catalog
+notice. A failed send leaves it pending for the next recovery pass. Compare
+that with the [eligibility function](../../apps/server/provenance/event-source.sql),
+which requires a matching open incident with notification time in SQL and
+an authorized administrator. A catalog-only entry or an already resolved
+incident could fail this check. The timestamps do not prove a common
+request identity, recipient, incident state or exact denial reason.
+
+The [admission route](../../apps/server/portal/app/api/v1/messages/route.ts)
+can request warmup after machine authentication and before source approval.
+The Worker may check connectivity and Broker health and return 204 without
+claiming anything. A revision lookup may precede a rejected source proof.
+Local route simulations reproduced policy, source and database denials
+after warmup. Only fresh committed work scheduled delivery. Keep the
+pre-commit recovery guard, post-commit wake and live sender checks.
+
+Pending owner review in LIqSense, compare the catalog and SQL eligibility
+state under restricted access. Reconcile notification claims and stable
+occurrence keys before allowing a retry. Do not discard, replay, suppress
+or mark an incident delivered from these logs. Do not bypass source checks.
+No LIqSense changes were authorized. The showcase rollout cannot stop this
+external retry pattern.
+
+For the shared endpoint, compare matching weekdays and traffic volumes using
+Neon control-plane active seconds, activations and CU-seconds. Separate
+showcase, Server, Worker and Broker timings. Flag overlap, operator checks,
+deployments and legitimate work. Avoid SQL polling. The [reader comparison](../../apps/showcase/README.md#prevent-unnecessary-reader-and-editorial-work)
+measures local reads only. The monthly compute target below USD 2 remains
+unverified until representative billing windows are available.

@@ -18,6 +18,7 @@ export async function configureAuth(root) {
 
   await configureLogin(edit);
   await configureLogout(edit);
+  await configureDemandReads(edit, root);
   const original = await read("db/get-db.ts");
   await save("db/get-reader.ts", original.replaceAll("__postforge", "__outpostReader"));
   await edit("db/get-db.ts", [/\bDATABASE_URL\b/g, "POSTFORGE_DATABASE_URL"]);
@@ -134,4 +135,56 @@ export async function configureLogout(edit) {
     ['router.push("/login");\n      router.refresh();', 'window.location.replace("/");']);
   await edit("lib/env/secure-auth-from-env.ts",
     ['readEnv(env, "AUTH_AFTER_LOGOUT_PATH") ?? defaults.afterLogoutPath ?? "/login"', '"/"']);
+}
+
+// Reader and editor overlays are intentionally limited to the assembled portal.
+export async function configureDemandReads(edit, root) {
+  // A layout and its page can start rendering concurrently. Gate each page
+  // before data access and share only the current render's account check.
+  await edit("modules/admin/authorization.ts",
+    ['import "server-only";', 'import "server-only";\nimport { cache } from "react";'],
+    ["export async function requireAdminSession() {",
+     "export const requireAdminSession = cache(checkAdminSession);\nasync function checkAdminSession() {"]);
+  const { readdir } = await import("node:fs/promises");
+  for (const name of await readdir(join(root, "src/app/admin"), { recursive: true })) {
+    if (!/(^|\/)page\.tsx$/.test(name)) continue;
+    await edit("app/admin/" + name,
+      [/^export default (?:async )?function (Admin\w+Page\([^\n]*\) \{)$/m,
+       'export default async function $1\n  await requireAdminSession();'],
+      [/^/, 'import { requireAdminSession } from "@/modules/admin/authorization";\n']);
+  }
+
+  // buildRobotsTxt reads only baseUrl, pinned by the Outpost assembly.
+  await edit("app/robots.txt/route.ts",
+    ['import { getBlogConfig } from "@/modules/public/blog-config";',
+     'import { productConfig } from "@/outpost/product-config";'],
+    ["const config = await getBlogConfig();", "const config = productConfig;"]);
+
+  // Keep click navigation and disable speculative journal reads. Do not enable
+  // upstream pilot flags, catalogs, or cross-request snapshots.
+  await edit("components/public/public-link.tsx",
+    ['import { idlePilot } from "@/lib/showcase-idle";\n', ""],
+    ["prefetch={idlePilot() ? false : props.prefetch}", "prefetch={false}"]);
+  for (const file of ["site-nav", "site-header", "home-hero", "featured-post-card", "topics-section"]) {
+    await edit("components/public/" + file + ".tsx",
+      ['import Link from "next/link";', 'import Link from "./public-link";']);
+  }
+
+  // Use PostForge's bulk relation loader without the process-wide cache.
+  // Tag and category changes need not change the post's updatedAt.
+  await edit("modules/public/public-posts.repository.ts",
+    ['import { idlePilot } from "@/lib/showcase-idle";\n', ""],
+    ['import { withReaderCache } from "./reader-cache";\n', ""],
+    ["return withReaderCache(post, loadPostBundle);", "return loadPostBundle(post);"],
+    [/\/\/ Group cache misses[^\n]*\nfunction hydrateList\(rows: Post\[\]\) \{[\s\S]*?\n\}/,
+      `async function hydrateList(rows: Post[]): Promise<PublicPostBundle[]> {
+  if (!rows.length) return [];
+  const { byCategory, byAsset, byPost } = await loadRelations(rows);
+  return rows.map(post => ({
+    post,
+    category: byCategory.get(post.categoryId ?? "") ?? null,
+    coverAsset: byAsset.get(post.coverAssetId ?? "") ?? null,
+    tags: byPost.get(post.id) ?? [],
+  }));
+}`]);
 }

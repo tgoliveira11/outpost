@@ -38,6 +38,57 @@ Track both activation count and active seconds, targeting 80–90% suspended
 without hiding legitimate work. No SQL polling. Roll back only the showcase
 to the prior verified deployment if freshness, auth or rendering regresses.
 
+### Prevent unnecessary reader and editorial work
+
+The portal reads the robots origin from the same release configuration as
+the guides. Public journal links opt out of speculative fetching. Actual
+navigations continue to resolve publication state through the reader. The
+portal uses PostForge's batched category, tag and cover queries per result
+set. It does not keep these relations in a process cache across requests.
+This makes edits visible even when they do not update the parent post.
+A warm page can perform more reads than a previous cache hit. Do not
+enable catalog or idle-pilot flags as part of this change.
+
+Every admin page must await the same publisher authorization as its
+layout before accessing any data. Next.js can render them concurrently.
+React only shares this authorization within the current server render.
+A redirect alone is insufficient evidence that no editorial work ran.
+Extend the portal manifest and the offline reader check for new routes.
+
+Local comparison against 2c089af, Node 26, Next 16.5.3 and PostgreSQL 19,
+with six synthetic publications, one draft and one future release:
+
+| Scenario | Before | After |
+| --- | ---: | ---: |
+| Anonymous dashboard, Drizzle reads | 4 | 0 |
+| Robots, reads per GET | 1 | 0 |
+| Home, reads per GET | 1 | 1 |
+| Direct blog listing, cold relations | 13 | 5 |
+| RSS, cold relations | 14 | 4 |
+| Warm article after a listing | 6 | 10 |
+| Warm tag or category detail after a listing | 4 | 6 |
+| Chromium navigation sequence, total reads | 41 | 8 |
+| Of those, speculative reads | 31 | 0 |
+
+For regression testing, use a disposable local cluster with separate
+synthetic editorial data and the reader views. Start a fresh production
+build on loopback with local-only settings and READER_CATALOG_METRICS=true.
+Check server connection counts and request read counts before opening
+other routes. All 12 anonymous admin pages redirected without queries or
+connections in the local run. Check status and absence of editorial
+fixture markers. Compare robots bytes, render each guide, then navigate
+to /admin, /templates, /tags, /blog, / and /login in a fresh browser
+context with external requests blocked. Count speculative requests
+separately. Verify a real navigation still works and the next request
+reflects a title edit, tag rename, withdrawal and RSS disablement. Run
+`node check-portal-reader.mjs`, `node check-login.mjs` and the built
+portal's `node check-routes.mjs` before promotion.
+
+These counts neither measure Neon CU-seconds nor attribute production
+activations. Compare equivalent windows as described above. Keep the
+page authorization guards in place if reverting the reader optimization.
+Do not replace authenticated owner testing with anonymous route checks.
+
 ## Production portal
 
 [Outpost](https://outpost.tgoliveira11.tech) runs a single PostForge portal in the Vercel project `outpost-showcase`. The footer credits [PostForge](https://github.com/tgoliveira11/postforge). The current build targets [Server identity mail](central-mail.md). The previous production build remains the rollback point until verified cutover.
