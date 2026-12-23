@@ -11,6 +11,8 @@ Conventions for contributors and agents: [docs/contributing.md](./docs/contribut
 
 ### Fixed
 
+- Bind showcase passkeys to the public domain, use the login app slug in settings and expose Security in mobile navigation.
+
 - Authorize showcase admin pages before editorial reads and avoid speculative public journal queries.
 
 - Align Server and owner portal credential checks with the signed Secure Auth 0.16.3 release.

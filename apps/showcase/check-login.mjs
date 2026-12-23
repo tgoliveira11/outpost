@@ -56,3 +56,22 @@ for (const $ of [form("mode=credentials"), form("mode=oauth", { twoFactorPending
   assert.match($("body").text(), /backup/i);
 }
 console.log("PASS pinned UI, email and passkey entry, password, credentials and simulated pending OAuth MFA markup");
+
+const config = read("src/lib/auth/secure-auth.ts");
+assert.ok(config.includes('rpId: process.env.VERCEL_ENV === "production" ? "outpost.tgoliveira11.tech"'));
+assert.ok(config.includes('origin: process.env.VERCEL_ENV === "production" ? "https://outpost.tgoliveira11.tech"'));
+assert.ok(config.includes('originAliasPolicy: "none"'));
+assert.ok(read("src/components/admin/admin-header.tsx").includes('item.href === "/admin/security"'));
+assert.ok(read("src/modules/admin/admin-navigation.ts").includes('href: "/admin/security"'));
+assert.ok(read("src/components/admin/admin-sidebar.tsx").includes("adminNavItems.map"));
+assert.doesNotMatch(read("src/components/admin/secure-auth-admin-page-props.ts"), /appSlug:\s*"postforge"/);
+assert.match(read("src/app/admin/security/page.tsx"), /await requireAdminSession\(\)[\s\S]*<AdminSecuritySettingsPanel/);
+assert.ok(read("src/components/admin/secure-auth-admin-settings.tsx").includes("<SecuritySettingsPage"));
+for (const [route, handler] of [
+  ["account/passkeys", "passkeysList.GET"],
+  ["account/passkeys/register", "passkeyRegister.POST"],
+  ["account/passkeys/[id]", "passkeyById.DELETE"],
+  ["auth/passkey/login/options", "passkeyLoginOptions.POST"],
+  ["auth/passkey/login/verify", "passkeyLoginVerify.POST"],
+]) assert.ok(read("src/app/api/"+route+"/route.ts").includes("secureAuth.routes."+handler), route);
+console.log("PASS canonical RP, mobile security navigation and passkey route bindings");

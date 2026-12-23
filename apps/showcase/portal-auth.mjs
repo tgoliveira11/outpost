@@ -17,6 +17,11 @@ export async function configureAuth(root) {
   }
 
   await configureLogin(edit);
+  // Use the login provider's app slug for saved credential hints as well.
+  await edit("components/admin/secure-auth-admin-page-props.ts",
+    ['  appSlug: "postforge",\n', ""]);
+  await edit("components/admin/admin-header.tsx",
+    ["adminNavItems.slice(0, 4)", 'adminNavItems.filter((item, index) => index < 4 || item.href === "/admin/security")']);
   await configureLogout(edit);
   await configureDemandReads(edit, root);
   const original = await read("db/get-db.ts");
@@ -56,6 +61,12 @@ export async function configureAuth(root) {
   AUTH_ADMIN_ENABLED: "false",
   AUTH_API_KEYS_ENABLED: "false",
 });`], ["  ...envConfig,", `  ...envConfig,
+  webauthn: {
+    ...envConfig.webauthn,
+    rpId: process.env.VERCEL_ENV === "production" ? "outpost.tgoliveira11.tech" : new URL(envConfig.app.baseUrl).hostname,
+    origin: process.env.VERCEL_ENV === "production" ? "https://outpost.tgoliveira11.tech" : new URL(envConfig.app.baseUrl).origin,
+    originAliasPolicy: "none",
+  },
   oauth: {},
   auth: { ...envConfig.auth, requireEmailVerificationBeforeSignIn: true },
   accountPolicy: {
