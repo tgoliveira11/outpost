@@ -2,14 +2,16 @@
 
 ## Local login maintenance
 
-The owner portal uses Secure Auth 0.16.3 with guarded native forms. It accepts
-only the invited password identity and the existing second factor. Vault
-passkeys approve operations separately. The portal has no OAuth or passkey
-sign-in routes. The showcase has its own [login checks](../../showcase/README.md).
+The owner portal uses the Secure Auth 0.16.3 login and MFA forms. The invited
+owner can use a password or a registered sign-in passkey. Both paths require
+the existing second factor for administrative access. OAuth is disabled.
+The Server checks the live session and owner proof independently of the UI.
+Service Vault credentials remain separate. The showcase has its own [login checks](../../showcase/README.md).
 
 - Install both Server and portal lockfiles. Run `npm run check:published` and
   `npm run check:flags` from the Server and `node --test test/login-autofill.test.mjs`
-  from the portal. The latter simulates browser input and timers.
+  from the portal. The latter renders the installed UI with a simulated
+  challenge and request context. It does not exercise browser WebAuthn.
 - For a separately authorized browser check, use Firefox on a trusted HTTPS
   origin, an unlocked Enpass vault, one matching entry, page-load fill,
   sign-in after fill and automatic OTP. Keep the callback on the same origin.
@@ -19,6 +21,13 @@ sign-in routes. The showcase has its own [login checks](../../showcase/README.md
   manual entry, errors, backup selection, back navigation and duplicate prevention.
   Never capture form values, cookies or tokens. Confirm the server still
   denies unverified accounts and sessions without a fresh owner factor.
+- Exercise password autofill, then sign in with a passkey on each login
+  step. On the password step, wait for the saved password to fill and move
+  directly to the passkey button without focusing the password manually.
+  Hover for eight seconds before selecting it. Repeat after selecting the
+  matching Enpass item again. Each passkey attempt should record one
+  successful verification, zero password submissions, one successful MFA
+  submission and an authenticated Server access page.
 - Sign out and wait at least ten seconds on `/signed-out`. Confirm the session
   stays anonymous and no password or OTP form is posted. Only the explicit
   sign-in link should return to the form.
@@ -34,9 +43,31 @@ The [invitation page](https://outpost-server.vercel.app/register) accepts only t
 
 Never send anyone the password, setup image, enrollment secret, codes, email links or session cookies. If verification fails, check aggregate account and mail-provider status. Avoid exporting log lines or query strings. Request another link only after resolving the error. Do not clear factors to restore access. A separate operator and an independently tested recovery procedure are still required for G2.
 
+## Sign-in passkeys
+
+After signing in with password and MFA, choose **Manage sign-in passkeys**
+on [Server access](https://outpost-server.vercel.app/admin). On the
+[passkey page](https://outpost-server.vercel.app/admin/passkeys), register
+a new credential and confirm creation in your authenticator. Confirm the
+new entry appears. Retain your password and backup codes. To remove a login
+credential, choose the entry on this page and confirm removal. Listing,
+registration and removal require a current MFA-verified owner session.
+
+Use the exact HTTPS origin `https://outpost-server.vercel.app` with RP ID
+`outpost-server.vercel.app`. Preview URLs and other deployments cannot
+substitute their own origin. Keep Service Vault passkeys distinct even on
+this hostname. Adding or removing a sign-in credential never changes Worker
+authorization or enrolls a Vault credential.
+
+The [login proxy](proxy.ts) forwards only native POSTs on `/login` and
+`/login/2fa` to the guarded form endpoints. Without a valid pending owner
+challenge, GET `/login/2fa` returns 307 to `/login?error=expired_challenge`.
+A successful passkey assertion starts an MFA challenge. The verified form
+completion binds the factor proof to the one-time session exchange.
+
 ## Deployment
 
-Use Node 26. From this directory run `npm ci --ignore-scripts`, `npm run prepare:runtime`, `npm run typecheck` and `npm audit`. The prepare step copies the reviewed health handler and its local dependencies, including the storage indicator into an ignored runtime folder. Vercel uses the portal as its project root within the repository. Preserve the existing health route and production database secrets. Run `npm run check:portal` from the parent directory after promotion. Check authenticated behavior separately with the authorized owner. Roll back to the prior health-only deployment if an access boundary fails.
+Use Node 26. From this directory run `npm ci --ignore-scripts`, `npm run prepare:runtime`, `npm run typecheck` and `npm audit`. The prepare step copies the reviewed health handler and its local dependencies, including the storage indicator into an ignored runtime folder. Vercel uses the portal as its project root within the repository. Preserve the existing health route and production database secrets. Run `npm run check:portal` from the parent directory after promotion. Check authenticated behavior separately with the authorized owner. Apply [054](../db/054.sql) only after reviewing the [database checks and rollback](../db/README.md#server-sign-in-passkeys). Coordinate Server, Worker, Broker and the release record using the [Worker procedure](../worker/README.md). If an access boundary fails, restore the matching prior deployments and pins together before reverting the grants.
 
 Apply [016](../db/016.sql) once per authorized branch after runtime grants. Use a dedicated outpost_control TLS connection to outpost_server in SERVER_AUTH_DATABASE_URL. The login cannot access the showcase, application messaging, machine credentials or user role updates. The dashboard permission is application-level. Do not grant database administration.
 
@@ -114,7 +145,7 @@ Run the portal tests with Node 26 from this directory.
 ```sh
 node prepare.mjs
 npm run typecheck
-node --conditions=react-server --test test/*.test.mjs
+node --test test/*.test.mjs
 ```
 
 ## Showcase opens

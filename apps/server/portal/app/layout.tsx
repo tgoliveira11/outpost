@@ -5,7 +5,7 @@ export const metadata = { title: "Outpost · Server access", robots: { index: fa
 
 export default function Layout({ children }: { children: React.ReactNode }) {
   return <html lang="en"><body>
-    <main>
+    <div className="portal-shell">
       <header>
         <svg width="33" height="33" viewBox="0 0 32 32" aria-hidden="true">
           <rect width="32" height="32" rx="9" fill="#175440"/>
@@ -15,6 +15,6 @@ export default function Layout({ children }: { children: React.ReactNode }) {
       </header>
       <section>{children}</section>
       <footer>Restricted access · Owner account</footer>
-    </main>
+    </div>
   </body></html>;
 }

@@ -23,6 +23,7 @@ export default async function Admin() {
     <h1>Server access</h1>
     <p>Your email and second factor are verified.</p>
     <a href="/admin/overview">View access overview</a> · <a href="/admin/operations">Operations</a>
+    <nav><a href="/admin/passkeys">Manage sign-in passkeys</a></nav>
     <dl>
       <dt>General messaging</dt><dd>Disabled</dd>
       <dt>Showcase admission</dt><dd>{enabled()?"Configured":"Disabled"}</dd>

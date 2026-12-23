@@ -9,7 +9,7 @@ export function sameSite(req: Request) {
   const source = req.headers.get("origin");
   const localForm = source === "null" && req.headers.get("sec-fetch-site") === "same-origin" &&
     req.headers.get("sec-fetch-mode") === "navigate" &&
-    ["/api/auth/login/start-form", "/api/auth/login/verify-2fa-form"].includes(url.pathname);
+    ["/login", "/login/2fa", "/api/auth/login/start-form", "/api/auth/login/verify-2fa-form"].includes(url.pathname);
   return (source === origin || localForm) && url.origin === origin && !url.search;
 }
 
