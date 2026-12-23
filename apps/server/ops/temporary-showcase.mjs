@@ -8,7 +8,7 @@ import {packageVersion} from '../src/secure-auth.ts'
 const {createSecureAuth}=createRequire(import.meta.url)('@tgoliveira/secure-auth/next')
 const check=x=>{if(!x)throw Error('Reconciliation required')}
 export async function temporary(db){
-  check(!process.env.VERCEL && db.ssl?.rejectUnauthorized && packageVersion()==='0.15.0')
+  check(!process.env.VERCEL && db.ssl?.rejectUnauthorized && packageVersion()==='0.16.1')
   const q=async(s,a)=>(await db.query(s,a)).rows
   const [target]=await q("select current_setting('neon.project_id')||'/'||current_setting('neon.branch_id') as ref,current_database() as db,current_user as actor")
   check(target.actor==='neondb_owner' && target.db==='outpost_server' &&

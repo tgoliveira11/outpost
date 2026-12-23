@@ -9,6 +9,10 @@ Conventions for contributors and agents: [docs/contributing.md](./docs/contribut
 
 ## [Unreleased]
 
+### Changed
+
+- Pin Secure Auth 0.16.1 for the hosted Server and showcase. Separate email, password and verification steps for password managers while retaining the owner and MFA checks.
+
 ### Added
 
 - Connect the hosted portal to main with an isolated, digest-verified Vercel build and route checks.
