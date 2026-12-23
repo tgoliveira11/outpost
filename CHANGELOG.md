@@ -16,7 +16,7 @@ Conventions for contributors and agents: [docs/contributing.md](./docs/contribut
 
 ### Changed
 
-- Pin Secure Auth 0.16.2 for the hosted Server, owner portal and showcase. Separate email, password and verification steps while retaining owner and MFA checks. Offer passkeys on both showcase login steps.
+- Pin Secure Auth 0.16.3 for the showcase and 0.16.2 for the hosted Server and owner portal. Separate email, password and verification steps while retaining owner and MFA checks. Offer passkeys on both showcase login steps.
 
 ### Added
 

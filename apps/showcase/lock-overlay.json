@@ -1,8 +1,8 @@
 {
   "node_modules/@tgoliveira/secure-auth": {
-    "version": "0.16.2",
-    "resolved": "https://registry.npmjs.org/@tgoliveira/secure-auth/-/secure-auth-0.16.2.tgz",
-    "integrity": "sha512-1RI4npfpylHMSG0ahHn/gejDokhNFY3tehCQfHx/WpR3qjvXMVbZop6GBkhSBKEdSgDIh/9BWz2lsJYBO/Tx6w==",
+    "version": "0.16.3",
+    "resolved": "https://registry.npmjs.org/@tgoliveira/secure-auth/-/secure-auth-0.16.3.tgz",
+    "integrity": "sha512-capqMwlRqKGrMPTwylfxq9Qm7vtk9id4VBSHAf4Zt/wTcuQQugp+f9BEMNhGlMmBY/MfajcAqYaAcv+UUs74yg==",
     "license": "MIT",
     "dependencies": {
       "@node-rs/argon2": "2.1.0",
