@@ -43,7 +43,7 @@ to the prior verified deployment if freshness, auth or rendering regresses.
 [Outpost](https://outpost.tgoliveira11.tech) runs a single PostForge portal in the Vercel project `outpost-showcase`. The footer credits [PostForge](https://github.com/tgoliveira11/postforge). The current build targets [Server identity mail](central-mail.md). The previous production build remains the rollback point until verified cutover.
 
 - [Register](https://outpost.tgoliveira11.tech/register) with the invited address held server-side in `ADMIN_EMAIL`. Confirm the message before [signing in](https://outpost.tgoliveira11.tech/login). [Administration](https://outpost.tgoliveira11.tech/admin) requires a completed session and a current, active, verified account matching that address. This is a PostForge editorial permission. Secure Auth platform administration and machine API keys stay disabled.
-- [The portal overlay](portal-auth.mjs) enforces email verification, password policy, database rate limiting and account lockout. The local build pins published Secure Auth 0.16.2. Store `NEXTAUTH_SECRET` and `TWO_FACTOR_SECRET_ENCRYPTION_KEY` as independent secrets. Use the canonical origin for `APP_BASE_URL` and `NEXTAUTH_URL` and Outpost for `APP_NAME`. Never seed a user or log verification links.
+- [The portal overlay](portal-auth.mjs) enforces email verification, password policy, database rate limiting and account lockout. The local build pins published Secure Auth 0.16.3. Store `NEXTAUTH_SECRET` and `TWO_FACTOR_SECRET_ENCRYPTION_KEY` as independent secrets. Use the canonical origin for `APP_BASE_URL` and `NEXTAUTH_URL` and Outpost for `APP_NAME`. Never seed a user or log verification links.
 - Use `EMAIL_PROVIDER=outpost-server` and the [production credential for the selected mode](central-mail.md). The generated portal contains only the Server adapter. No embedded queue, cron or direct Resend dependency is installed. Secure Auth retains optional peer metadata. Public guides continue documenting the standalone package.
 - Keep both database URLs secret. Public content queries use `DATABASE_URL` with [reader projections](db/reader.sql). Authentication and protected editorial actions use `POSTFORGE_DATABASE_URL`. Provision separate credentials. Apply only the [publisher permissions](db/publisher.sql) for editorial actions. No queue grants are required. Retain the prior ledger until reconciliation and retention review.
 - Use public HTTPS media. Local media serving, analytics collection, imports, MCP, template demo mode and legacy wildcard routes are excluded. Do not enable template sample data.
@@ -69,7 +69,7 @@ For public-only inspection use `npm run bootstrap`, `npm run typecheck` and `npm
 
 ## Password manager compatibility
 
-The portal uses Secure Auth 0.16.2. Login offers email and passkeys first.
+The portal uses Secure Auth 0.16.3. Login offers email and passkeys first.
 The server renders the password step at `/login?step=password` and seeds
 anonymous or pending MFA sessions for the first HTML response. Anonymous
 requests without a session cookie skip the session lookup. Secure Auth
@@ -189,3 +189,19 @@ within 15 minutes. After the window expired naturally, a fresh run reached
 the dashboard. No passkey flow posted a password. All 12 successful sessions
 had one MFA submission each and signed out without automatic re-entry
 during the observation period.
+
+### Secure Auth 0.16.3 regression check
+
+The isolated showcase built with the official npm package passed six
+Firefox and Enpass scenarios. After Continue, wait for the password to
+autofill, move directly to the passkey button without focusing or clicking
+the password, then hover for at least eight seconds before selecting it.
+The measured intervals were 8.242 seconds with automatic email fill and
+8.402 seconds after selecting the same item again. Both reached the
+dashboard without posting the password.
+
+Automatic password login, first-step passkey, reselection followed by
+Continue and password login, and a simulated OAuth return with real TOTP
+also passed. Each session submitted MFA once and remained signed out
+during the 11-second observation after logout. This does not test an
+external OAuth provider or a production deployment.
