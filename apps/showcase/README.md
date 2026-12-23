@@ -256,3 +256,22 @@ Continue and password login, and a simulated OAuth return with real TOTP
 also passed. Each session submitted MFA once and remained signed out
 during the 11-second observation after logout. This does not test an
 external OAuth provider or a production deployment.
+
+### Manage showcase sign-in passkeys
+
+Sign in as the verified publisher. Choose **Security** in the desktop sidebar
+or mobile quick links, then open **Passkeys** on the
+[security page](https://outpost.tgoliveira11.tech/admin/security).
+Use **Add passkey**, confirm the browser prompt and verify the entry after
+reloading. Use **Remove** and confirm to revoke a credential. Keep a working
+password and second factor available. The Server and Service Vault have
+separate credentials.
+
+The production RP ID is `outpost.tgoliveira11.tech`. Only the canonical HTTPS
+origin is accepted. Local testing uses the configured app URL. The settings
+panel inherits the same application slug as login. Verify the assembled
+portal with `node check-login.mjs`. For integration testing use a disposable
+database and verified synthetic publisher, then exercise enrollment from a
+mobile viewport, list after reload, clear the session, authenticate with the
+same virtual WebAuthn device and revoke from desktop. Verify the credential
+is revoked in the test database. Never automate enrollment in production.
