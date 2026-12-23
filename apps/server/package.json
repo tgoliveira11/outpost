@@ -21,7 +21,7 @@
   },
   "dependencies": {
     "@tgoliveira/outpost": "2.1.1",
-    "@tgoliveira/secure-auth": "0.15.0",
+    "@tgoliveira/secure-auth": "0.16.1",
     "drizzle-orm": "0.45.4",
     "pg": "8.23.1",
     "postgres": "3.4.9"

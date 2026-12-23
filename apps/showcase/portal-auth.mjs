@@ -16,6 +16,7 @@ export async function configureAuth(root) {
     await save(file, body);
   }
 
+  await configureLogin(edit);
   const original = await read("db/get-db.ts");
   await save("db/get-reader.ts", original.replaceAll("__postforge", "__outpostReader"));
   await edit("db/get-db.ts", [/\bDATABASE_URL\b/g, "POSTFORGE_DATABASE_URL"]);
@@ -92,4 +93,34 @@ async function currentPublisher(id: string, email?: string | null): Promise<bool
   }
   return secureAuth.routes.register.POST(request);`]);
   await save("lib/email/email-provider-factory.ts", 'export { createEmailProvider } from "./server-mail";\n');
+}
+
+// Match the published email-first flow while keeping the PostForge form rewrites,
+// invitation checks and CAPTCHA configuration. Vault passkeys are independent.
+export async function configureLogin(edit) {
+  await edit("app/login/page.tsx",
+    [/^"use client";\s+export \{ LoginPage as default \} from "@tgoliveira\/secure-auth\/react";/, `import { LoginPage } from "@tgoliveira/secure-auth/react";
+
+type Props = { searchParams: Promise<Record<string, string | string[] | undefined>> };
+
+export default async function Page({ searchParams }: Props) {
+  const params = await searchParams;
+  return <LoginPage twoStep autoSubmitSavedLogin initialPasswordStep={params.step === "password"} />;
+}`]);
+  await edit("components/providers.tsx",
+    ['import { SessionProvider }', 'import type { Session } from "next-auth";\nimport { SessionProvider }'],
+    ["  uiConfig,", "  uiConfig,\n  initialSession,"],
+    ["  uiConfig: SecureAuthUIPublicConfig;", "  uiConfig: SecureAuthUIPublicConfig;\n  initialSession?: Session | null;"],
+    ["<SessionProvider refetchInterval=", "<SessionProvider session={initialSession} refetchInterval="]);
+  await edit("app/layout.tsx",
+    ['import type { Metadata }', 'import { getServerSession } from "next-auth";\nimport { cookies } from "next/headers";\nimport type { Metadata }'],
+    ["export default function RootLayout", "export default async function RootLayout"],
+    ["  const forcedPublicTheme = readPublicSiteTheme();", `  const forcedPublicTheme = readPublicSiteTheme();
+  // Avoid initializing the auth service for anonymous public guide requests.
+  const hasToken = (await cookies()).getAll().some(({ name }) =>
+    /^(?:__Secure-)?next-auth\\.session-token(?:\\.\\d+)?$/.test(name));
+  const session = hasToken
+    ? await getServerSession((await secureAuth.getServices()).getAuthOptions())
+    : null;`],
+    ["<Providers uiConfig=", "<Providers initialSession={!session || ('twoFactorPending' in session && session.twoFactorPending === true) ? session : undefined} uiConfig="]);
 }

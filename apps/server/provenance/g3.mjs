@@ -44,7 +44,7 @@ try{
   input.close()
   process.stdin.pause()
   const u=new URL(url)
-  ensure(!activationApproved()&&packageVersion()==='0.15.0'&&!process.env.VERCEL&&process.env.NODE_ENV!=='production')
+  ensure(!activationApproved()&&packageVersion()==='0.16.1'&&!process.env.VERCEL&&process.env.NODE_ENV!=='production')
   ensure(u.protocol==='postgresql:'&&u.hostname.endsWith('.neon.tech')&&u.username==='neondb_owner'&&
     u.pathname==='/outpost_server'&&u.search==='?sslmode=verify-full')
   step('branch')

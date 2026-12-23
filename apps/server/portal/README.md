@@ -1,5 +1,27 @@
 # Server first access
 
+## Local login maintenance
+
+The owner portal uses Secure Auth 0.16.1 with guarded native forms. It accepts
+only the invited password identity and the existing second factor. Vault
+passkeys approve operations separately. The portal has no OAuth or passkey
+sign-in routes. The showcase has its own [login checks](../../showcase/README.md).
+
+- Install both Server and portal lockfiles. Run `npm run check:published` and
+  `npm run check:flags` from the Server and `node --test test/login-autofill.test.mjs`
+  from the portal. The latter simulates browser input and timers.
+- For a separately authorized browser check, use Firefox on a trusted HTTPS
+  origin, an unlocked Enpass vault, one matching entry, page-load fill,
+  sign-in after fill and automatic OTP. Keep the callback on the same origin.
+- Inspect the initial email, password and MFA documents. Only the email may
+  cross the password navigation via session storage. Verify a visible read-only
+  username and one six-digit submission, including a leading zero. Check
+  manual entry, errors, backup selection, back navigation and duplicate prevention.
+  Never capture form values, cookies or tokens. Confirm the server still
+  denies unverified accounts and sessions without a fresh owner factor.
+
+## Enrollment
+
 The [invitation page](https://outpost-server.vercel.app/register) accepts only the address held in SERVER_ADMIN_EMAIL. The owner runs the following steps personally.
 
 1. Request verification. The service creates an ordinary unverified account with a random discarded credential. If the account exists but is unverified, request another verification link. Only the latest link should be used.
@@ -19,7 +41,7 @@ Keep NEXTAUTH_URL fixed to the production origin. Use independent NEXTAUTH_SECRE
 
 ## Showcase machine keys
 
-At [/admin/machine-keys](https://outpost-server.vercel.app/admin/machine-keys), the MFA-verified owner can manage the approved `outpost-showcase` identity mail service only. [Migration 037](../db/037.sql) binds the owner and service, limits the grant to `messages:send` and records changes. MCP clients use their own controls. Production requires the pinned Server project and matching `SHOWCASE_SERVICE_ID`. Issuance and rotation additionally require the showcase activation checks, `OUTPOST_SHOWCASE_MAIL=enabled` and Secure Auth 0.15.0. Listing and revocation remain available when admission is off.
+At [/admin/machine-keys](https://outpost-server.vercel.app/admin/machine-keys), the MFA-verified owner can manage the approved `outpost-showcase` identity mail service only. [Migration 037](../db/037.sql) binds the owner and service, limits the grant to `messages:send` and records changes. MCP clients use their own controls. Production requires the pinned Server project and matching `SHOWCASE_SERVICE_ID`. Issuance and rotation additionally require the showcase activation checks, `OUTPOST_SHOWCASE_MAIL=enabled` and Secure Auth 0.16.1. Listing and revocation remain available when admission is off.
 
 The page calls same-origin JSON POST `/api/control/machine-keys` with a five-minute session proof. Listing returns metadata only. Confirm each change. Issue and rotate default to 30 days on every operation. Select **Never expires** and confirm the warning to request a key without automatic expiry. Only these two operations accept the optional boolean `neverExpires`. Explicit `true` requires matching database support and returns `expiresAt: null`. A leaked key could remain usable indefinitely. Review access regularly and revoke or rotate manually. Rotation renews the grant and allows at most one hour of overlap. Transfer the one-time value directly into the showcase production secret, redeploy the client, verify acceptance and revoke the old key. The panel does not update Vercel. Do not log or paste the value into tickets. If confirmation is interrupted or the secret is lost, refresh the list before retrying and revoke any inaccessible key. Sign in again after the MFA session expires.
 

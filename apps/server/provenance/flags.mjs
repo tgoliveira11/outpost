@@ -12,7 +12,7 @@ import { centralAdmission } from '../src/admission.ts'
 const require = createRequire(import.meta.url)
 const entry = '@tgoliveira/secure-auth/next'
 const { createSecureAuth, withApiKeyAuth } = require(entry)
-assert.equal(packageVersion(), '0.15.0')
+assert.equal(packageVersion(), '0.16.1')
 assert.equal(release.version, packageVersion())
 const origin = 'https://outpost-server.vercel.app'
 const disabled = { app: { baseUrl: origin }, auth: {}, webauthn: {}, admin: { enabled: false } }
@@ -24,8 +24,9 @@ for (const config of [disabled, { ...disabled, apiKeys: { enabled: false } }]) {
   const services = await auth.getServices()
   const keys = services.apiKeyService
   assert.equal(keys.isEnabled(), false)
+  assert.throws(() => keys.personal(undefined, { audience: "local", scope: "read" }), /Personal API keys disabled/)
   assert.equal(services.adminService.isEnabled(), false)
-  assert.deepEqual(Object.keys(keys).sort(), ['createKey', 'isEnabled', 'listKeys', 'revokeKey', 'validateKey'])
+  assert.deepEqual(Object.keys(keys).sort(), ['createKey', 'isEnabled', 'listKeys', 'personal', 'revokeKey', 'validateKey'])
   assert.deepEqual(Object.keys(auth.routes.adminApiKeys).sort(), ['DELETE', 'GET', 'POST'])
   for (const handler of Object.values(auth.routes.adminApiKeys)) assert.equal(typeof handler, 'function')
   assert.equal(typeof withApiKeyAuth, 'function')

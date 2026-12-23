@@ -37,7 +37,7 @@ if (read(".source") !== digest) throw Error("Use a fresh build directory for a t
 const pkg=json("package.json"), lock=json("package-lock.json");
 const overlay=JSON.parse(readFileSync("lock-overlay.json","utf8"));
 delete pkg.overrides.uuid;
-pkg.dependencies["@tgoliveira/secure-auth"]="0.15.0";
+pkg.dependencies["@tgoliveira/secure-auth"]="0.16.1";
 pkg.private=true;
 lock.version=lock.packages[""].version=pkg.version;
 lock.packages[""].dependencies=pkg.dependencies;

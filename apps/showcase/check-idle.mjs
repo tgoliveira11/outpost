@@ -14,7 +14,7 @@ const settings = read("node_modules/@tgoliveira/secure-auth/dist/next/index.js")
 assert.match(env, /"AUTH_SINGLE_ACTIVE_SESSION"\], false/);
 assert.match(env, /"AUTH_SESSION_REVOCATION_POLL_SECONDS"\],\s*10,/);
 assert.match(settings, /singleActiveSession !== true\) \{\s*return 0/);
-assert.match(providers, /<SessionProvider refetchInterval=\{refetchInterval > 0 \? refetchInterval : undefined\}/);
+assert.match(providers, /<SessionProvider session={initialSession} refetchInterval=\{refetchInterval > 0 \? refetchInterval : undefined\}/);
 assert.match(client, /setInterval\(function \(\) \{\s*if \(__NEXTAUTH\._session\) \{\s*__NEXTAUTH\._getSession/);
 assert.match(auth, /value\?\.sessionPolicy.singleActiveSession \? .*SingleActiveSessionMonitor/);
 assert.match(auth, /status !== "authenticated"/);

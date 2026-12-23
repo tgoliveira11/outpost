@@ -1,5 +1,13 @@
 # B13 · Secure Auth release check
 
+The local Server and portal pin 0.16.1. The package lock integrity matches
+the npm attestation subject. The public registry reports source commit
+`bd41b2c7e8b67dd95c629ab3a6c68cbe735bc2fc`. Run the complete signature and
+tag verification separately before release. The historical result below
+does not verify the new version.
+
+## Historical 0.15.0 evidence
+
 **Tag reconciled.** The [annotated tag](https://github.com/tgoliveira11/next-secure-auth-starter/tree/secure-auth-v0.15.0) object `97c0f5269f4e005ea23d8f786144ddf6294204b9` points to the attested commit. The [tag-triggered workflow](https://github.com/tgoliveira11/next-secure-auth-starter/actions/runs/50445208507) succeeded. No package was republished. No GitHub release notes were created.
 
 Run from apps/server with Node 26.14.0 and npm 11.21.3. This requires read access to public npm, signature verification services and GitHub.
