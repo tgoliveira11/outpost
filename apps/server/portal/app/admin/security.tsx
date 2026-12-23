@@ -3,7 +3,7 @@ import { signOut } from "next-auth/react";
 import { useState, type FormEvent } from "react";
 
 export function Logout() {
-  return <button onClick={() => signOut({callbackUrl:"/login"})}>Sign out</button>;
+  return <button onClick={() => signOut({callbackUrl:"/signed-out"})}>Sign out</button>;
 }
 
 export function Enroll() {

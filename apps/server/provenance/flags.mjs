@@ -12,7 +12,7 @@ import { centralAdmission } from '../src/admission.ts'
 const require = createRequire(import.meta.url)
 const entry = '@tgoliveira/secure-auth/next'
 const { createSecureAuth, withApiKeyAuth } = require(entry)
-assert.equal(packageVersion(), '0.16.1')
+assert.equal(packageVersion(), '0.16.2')
 assert.equal(release.version, packageVersion())
 const origin = 'https://outpost-server.vercel.app'
 const disabled = { app: { baseUrl: origin }, auth: {}, webauthn: {}, admin: { enabled: false } }

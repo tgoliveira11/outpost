@@ -48,7 +48,7 @@ function initialize() {
     app: { name: "Outpost Server", slug: "outpost-server", baseUrl: origin },
     auth: {
       nextAuthSecret: secret, twoFactorEncryptionKey: factorKey, afterLoginPath: "/admin",
-      afterLogoutPath: "/login", requireEmailVerificationBeforeSignIn: true,
+      afterLogoutPath: "/signed-out", requireEmailVerificationBeforeSignIn: true,
       securityNotifications: { enabled: false }, magicLink: { enabled: false },
     },
     server: { cookieSecure: true, environment: "production" },

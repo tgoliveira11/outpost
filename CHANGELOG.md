@@ -9,9 +9,14 @@ Conventions for contributors and agents: [docs/contributing.md](./docs/contribut
 
 ## [Unreleased]
 
+### Fixed
+
+- Keep the showcase and Server portal away from automatic login forms after sign-out.
+- Include the Secure Auth completion page for pending OAuth MFA in the showcase without enabling providers.
+
 ### Changed
 
-- Pin Secure Auth 0.16.1 for the hosted Server and showcase. Separate email, password and verification steps for password managers while retaining the owner and MFA checks.
+- Pin Secure Auth 0.16.2 for the hosted Server, owner portal and showcase. Separate email, password and verification steps while retaining owner and MFA checks. Offer passkeys on both showcase login steps.
 
 ### Added
 

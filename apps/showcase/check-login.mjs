@@ -7,14 +7,18 @@ import { resolve } from "node:path";
 const root = resolve(process.argv[2] ?? ".server-portal");
 const read = path => readFileSync(resolve(root, path), "utf8");
 const require = createRequire(resolve(root, "package.json"));
+assert.match(read("src/components/admin/admin-sign-out-button.tsx"), /await defaultSignOutAccount\(\);\s*window\.location\.replace\("\/"\)/);
+assert.ok(read("src/lib/env/secure-auth-from-env.ts").includes('const afterLogoutPath = "/";'));
 const name = "@tgoliveira/secure-auth";
-assert.equal(JSON.parse(read("package.json")).dependencies[name], "0.16.1");
+assert.equal(JSON.parse(read("package.json")).dependencies[name], "0.16.2");
 const locked = JSON.parse(read("package-lock.json")).packages["node_modules/" + name];
-assert.equal(locked.version, "0.16.1");
+assert.equal(locked.version, "0.16.2");
 assert.equal(locked.integrity, JSON.parse(readFileSync(new URL("./lock-overlay.json", import.meta.url)))["node_modules/" + name].integrity);
 assert.equal(JSON.parse(read("node_modules/" + name + "/package.json")).version, locked.version);
 assert.match(read("src/app/login/page.tsx"), /twoStep autoSubmitSavedLogin initialPasswordStep=\{params.step === "password"\}/);
 assert.match(read("src/app/login/2fa/page.tsx"), /getLoginTwoFactorInitialUsernameEmail\(/);
+assert.match(read("src/app/login/2fa/complete/page.tsx"), /LoginTwoFactorOauthCompletePage as default/);
+assert.ok(read("src/app/api/auth/login/oauth-2fa-complete/route.ts").includes("export const POST = secureAuth.routes.loginOauth2faComplete.POST;"));
 assert.match(read("src/app/layout.tsx"), /session.twoFactorPending === true/);
 assert.match(read("src/components/providers.tsx"), /SessionProvider session=\{initialSession\}/);
 assert.match(read("src/lib/auth/secure-auth.ts"), /oauth: \{\}/);
@@ -39,8 +43,14 @@ function form(query, session = null) {
     h(SearchParamsContext.Provider, { value: params }, h(SessionProvider, { session }, page)))));
 }
 
-assert.match(form("")("body").text(), /passkey/i);
-assert.equal(form("step=password")('input[autocomplete="current-password"]').length, 1);
+const emailStep = form("");
+const passwordStep = form("step=password");
+assert.equal(emailStep("#login-continue:not([hidden])").length, 1);
+assert.equal(emailStep("#login-password-block[hidden]").length, 1);
+assert.equal(passwordStep("#login-continue[hidden]").length, 1);
+assert.equal(passwordStep("#login-password-block:not([hidden])").length, 1);
+for (const step of [emailStep, passwordStep]) assert.match(step("button").text(), /passkey/i);
+assert.equal(passwordStep('input[autocomplete="current-password"]').length, 1);
 for (const $ of [form("mode=credentials"), form("mode=oauth", { twoFactorPending: true })]) {
   assert.equal($('input[autocomplete="one-time-code"]').length, 1);
   assert.match($("body").text(), /backup/i);

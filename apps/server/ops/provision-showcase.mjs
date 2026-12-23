@@ -12,7 +12,7 @@ const ns='outpost-showcase',audience='outpost-showcase-mail',scopes=['messages:s
 const ensure=value=>{if(!value) throw Error('Showcase setup denied')}
 
 export async function provisionShowcase(db,{admin,recipientKey}){
-  ensure(!process.env.VERCEL && packageVersion()==='0.16.1' && db.ssl && db.ssl.rejectUnauthorized!==false)
+  ensure(!process.env.VERCEL && packageVersion()==='0.16.2' && db.ssl && db.ssl.rejectUnauthorized!==false)
   ensure(typeof admin==='string' && /^[^@\s,;<>]+@[^@\s,;<>]+$/.test(admin) && admin===admin.toLowerCase())
   const bytes=Buffer.isBuffer(recipientKey)?recipientKey:Buffer.from(recipientKey,'base64')
   ensure(bytes.length===32)

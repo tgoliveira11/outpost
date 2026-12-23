@@ -8,7 +8,7 @@ import {authSchema} from '@tgoliveira/secure-auth/drizzle/schema'
 import {drizzle} from 'drizzle-orm/node-postgres'
 import {SECURE_AUTH_PACKAGE_VERSION} from '@tgoliveira/secure-auth'
 const {createSecureAuth}=createRequire(import.meta.url)('@tgoliveira/secure-auth/next')
-assert.equal(SECURE_AUTH_PACKAGE_VERSION,'0.16.1')
+assert.equal(SECURE_AUTH_PACKAGE_VERSION,'0.16.2')
 await withServer(async(pool,q)=>{
   await q("INSERT INTO op.namespaces VALUES('outpost-showcase','fixture','outpost-showcase','production')")
   for(const n of ['034','035','036','037','038','039','040','041','042','043','044','045','046','047','048','049']) await q('BEGIN;'+readFileSync('db/'+n+'.sql','utf8')+'COMMIT;')
@@ -101,6 +101,6 @@ await withServer(async(pool,q)=>{
     await assert.rejects(client.query(activate,params))
     console.log('PASS owner-only activation and restricted refresh')
     console.log('PASS single MFA pilot, denial of invalid sessions, renewal and target changes')
-    console.log('PASS published Secure Auth 0.16.1 issuance, rotation, scope, verification and revocation')
+    console.log('PASS published Secure Auth 0.16.2 issuance, rotation, scope, verification and revocation')
   } finally {client.release(true)}
 })
