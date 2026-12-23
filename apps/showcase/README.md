@@ -43,7 +43,7 @@ to the prior verified deployment if freshness, auth or rendering regresses.
 [Outpost](https://outpost.tgoliveira11.tech) runs a single PostForge portal in the Vercel project `outpost-showcase`. The footer credits [PostForge](https://github.com/tgoliveira11/postforge). The current build targets [Server identity mail](central-mail.md). The previous production build remains the rollback point until verified cutover.
 
 - [Register](https://outpost.tgoliveira11.tech/register) with the invited address held server-side in `ADMIN_EMAIL`. Confirm the message before [signing in](https://outpost.tgoliveira11.tech/login). [Administration](https://outpost.tgoliveira11.tech/admin) requires a completed session and a current, active, verified account matching that address. This is a PostForge editorial permission. Secure Auth platform administration and machine API keys stay disabled.
-- [The portal overlay](portal-auth.mjs) enforces email verification, password policy, database rate limiting and account lockout. The local build pins published Secure Auth 0.16.1. Store `NEXTAUTH_SECRET` and `TWO_FACTOR_SECRET_ENCRYPTION_KEY` as independent secrets. Use the canonical origin for `APP_BASE_URL` and `NEXTAUTH_URL` and Outpost for `APP_NAME`. Never seed a user or log verification links.
+- [The portal overlay](portal-auth.mjs) enforces email verification, password policy, database rate limiting and account lockout. The local build pins published Secure Auth 0.16.2. Store `NEXTAUTH_SECRET` and `TWO_FACTOR_SECRET_ENCRYPTION_KEY` as independent secrets. Use the canonical origin for `APP_BASE_URL` and `NEXTAUTH_URL` and Outpost for `APP_NAME`. Never seed a user or log verification links.
 - Use `EMAIL_PROVIDER=outpost-server` and the [production credential for the selected mode](central-mail.md). The generated portal contains only the Server adapter. No embedded queue, cron or direct Resend dependency is installed. Secure Auth retains optional peer metadata. Public guides continue documenting the standalone package.
 - Keep both database URLs secret. Public content queries use `DATABASE_URL` with [reader projections](db/reader.sql). Authentication and protected editorial actions use `POSTFORGE_DATABASE_URL`. Provision separate credentials. Apply only the [publisher permissions](db/publisher.sql) for editorial actions. No queue grants are required. Retain the prior ledger until reconciliation and retention review.
 - Use public HTTPS media. Local media serving, analytics collection, imports, MCP, template demo mode and legacy wildcard routes are excluded. Do not enable template sample data.
@@ -69,7 +69,7 @@ For public-only inspection use `npm run bootstrap`, `npm run typecheck` and `npm
 
 ## Password manager compatibility
 
-The portal uses Secure Auth 0.16.1. Login offers email and passkeys first.
+The portal uses Secure Auth 0.16.2. Login offers email and passkeys first.
 The server renders the password step at `/login?step=password` and seeds
 anonymous or pending MFA sessions for the first HTML response. Anonymous
 requests without a session cookie skip the session lookup. Secure Auth
@@ -110,3 +110,82 @@ The RSS handler uses `Cache-Control: no-store` to avoid retaining an empty pre-p
 ### Release display
 
 The product versions in [guides.ts](guides.ts) follow independent release lines. Confirm the stable Standalone tag, Server pre-release tag and npm MCP version before changing the links. The home announcement links to the native [PostForge article](journal/outpost-server-1-0-0-rc-2.md) while it is featured or recent and falls back to the GitHub release otherwise. Keep the existing editorial feature unless the publisher requests a change. Verify the public slug in the blog, search, canonical RSS feed and sitemap after publication.
+
+### Firefox and Enpass regression checks
+
+OAuth providers remain disabled. For a simulated pending OAuth session in QA,
+verify that the code form reaches `/login/2fa/complete` and refreshes the
+session before opening the dashboard. A pending session must never grant access.
+
+The showcase returns to the public home page after sign-out, including when
+an older installation sets `AUTH_AFTER_LOGOUT_PATH=/login`. With browser
+autofill enabled, wait ten seconds after leaving the dashboard. Confirm the
+session remains empty and no new sign-in request occurs.
+
+On an isolated HTTPS origin, use one disposable item. Check automatic password
+login and passkey selection after hovering for eight seconds. Repeat after
+manually selecting the item and hovering again, once with the passkey and
+once with Continue. Require one MFA submission per flow, no password POST
+for passkeys, and a visible dashboard. Keep only route and status evidence.
+
+On 2026-12-23, Firefox and Enpass on an isolated HTTPS test origin ran the
+official npm release 0.16.2. Automatic password login, passkey after an
+eight-second hover, passkey after reselecting the saved item, passkey on the
+password step and simulated OAuth with a real TOTP reached the dashboard.
+Each recorded one MFA POST. Passkeys required no password POST. Signing out
+returned to the home page without automatic reentry.
+
+On the first QA origin, reselecting the same item without clearing the email, hovering
+over the passkey for eight seconds and pressing Continue did not automatically
+submit the password in three attempts, including two consecutive repeats.
+Continue was visible and the password hidden until the click. The next step
+showed the password field and an enabled passkey. Repeat this sequence before
+claiming full compatibility. The cause remains unconfirmed.
+
+#### Manual selection follow-up
+
+On the same isolated origin, record monotonic event times for passkey pointer
+entry, Continue clicks and submit events. Distinguish trusted clicks from
+extension clicks. Never record field values. Count a completed run only
+after a single MFA submission and a visible dashboard.
+
+| Flow | Completed | Observation |
+| --- | --- | --- |
+| 0.16.2, no reselection | 1/1 | Continue after 8.30 seconds of hover |
+| 0.16.2, reselection | 0/4 | Empty password at 7.26, 8.25, 8.27 and 12.31 seconds |
+| 0.16.2, long wait | 1/1 | Completed at 35.29 seconds |
+| Same document, reselection | 0/2 | No navigation after Continue |
+| Native GET, reselection | 0/2 | Navigation occurred after Continue |
+| Prevent early submit, reselection | 1/2 | Only the trusted click caused a submit |
+| Non-submit button, reselection | 0/3 | Extension click still occurred |
+
+The last four rows used isolated experimental builds. None was adopted.
+One successful long wait does not establish a timeout.
+
+#### Isolated origin comparison
+
+Repeat on a dedicated HTTPS test host with no matching vault entry before
+enrollment. Check for competing suggestions before enabling login requests.
+Use a separate fixture database and one new item with the exact QA URL.
+Keep accounts, WebAuthn relying parties and trust anchors isolated from
+production. Never disable certificate checks or adjust global autofill settings.
+
+On 2026-12-23, the unchanged npm 0.16.2 login components passed all seven
+reselection runs on the second QA origin. The browser measured 8.019, 8.016
+and 8.022 seconds of hover in the eight-second group and 12.014 and 12.034
+seconds in the twelve-second group. Two additional runs took 10.039 and
+9.837 seconds. Each recorded an extension click, a subsequent trusted
+Continue click, one password POST, one MFA POST and the authenticated dashboard.
+Timers alone are insufficient evidence of the step or the interval.
+
+The host, account and vault item changed together. This result establishes
+compatibility in that environment only. It does not establish the cause of
+the earlier failures or justify changing production domains.
+
+Automatic password sign-in, first-step passkeys after autofill and
+reselection, and a simulated OAuth return with real TOTP also passed.
+The second-step passkey was accepted, but MFA hit the ten-check limit
+within 15 minutes. After the window expired naturally, a fresh run reached
+the dashboard. No passkey flow posted a password. All 12 successful sessions
+had one MFA submission each and signed out without automatic re-entry
+during the observation period.

@@ -37,7 +37,7 @@ if (read(".source") !== digest) throw Error("Use a fresh build directory for a t
 const pkg=json("package.json"), lock=json("package-lock.json");
 const overlay=JSON.parse(readFileSync("lock-overlay.json","utf8"));
 delete pkg.overrides.uuid;
-pkg.dependencies["@tgoliveira/secure-auth"]="0.16.1";
+pkg.dependencies["@tgoliveira/secure-auth"]="0.16.2";
 pkg.private=true;
 lock.version=lock.packages[""].version=pkg.version;
 lock.packages[""].dependencies=pkg.dependencies;
@@ -172,6 +172,13 @@ if (!editorial) {
 if (portal) {
   const { configureAuth } = await import("./portal-auth.mjs");
   await configureAuth(root);
+  // Secure Auth redirects pending OAuth sessions here after form verification.
+  mkdirSync(root+"src/app/login/2fa/complete", {recursive:true});
+  save("src/app/login/2fa/complete/page.tsx",
+    'export { LoginTwoFactorOauthCompletePage as default } from "@tgoliveira/secure-auth/react";\n');
+  mkdirSync(root+"src/app/api/auth/login/oauth-2fa-complete", {recursive:true});
+  save("src/app/api/auth/login/oauth-2fa-complete/route.ts",
+    'import { secureAuth } from "@/lib/auth/secure-auth";\n\nexport const POST = secureAuth.routes.loginOauth2faComplete.POST;\n');
   // Only the full portal has the separate reader connection.
   const product = "src/app/(product)/";
   mkdirSync(root+product);

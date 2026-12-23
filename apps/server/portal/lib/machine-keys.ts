@@ -10,7 +10,7 @@ import { enabled } from "./showcase-host";
 
 import { managed, showcase } from "./projects";
 export const purpose = (project:string) => "outpost:machine-keys:v2:"+project;
-export const issuance = (project:string) => managed(project) && (project!==showcase || enabled()) && SECURE_AUTH_PACKAGE_VERSION === "0.16.1";
+export const issuance = (project:string) => managed(project) && (project!==showcase || enabled()) && SECURE_AUTH_PACKAGE_VERSION === "0.16.2";
 export const command = z.discriminatedUnion("action",[
   z.strictObject({action:z.literal("list")}),
   z.strictObject({action:z.literal("issue"),neverExpires:z.boolean().default(false),confirmed:z.literal(true)}),

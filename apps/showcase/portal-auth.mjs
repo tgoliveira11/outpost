@@ -17,6 +17,7 @@ export async function configureAuth(root) {
   }
 
   await configureLogin(edit);
+  await configureLogout(edit);
   const original = await read("db/get-db.ts");
   await save("db/get-reader.ts", original.replaceAll("__postforge", "__outpostReader"));
   await edit("db/get-db.ts", [/\bDATABASE_URL\b/g, "POSTFORGE_DATABASE_URL"]);
@@ -123,4 +124,14 @@ export default async function Page({ searchParams }: Props) {
     ? await getServerSession((await secureAuth.getServices()).getAuthOptions())
     : null;`],
     ["<Providers uiConfig=", "<Providers initialSession={!session || ('twoFactorPending' in session && session.twoFactorPending === true) ? session : undefined} uiConfig="]);
+}
+
+// Keep sign-out away from forms that password managers can submit automatically.
+export async function configureLogout(edit) {
+  await edit("components/admin/admin-sign-out-button.tsx",
+    ['import { useRouter } from "next/navigation";\n', ""],
+    ["  const router = useRouter();\n", ""],
+    ['router.push("/login");\n      router.refresh();', 'window.location.replace("/");']);
+  await edit("lib/env/secure-auth-from-env.ts",
+    ['readEnv(env, "AUTH_AFTER_LOGOUT_PATH") ?? defaults.afterLogoutPath ?? "/login"', '"/"']);
 }

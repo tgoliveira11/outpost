@@ -1,6 +1,16 @@
 import {test} from "node:test";
+import {readFileSync} from "node:fs";
 import assert from "node:assert/strict";
 import {observeFill,observeCode} from "../app/login/autofill.ts";
+
+test("sign-out requires an explicit return to the login form",()=>{
+  const read = path => readFileSync(new URL(path, import.meta.url), "utf8");
+  assert.match(read("../app/admin/security.tsx"), /callbackUrl:\s*"\/signed-out"/);
+  assert.match(read("../lib/secure.ts"), /afterLogoutPath:\s*"\/signed-out"/);
+  const page = read("../app/signed-out/page.tsx");
+  assert.match(page, /href="\/login"/);
+  assert.doesNotMatch(page, /<form|<input|redirect\(/i);
+});
 
 test("silent DOM fills submit once, respecting manual interaction and the observation deadline", t=>{
   t.mock.timers.enable({apis:["setInterval","setTimeout"]});

@@ -16,7 +16,7 @@ let stage='target'
 const clients=[], issued=[], times=[]
 const one=async(c,q,args)=>(await c.query(q,args)).rows[0]
 async function exercise({url,development,project}){
-  ensure(!activationApproved() && packageVersion()==='0.16.1')
+  ensure(!activationApproved() && packageVersion()==='0.16.2')
   const u=new URL(url)
   ensure(u.hostname.endsWith('.neon.tech') && u.pathname==='/outpost_server' &&
     u.search==='?sslmode=verify-full' && u.username==='neondb_owner')
