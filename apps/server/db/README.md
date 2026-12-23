@@ -79,3 +79,36 @@ Run [040](040.sql) after 039 as one owner transaction on the provisioned Server.
 ### Production project administration
 
 [050](050.sql) supersedes the one-project and fixed-release restrictions described for earlier migrations. Follow the [operator procedure](../provenance/admin-db.md) and [portal workflow](../portal/README.md#mail-projects). Installation leaves existing project budgets, credentials and delivery states unchanged.
+
+## Server sign-in passkeys
+
+Apply [054](054.sql) once on an approved Server database after [016](016.sql)
+and the Secure Auth schema. Use a single transaction as `neondb_owner` on
+`outpost_server`. Record the existing grants first. Confirm that
+`outpost_control` already has SELECT on `public.passkey_credentials` and
+that the counter, counter revision, last-use and revocation columns exist.
+Stop on unexpected privileges or a schema mismatch.
+
+Check effective permissions with `has_table_privilege` and
+`has_column_privilege`. The new privileges are INSERT on the credential
+table, UPDATE on only the four named columns, and SELECT, INSERT and DELETE
+on `public.webauthn_challenges`. Verify that credential deletion and updates
+to the owner and public key remain denied. No table, login, ownership or
+Service Vault permissions change. Follow the [portal checks](../portal/README.md#local-login-maintenance)
+before enabling owner registration.
+
+For rollback, first restore the previous coordinated release and verify
+password and MFA access. If the preflight confirmed that all of the following
+privileges were absent before 054, revert only those grants as the same owner.
+
+```sql
+BEGIN;
+REVOKE INSERT, UPDATE (counter, counter_revision, last_used_at, revoked_at)
+ON public.passkey_credentials FROM outpost_control;
+REVOKE SELECT, INSERT, DELETE ON public.webauthn_challenges FROM outpost_control;
+COMMIT;
+```
+
+Compare effective privileges with the original inventory. Keep the SELECT
+grant from 016, registered credentials, challenge records and audit history.
+Do not alter the Vault database or remove credentials from authenticators.

@@ -22,6 +22,8 @@ Conventions for contributors and agents: [docs/contributing.md](./docs/contribut
 
 ### Added
 
+- Register and manage Server sign-in passkeys after owner MFA. Choose a passkey on either Secure Auth login step and finish with MFA. Service Vault credentials and Worker authorization remain separate.
+
 - Add a contextual link to independent consulting in the public showcase and README.
 
 - Connect the hosted portal to main with an isolated, digest-verified Vercel build and route checks.
