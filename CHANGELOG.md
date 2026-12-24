@@ -9,6 +9,8 @@ Conventions for contributors and agents: [docs/contributing.md](./docs/contribut
 
 ## [Unreleased]
 
+- Showcase reads journal cards and relations in one page query and skips card loading for RSS HEAD.
+
 - Server adds occurrence-bound RPC incident eligibility and defers incident Worker and Broker preparation until fresh admission.
 
 ### Fixed

@@ -9,6 +9,7 @@
   "git": {
     "deploymentEnabled": {
       "fix/rpc-incident-admission": false,
+      "fix/showcase-reader-queries": false,
       "main": false
     }
   },
