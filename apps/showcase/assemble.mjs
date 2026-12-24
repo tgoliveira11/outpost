@@ -182,7 +182,7 @@ if (portal) {
   // Only the full portal has the separate reader connection.
   const product = "src/app/(product)/";
   mkdirSync(root+product);
-  for (const file of ["product-config.ts","home-journal.ts"])
+  for (const file of ["product-config.ts","home-journal.ts","journal-page.ts"])
     copyFileSync(file,root+dest+file);
   const productMetadata = source => {
     const result = source

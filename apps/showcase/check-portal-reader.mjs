@@ -36,7 +36,8 @@ assert.match(read("components/public/site-nav.tsx"), /from "\.\/public-link"/);
 const result = await build({
   absWorkingDir:cwd, stdin:{ contents:`
     export { getHomePagePosts } from "./src/outpost/home-journal";
-    export { listPublishedPostsForFeed } from "./src/modules/public/public-posts.repository";
+    export { journalPage } from "./src/outpost/journal-page";
+    export { getPublicTagPage, getPublicCategoryPage, listPublishedPostsForFeed } from "./src/modules/public/public-posts.repository";
   `, resolveDir:cwd, loader:"ts"}, platform:"node",
   bundle:true, write:false, format:"cjs", packages:"external", alias:{"@":resolve(cwd,"src")},
   plugins:[{name:"offline",setup(builder){
@@ -59,6 +60,7 @@ try {
       unpublished_at timestamptz,seo_title text,seo_description text,canonical_url text,
       og_title text,og_description text,og_asset_id int,created_by int,updated_by int,
       created_at timestamptz);
+    CREATE TABLE assets(id int,post_id int, public_url text,alt_text text,width int,height int);
     CREATE TABLE categories(id int,name text,slug text,description text,created_at timestamptz,updated_at timestamptz);
     CREATE TABLE tags(id int,name text,slug text,created_at timestamptz,updated_at timestamptz);
     CREATE TABLE post_tags(post_id int,tag_id int);
@@ -83,6 +85,31 @@ try {
   assert.equal(featuredPost.category.slug,"news");
   assert.deepEqual(featuredPost.tags.map(t=>t.slug),["alpha","beta"]);
   assert.deepEqual(recent.map(c=>c.post.title),["Recent"]);
+  const snapshot = async (page=1, pageSize=50) => {
+    queries.length=0;
+    const result=await mod.exports.journalPage({page,pageSize});
+    assert.equal(queries.length,1);
+    assert.doesNotMatch(queries[0],/content_markdown|content_html_cache|storage_key/);
+    return result;
+  };
+  assert.deepEqual((await snapshot()).items.map(x=>x.post.id),[4,1]);
+  assert.equal((await snapshot(2,1)).items[0].tags.length,2);
+  assert.equal(await snapshot(3,1),null);
+  await pg.exec("INSERT INTO assets(id,post_id,public_url) VALUES(42,4,'https://example.invalid/cover'); UPDATE posts SET cover_asset_id=42 WHERE id IN (1,4)");
+  const covered=await snapshot();
+  assert.equal(covered.items[0].coverAsset.id,42);
+  assert.equal(covered.items[1].coverAsset,null);
+  await pg.exec("UPDATE posts SET cover_asset_id=NULL");
+  for (const [method,slug] of [["getPublicTagPage","alpha"],["getPublicCategoryPage","news"]]) {
+    queries.length=0;
+    const page=await mod.exports[method](slug,{page:1,pageSize:10});
+    assert.equal(queries.length,2);
+    assert.equal(page.result.totalItems,1);
+    assert.equal(page.result.items[0].tags.length,2);
+  }
+  await pg.exec("UPDATE posts SET status='published' WHERE id=2");
+  assert.equal((await snapshot()).totalItems,3);
+  await pg.exec("UPDATE posts SET status='draft' WHERE id=2");
   const feed = async () => {
     queries.length=0;
     const rows=await mod.exports.listPublishedPostsForFeed();
@@ -94,12 +121,15 @@ try {
   assert.deepEqual((await feed())[1].tags.map(tag=>tag.name),["Renamed"]);
   await pg.exec("UPDATE posts SET title='Changed' WHERE id=1");
   assert.equal((await get()).featuredPost.post.title,"Changed");
+  assert.equal((await snapshot()).items[1].post.title,"Changed");
   await pg.exec("UPDATE posts SET status='unpublished' WHERE id=1");
   assert.deepEqual((await feed()).map(row=>row.post.id),[4]);
+  assert.equal((await snapshot()).totalItems,1);
   const next=await get();
   assert.equal(next.featuredPost.post.title,"Recent");
   assert.equal(next.recent.length,0);
   await pg.exec("DELETE FROM posts WHERE id=4");
+  assert.equal((await snapshot()).totalItems,0);
   assert.deepEqual(await get(),{featuredPost:null,recent:[]});
   console.log("PASS product metadata, single reader statement, tags, update, revocation and empty journal");
 } finally {

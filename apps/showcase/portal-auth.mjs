@@ -24,6 +24,7 @@ export async function configureAuth(root) {
     ["adminNavItems.slice(0, 4)", 'adminNavItems.filter((item, index) => index < 4 || item.href === "/admin/security")']);
   await configureLogout(edit);
   await configureDemandReads(edit, root);
+  await configureJournal(edit);
   const original = await read("db/get-db.ts");
   await save("db/get-reader.ts", original.replaceAll("__postforge", "__outpostReader"));
   await edit("db/get-db.ts", [/\bDATABASE_URL\b/g, "POSTFORGE_DATABASE_URL"]);
@@ -198,4 +199,37 @@ export async function configureDemandReads(edit, root) {
     tags: byPost.get(post.id) ?? [],
   }));
 }`]);
+}
+
+// Only card surfaces use this projection. Article and search loaders need full posts.
+export async function configureJournal(edit) {
+  const include = 'import { journalPage } from "@/outpost/journal-page";\n';
+  await edit("modules/public/public-posts.service.ts",
+    [/^/, include],
+    ["readCatalog().then(catalog => catalog\n      ? paginate(catalog.cards, options)\n      : repo.listPublishedPostBundlesPaginated(options))",
+     "journalPage(options).then(page => page ?? repo.listPublishedPostBundlesPaginated(options))"]);
+  await edit("modules/public/public-posts.repository.ts",
+    [/^/, include],
+    [/result: await paginatePublicPosts\(where, getPublicPostOrderBy\(\), options\)/g,
+     "result: await journalPage(options, where) ?? await paginatePublicPosts(where, getPublicPostOrderBy(), options)"]);
+  await edit("app/rss.xml/route.ts",
+    [/import \{ readCatalog \}[^\n]*\n/, include],
+    [/  const catalog = [\s\S]*?await listPublishedPostsForFeed\(50\);/,
+     `  const page = await journalPage({ page: 1, pageSize: 50 });
+  const bundles = page!.items.map(card => ({
+    ...card, post: { ...card.post, status: "published" as const },
+  }));`],
+    ["export async function GET() {", `export async function HEAD() {
+  const config = await getBlogConfig();
+  return new NextResponse(null, {
+    status: config.rssEnabled ? 200 : 404,
+    headers: {
+      "Content-Type": config.rssEnabled ? "application/rss+xml; charset=utf-8" : "text/plain;charset=UTF-8",
+      "Cache-Control": "no-store",
+    },
+  });
+}
+
+export async function GET() {`],
+    [/import \{ listPublishedPostsForFeed \}[^\n]*\n/, ""]);
 }

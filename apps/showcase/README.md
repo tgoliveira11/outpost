@@ -275,3 +275,42 @@ database and verified synthetic publisher, then exercise enrollment from a
 mobile viewport, list after reload, clear the session, authenticate with the
 same virtual WebAuthn device and revoke from desktop. Verify the credential
 is revoked in the test database. Never automate enrollment in production.
+
+### Journal page projection after #68
+
+The portal assembly uses journal-page.ts for blog, taxonomy detail and RSS cards.
+A window count and page limit precede the relation joins. Only a cover belonging
+to the selected post can be attached. The reader views and publication predicate
+remain mandatory. Missing topics keep the live lookup. Out-of-range pages fall
+back to the original paginator. Search and article detail still use full posts.
+RSS HEAD reads the enable switch without rendering cards. No new cache, trigger,
+permission or writer is required. Each SQL statement sees committed data at its
+start. Settings and topic lookups are separate statements, not a shared snapshot.
+A new request observes committed edits, withdrawal, publication and deletion.
+
+Local production builds of #69 and the projection, PostgreSQL on a private Unix
+socket with db/reader.sql, two published posts, one draft and one future post.
+Count application SELECTs in PostgreSQL statement and execute logs, excluding
+driver type discovery. Request GET then HEAD on each path in order. The last
+column counts new reader connections across each pair in this sequence only.
+
+| Path | GET before → after | HEAD before → after | Connections before → after |
+|---|---:|---:|---:|
+| /start | 0 → 0 | 0 → 0 | 0 → 0 |
+| / | 1 → 1 | 1 → 1 | 1 → 1 |
+| /blog | 5 → 2 | 5 → 2 | 2 → 1 |
+| /tags/alpha | 6 → 3 | 6 → 3 | 0 → 0 |
+| /categories/news | 6 → 3 | 6 → 3 | 0 → 0 |
+| /rss.xml | 4 → 2 | 4 → 1 | 0 → 0 |
+| Missing tag | 3 → 3 | 3 → 3 | 0 → 0 |
+| Missing article | 4 → 4 | 4 → 4 | 0 → 0 |
+| /robots.txt | 0 → 0 | 0 → 0 | 0 → 0 |
+
+Chromium navigation including hydration used 5 → 2 SELECTs on /blog and
+6 → 3 on /tags/alpha. The idle observation added zero. Anonymous session
+GET returned 200 with no SQL. After 22 seconds of pool inactivity /blog
+reconnected with 3 → 2 connections. This did not simulate Neon suspension.
+Live routes can still wake the compute. Missing articles need redirect checks.
+Do not extrapolate CU savings from query counts. Run check-portal-reader.mjs
+against the assembled portal and verify RSS GET/HEAD after disabling RSS.
+Rollback by reverting the journal assembly changes and projection together.
