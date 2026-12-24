@@ -69,3 +69,39 @@ An account message with a Secure Auth action token includes tokenDigest, the mat
 Other streams carry a source object with kind and ref. The waitlist uses the applicant ID and current queue state. Administrators must be on the pinned list. An incident must remain open with a notification claim. Emergency challenges must match the current nonce digest, expiration, attempt count and non-deleted record. Alert requests identify a lending or LP binding and the intended address. Each relay holds a source transaction through provider acceptance. An unlink committed first denies delivery. A conflicting change during a live source transaction waits for the lock. This does not provide atomic delivery across the provider and both databases. Failed or uncertain external outcomes require reconciliation.
 
 The owner accepted operator rollback as the contingency when central delivery is unavailable. The emergency code remains mandatory wherever configured. An outage can delay emergency exit even with a recovery phrase. Incident records remain visible locally while mail notifications depend on the central service. Independent recovery has not been proven. Do not claim independent readiness or set a flag asserting it.
+
+### LIqSense RPC notice admission
+
+The old external_provider_limit proof requires a matching administrator digest,
+an open SQL mirror with last_notified_at set and the SHA-256 of its incident key.
+An earlier Blob write alone cannot satisfy it. A 403 may also come from other
+policy checks. Temporal overlap does not identify a historical request.
+
+For incident / rpc_incident_v2 the producer issues a row in
+public.rpc_notice_authorizations before submission, independent of the mirror.
+Use hex SHA-256 of liqsense/rpc/v2: followed by the stable pending ID as
+occurrence_ref, a nonempty incident_key, issued_at and expires_at at most 24h
+apart and a nullable revoked_at. Only trusted producer writes are allowed.
+Use a stable per-recipient HMAC idempotency key and identical mail on retry.
+Keep the authorization after admission. Revoke before resolution and never
+reuse or reactivate a reference. Both admission and relay require the configured
+administrator digest and an active row with over 25 seconds remaining.
+The relay holds a share lock through the provider call. Resolution must serialize
+with issuance and wait for any in-flight relay. A new occurrence needs a new row.
+
+Deploy producer storage and revocation first with issuance disabled. Install
+the reviewed eligible function under its existing owner in the source database,
+preserving the administrator list and execute-only reader. Deploy compatible
+Server admission and relay before enabling the producer. Stop new v2 issuance
+first on rollback and keep verification until outstanding messages reconcile.
+Never convert ambiguous historical attempts to fresh keys.
+
+403 blocks until authoritative state changes. Investigate 409 conflicts.
+Bound retries for 429, 503 and lost responses with jitter and durable state.
+202 means queued and 200 with deduplicated true proves prior admission only.
+Neither proves provider acceptance or delivery. Reconcile held or ambiguous
+attempts against receipts and verified webhooks without blind replay.
+
+Run node ops/live-source.mjs from apps/server with networkless local Docker
+and node --test test/*.test.mjs from portal. The SQL test simulates provider
+acceptance, not a delivered webhook or a cross-service latency measurement.

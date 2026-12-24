@@ -8,6 +8,7 @@
   "outputDirectory": "public",
   "git": {
     "deploymentEnabled": {
+      "fix/rpc-incident-admission": false,
       "main": false
     }
   },
