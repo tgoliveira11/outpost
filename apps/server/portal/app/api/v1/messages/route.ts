@@ -55,8 +55,9 @@ export async function POST(req:Request){
   const {apiKeyService}=await auth.getServices();
   const key=await apiKeyService.validateKey(token);
   if(!key||key.scopes.length!==1||key.scopes[0]!=="messages:send")return reply(401);
-  // Overlap connection warmup with policy lookup. No claim before commit.
-  if(!pilotMode())void warmWorker();
+  // Incident proofs can be blocked for extended periods. Avoid speculative calls.
+  const incident=stream==="incident";
+  if(!incident && !pilotMode())void warmWorker();
   let shadowId:string|undefined;
   let pending:Promise<string|undefined>|undefined;
   const response=await sql.begin(async sql=>{
@@ -67,7 +68,7 @@ export async function POST(req:Request){
   if(pilotMode())verifyPilot(cfg.slug,stream,input);
   const id=randomUUID();
   const {recipient,fingerprint,sealed}=await prepareProject(cfg,id,stream,input);
-  if(!pilotMode()){
+  if(!incident && !pilotMode()){
     pending=prepareHint(cfg.slug,id,decisionRevision);
   }
   if(cfg.full_delivery){
@@ -82,6 +83,10 @@ export async function POST(req:Request){
    ${occurrence},${fingerprint},${recipient},${stream},${sql.json({...sealed})}::jsonb,${input.expiresAt}) as receipt`;
   const receipt=result!.receipt;
   if(!receipt.deduplicated){
+    if(incident && !pilotMode()){
+      void warmWorker();
+      pending=prepareHint(cfg.slug,id,decisionRevision);
+    }
     const mode=process.env.OUTPOST_RECOVERY;
     if(process.env.OUTPOST_LEGACY_QUEUE==="disabled-and-drained" && mode!=="guarded")throw Error("Recovery required");
     if(mode && !["shadow","guarded","off"].includes(mode))throw Error("Recovery configuration");

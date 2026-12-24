@@ -9,6 +9,8 @@ Conventions for contributors and agents: [docs/contributing.md](./docs/contribut
 
 ## [Unreleased]
 
+- Server adds occurrence-bound RPC incident eligibility and defers incident Worker and Broker preparation until fresh admission.
+
 ### Fixed
 
 - Bind showcase passkeys to the public domain, use the login app slug in settings and expose Security in mobile navigation.

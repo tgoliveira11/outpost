@@ -2,7 +2,7 @@ import {test} from "node:test";
 import assert from "node:assert/strict";
 import {createHash,generateKeyPairSync,randomBytes,randomUUID} from "node:crypto";
 import {MlKem768OpenEncryptor} from "@tgoliveira/outpost/adapters";
-import {message,prepareProject,verifyDelivery,checkMarkup} from "../lib/project-envelope.ts";
+import {projectInput,message,prepareProject,verifyDelivery,checkMarkup} from "../lib/project-envelope.ts";
 
 test("header and scope stay authenticated through ML-KEM sealing and release",async()=>{
  const {publicKey,privateKey}=generateKeyPairSync("ml-kem-768");
@@ -30,8 +30,8 @@ test("header and scope stay authenticated through ML-KEM sealing and release",as
  await assert.rejects(open("project-b"));
  const raw=JSON.parse(Buffer.from(await open(cfg.slug),"base64").toString("utf8"));
  assert.equal(verifyDelivery(raw,id).recipient,recipient);
- for(const [stream,evidence] of [["account",{tokenDigest:"c".repeat(64)}],["alert",{source:{kind:"lp",ref:randomUUID()}}]]){
-   const signed=await prepareProject({...cfg,full_delivery:true,streams:[stream]},id,stream,message.parse({...mail,...evidence}));
+ for(const [stream,evidence] of [["incident",{source:{kind:"rpc_incident_v2",ref:"a".repeat(64)}}],["account",{tokenDigest:"c".repeat(64)}],["alert",{source:{kind:"lp",ref:randomUUID()}}]]){
+   const signed=await prepareProject({...cfg,full_delivery:true,streams:[stream]},id,stream,projectInput(cfg.slug,stream,{...mail,...evidence}));
    const bytes=await opener.open(signed.sealed,{messageId:JSON.stringify([cfg.slug,id]),column:"body"});
    const frame=JSON.parse(Buffer.from(bytes,"base64").toString());
    const verified=verifyDelivery(frame,id);

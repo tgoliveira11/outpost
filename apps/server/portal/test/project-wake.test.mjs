@@ -6,12 +6,12 @@ test("only fresh committed admissions request a wake",async t=>{
  const stubs={
   "@/lib/guard-queue":"export const schedule=async()=>globalThis.guard()",
 
-  "@/lib/revision-hint":"export const prepareHint=async()=>undefined",
+  "@/lib/revision-hint":"export const prepareHint=async()=>globalThis.calls.push(1)",
   "@/lib/service-vault":"export const decisionRevision=async()=>1",
   "next/server":"export const after=()=>globalThis.schedule()",
-  "@/lib/wake-worker":"export const warmWorker=()=>{},wakeWorker=()=>{}",
+  "@/lib/wake-worker":"export const warmWorker=()=>globalThis.calls.push(1),wakeWorker=()=>{}",
   "@/lib/secure":"export const secureAuth={},controlDb=()=>()=>{}",
-  "@/lib/account-source":"export const withSource=()=>true,verifyAccount=()=>false",
+  "@/lib/account-source":"export const withSource=()=>globalThis.source(),verifyAccount=()=>false",
   "@/lib/pilot":"export const pilotMode=()=>false,projectMode=()=>true,verifyPilot=()=>{}",
   "@/lib/projects":"export const hosted=()=>true",
   "@/lib/project-envelope":"export const projectInput=()=>({}),prepareProject=()=>({}),showcaseProject='demo'",
@@ -30,6 +30,12 @@ test("only fresh committed admissions request a wake",async t=>{
  process.env.DATABASE_URL="postgres://outpost_server_app:test@test.neon.tech/outpost_server";
  const {POST}=await import("../app/api/v1/messages/route.ts");
  const events=[];
+ globalThis.calls=[];
+ globalThis.source=()=>{
+   if(mode==="blocked")throw Error("forbidden");
+   if(mode==="offline")throw Error("offline");
+ };
+ t.after(()=>{delete globalThis.calls;delete globalThis.source});
  let mode;
  const sql=globalThis.testSql=()=>[{policy:{full_delivery:true},receipt:{deduplicated:mode==="duplicate"}}];
  sql.json=x=>x;
@@ -43,6 +49,7 @@ test("only fresh committed admissions request a wake",async t=>{
  globalThis.guard=()=>{events.push("arm");return {messageId:mode==="failure"?null:"ack"}};
  t.after(()=>{delete globalThis.guard;delete process.env.OUTPOST_LEGACY_QUEUE;delete process.env.OUTPOST_RECOVERY});
  for(const [scenario,status,expected,config] of [
+ ["blocked",403,[],"guarded"],["offline",503,[],"guarded"],
  ["retired",503,[],"off"],
  ["retired",202,["arm","commit","wake"],"guarded"],
  ["fresh",202,["arm","commit","wake"],"guarded"],
@@ -53,11 +60,12 @@ test("only fresh committed admissions request a wake",async t=>{
  ["rollback",503,[]],["duplicate",200,["commit"]],["fresh",202,["commit","wake"]],["unavailable",202,["commit","wake"]]]){
   process.env.OUTPOST_RECOVERY=config??"";
   process.env.OUTPOST_LEGACY_QUEUE=scenario==="retired"?"disabled-and-drained":"";
-  mode=scenario;events.length=0;
+  globalThis.calls.length=0;mode=scenario;events.length=0;
   const res=await POST(new Request("https://outpost-server.vercel.app/api/v1/messages",{method:"POST",body:"{}",headers:{
-   "content-length":"2","content-type":"application/json","x-forwarded-proto":"https","idempotency-key":"event123",authorization:"Bearer sa_"+"x".repeat(32)
+   "x-outpost-stream":"incident","content-length":"2","content-type":"application/json","x-forwarded-proto":"https","idempotency-key":"event123",authorization:"Bearer sa_"+"x".repeat(32)
   }}));
   assert.equal(res.status,status);
+  assert.equal(globalThis.calls.length,["blocked","offline","duplicate"].includes(mode)?0:2);
   assert.deepEqual(events,expected);
  }
 });

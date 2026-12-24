@@ -10,7 +10,7 @@ const deny=():never=>{throw Error("forbidden")};
 const clean=z.string().min(1).max(65536).refine(v=>!/[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]/.test(v));
 const evidence={
  tokenDigest:z.string().regex(/^[a-f0-9]{64}$/).optional(),
- source:z.strictObject({kind:z.string().regex(/^[a-z_]{2,64}$/),ref:z.string().regex(/^[a-zA-Z0-9_-]{1,128}$/)}).optional()
+ source:z.strictObject({kind:z.string().regex(/^[a-z_]{2,64}$/).or(z.literal("rpc_incident_v2")),ref:z.string().regex(/^[a-zA-Z0-9_-]{1,128}$/)}).optional()
 };
 export const message=z.strictObject({
  kind:z.literal("raw"),to:z.email().max(254),subject:z.string().min(1).max(200).regex(/^[^\x00-\x1f\x7f]+$/),
