@@ -1,4 +1,6 @@
 # Outpost showcase · B39
+See the [PF-retry-v2 evaluation and deployment procedure](evaluations/reader/README.md) for the isolated catalog experiment and deployment prerequisites.
+
 
 The site runs the MIT-licensed [PostForge 0.5.0 Next.js application](https://github.com/tgoliveira11/postforge/tree/d183de8c8340c694fa10dd7a65f59f0301b4f3d4). The production home page uses the PostForge publication filter and ordering through the isolated reader. The journal at `/blog`, editorial dashboard at `/admin`, search, RSS and [Publisher MCP](https://github.com/tgoliveira11/postforge/blob/d183de8c8340c694fa10dd7a65f59f0301b4f3d4/docs/article-mcp.md) are upstream features. The deployed profile excludes Publisher MCP. Ten versioned guides stay in source control. The home page compares Standalone with private Server delivery, maps features to guides and distinguishes the two MCP integrations. The existing /roadmap URL also covers Server onboarding, dispatch and tracking. The former offline delivery simulation and draft exporter have been retired. An empty journal displays documentation links until an editor publishes an article.
 
