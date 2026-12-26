@@ -232,3 +232,9 @@ if (!editorial) {
     'headers: [...getSecurityHeaders(), ...(process.env.VERCEL_ENV === "preview" ? [{key: "X-Robots-Tag", value: "noindex, nofollow"}] : [])]'
   ));
 }
+
+// Only the server-backed journal consumes the isolated reader.
+if (portal) {
+  const { assembleReader } = await import("./evaluations/reader/authority/assemble-reader.mjs");
+  assembleReader(root);
+}
