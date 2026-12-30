@@ -594,8 +594,8 @@ The portal assembly now includes authority/assemble-reader.mjs. The default
 remains live SQL. The final composition uses a private OIDC proxy for the
 primary object, with embedded settings. Each primary read allows at most
 two attempts within 1500 ms. Only eligible transient failures retry.
-Invalid, missing or pending objects use the restricted SQL views. Articles
-and external media bytes are outside the catalog. The catalog withdraws
+Invalid, missing or pending objects use the restricted SQL views. Published articles share the attested generation. External media bytes
+are outside the catalog. The catalog withdraws
 references only. It cannot recall bytes already fetched from another site.
 
 1. Confirm the production identities, absence of preview credentials,
@@ -623,3 +623,15 @@ The disposable PostgreSQL bridge test uses separate sessions for the
 authority, writer and reader, with simulated Blob and caller identity.
 It checks rejection on storage failure, publication, withdrawal, reversal
 and reinstall. A successful simulation alone does not authorize activation.
+
+### Article and discovery rollout
+
+Upgrade the existing public_payload function with CREATE OR REPLACE using
+public-projection.sql under the publisher lock. Leave all seven guards in
+place. Run an empty catalog transaction from the new build and verify its
+generation. Older envelopes or incompatible projections use live filtered
+SQL. Revert the function and application together and rebuild the prior
+projection from current published data. Never restore old article bytes.
+The primary payload includes published Markdown and SEO fields. A cached
+HTML digest mismatch, inline managed media or missing social image requires
+the live article path. Both discovery documents use the same generation.
