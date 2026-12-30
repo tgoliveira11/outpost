@@ -35,6 +35,13 @@ export const settingKeys = [
 ] as const;
 
 export const catalogSchema = z.object({
+  articles: z.array(z.object({
+    id:z.string().uuid(), slug:z.string(), updatedAt:z.coerce.date(), contentMarkdown:z.string(),
+    htmlDigest:z.string().regex(/^[a-f0-9]{64}$/).nullable(), canonicalUrl:z.string().nullable(),
+    seoTitle:z.string().nullable(), seoDescription:z.string().nullable(), ogTitle:z.string().nullable(),
+    ogDescription:z.string().nullable(), ogAssetId:z.string().uuid().nullable(),
+    images:z.array(cover.omit({postId:true})).max(1),
+  }).strict()).max(1000),
   cards: z.array(card).max(1000),
   tags: z.array(dated.extend({ postCount: z.number() })),
   categories: z.array(category.extend({ postCount: z.number() })),
@@ -64,6 +71,18 @@ export function parseSnapshot(body: string, namespace: string) {
   if (namespace !== record.namespace || record.digest !== digest(record.payload)) return;
   const data = catalogSchema.parse(JSON.parse(record.payload));
   if (!canUseCatalog(data)) return;
+  const posts = new Map(data.cards.map(({post})=>[post.id,post]));
+  if (posts.size !== data.articles.length || posts.size !== data.cards.length) return;
+  for (const row of data.articles) {
+    const post=posts.get(row.id);
+    if (!post || row.slug!==post.slug || row.updatedAt.getTime()!==post.updatedAt.getTime()) return;
+    posts.delete(row.id);
+    for (const image of row.images) {
+      const url=new URL(image.publicUrl);
+      if (image.id!==row.ogAssetId || url.protocol!=="https:" || url.username || url.password ||
+          url.search || url.hash || url.port || url.pathname.startsWith("/api/")) return;
+    }
+  }
   if (data.cards.some(c => c.post.publishedAt.getTime() > Date.now())) return;
   return { generation: record.generation, data };
 }

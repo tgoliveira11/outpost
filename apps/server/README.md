@@ -6,6 +6,8 @@ Private transaction, storage and authentication components for B08–B21. The [d
 
 ## Production health
 
+On the production portal, GET and HEAD on `/` indicate process availability only. GET keeps the 200 JSON shape and omits the storage header. POST returns 405. Use `/api/live` for a bodyless 204 probe. Neither route opens a database connection. Use `/api/health` for explicit readiness checks that may wake PostgreSQL. The legacy non-portal deployment configuration still maps its root to readiness.
+
 [GET /api/health](https://outpost-server.vercel.app/api/health) and HEAD returned 200. POST returned 405 and the messaging path `/v1/messages` returned 404. The [handler](api/health.js) checks the published Secure Auth version, closed activation gate and [restricted database access](db/check-access.mjs) with the Server and verifier logins. The warm instance reuses a successful result for up to 60 seconds or a failure for 15 seconds. An unavailable dependency returns 503.
 
 A healthy response includes `messaging: disabled`. It demonstrates package loading and database permissions only. The health response alone cannot establish credential verification, message admission, dispatch, recovery or failover. The [showcase publisher](../showcase/central-mail.md) queues mail centrally. The Server holds separate delivery credentials per project.

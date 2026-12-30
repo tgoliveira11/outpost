@@ -71,8 +71,8 @@ it("drives the complete authority and writer against independent SQL sessions",a
     PROOF_DATABASE_URL:"postgresql://outpost_showcase_attestor:local-only@ep-aged-voice-b6kn1nuq.c-2.sa-east-1.aws.neon.tech/outpost_showcase"}))vi.stubEnv(k,v);
   vi.stubEnv("DATABASE_URL",undefined);
   const post=randomUUID();
-  const publish=()=>catalogTransaction(tx=>tx.execute(sql`insert into posts(id,title,slug,status,published_at,pinned,featured)
-    values(${post}::uuid,'Visible','visible','published',now(),false,false)`));
+  const publish=()=>catalogTransaction(tx=>tx.execute(sql`insert into posts(id,title,slug,content_markdown,status,published_at,pinned,featured)
+    values(${post}::uuid,'Visible','visible','Public body','published',now(),false,false)`));
   state.fail=true;
   await expect(publish()).rejects.toThrow(/Rejected/);
   expect(await reader.unsafe("select * from posts")).toHaveLength(0);
@@ -80,8 +80,12 @@ it("drives the complete authority and writer against independent SQL sessions",a
   await publish();
   const snapshot=()=>parseSnapshot(state.body,namespace)?.data;
   expect(snapshot()?.cards).toHaveLength(1);
+  expect(snapshot()?.articles[0].contentMarkdown).toBe("Public body");
+  await catalogTransaction(tx=>tx.execute(sql`update posts set content_markdown='Edited',updated_at=now() where id=${post}::uuid`));
+  expect(snapshot()?.articles[0].contentMarkdown).toBe("Edited");
   await catalogTransaction(tx=>tx.execute(sql`update posts set status='draft' where id=${post}::uuid`));
   expect(snapshot()?.cards).toHaveLength(0);
+  expect(snapshot()?.articles).toEqual([]);
   await owner.unsafe("set outpost.cutover='readers-drained'");
   await proof.end();
   await owner.unsafe("alter role outpost_showcase_attestor nologin");
@@ -95,6 +99,7 @@ it("drives the complete authority and writer against independent SQL sessions",a
   await catalogTransaction(async()=>{});
   await state.proof.end();
   expect(snapshot()?.cards).toHaveLength(0);
+  expect(snapshot()?.articles).toEqual([]);
   await owner.unsafe("set outpost.cutover='readers-drained'");
   await proof.end();
   await owner.unsafe("alter role outpost_showcase_attestor nologin");

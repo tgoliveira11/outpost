@@ -34,6 +34,7 @@ for(const [path,status,label] of paths){
   if(path==='/signed-out')ok &&=body.includes('Signed out')&&!/<(?:form|input)\b/i.test(body)
   if(path==='/api/auth/session')ok &&=body==='{}'
   if(path==='/api/auth/providers')ok &&=Object.keys(JSON.parse(body)).join()==='login-token'
+  if(path==='/')ok &&= !r.headers.has('x-outpost-storage') && JSON.parse(body).status==='ok'
   if(path==='/api/health'){
     const storage=r.headers.get('x-outpost-storage')
     console.log('Central storage',storage)
@@ -43,8 +44,8 @@ for(const [path,status,label] of paths){
   console.log(ok?'PASS':'FAIL',path,r.status)
   if(!ok)process.exitCode=1
 }
-for(const [method,status] of [['HEAD',200],['POST',405]]){
-  const r=await fetch(origin+'/api/health',{method,redirect:'manual',signal:AbortSignal.timeout(25000)})
+for(const path of ['/', '/api/health'])for(const [method,status] of [['HEAD',200],['POST',405]]){
+  const r=await fetch(origin+path,{method,redirect:'manual',signal:AbortSignal.timeout(25000)})
   if(r.status!==status)process.exitCode=1
-  console.log(method,'health',r.status)
+  console.log(method,path,r.status)
 }

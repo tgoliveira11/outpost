@@ -3,7 +3,9 @@ CREATE FUNCTION postforge_reader.public_payload() RETURNS text
 LANGUAGE sql STABLE SECURITY INVOKER SET search_path=pg_catalog SET timezone='UTC' AS $$
  WITH p AS MATERIALIZED (
  SELECT id,title,slug,excerpt,published_at,updated_at,featured,pinned,
-        category_id,cover_asset_id,reading_time_minutes,public_order
+        category_id,cover_asset_id,reading_time_minutes,public_order,
+        content_markdown,content_html_cache,canonical_url,seo_title,seo_description,
+        og_title,og_description,og_asset_id
  FROM outpost_reader.posts
  ORDER BY public_order, published_at DESC, updated_at DESC,id LIMIT 1001
  ), links AS (
@@ -33,6 +35,15 @@ LANGUAGE sql STABLE SECURITY INVOKER SET search_path=pg_catalog SET timezone='UT
  LEFT JOIN outpost_reader.assets a ON a.id=p.cover_asset_id AND a.post_id=p.id
  )
  SELECT jsonb_build_object(
+ 'articles',coalesce((SELECT jsonb_agg(jsonb_build_object(
+   'id',p.id,'slug',p.slug,'updatedAt',p.updated_at,'contentMarkdown',p.content_markdown,
+   'canonicalUrl',p.canonical_url,'seoTitle',p.seo_title,'seoDescription',p.seo_description,
+   'ogTitle',p.og_title,'ogDescription',p.og_description,'ogAssetId',p.og_asset_id,
+   'htmlDigest',CASE WHEN btrim(p.content_html_cache)<>'' THEN
+     encode(sha256(convert_to(p.content_html_cache,'UTF8')),'hex') END,
+   'images',CASE WHEN a.id IS NULL THEN '[]'::jsonb ELSE jsonb_build_array(jsonb_build_object(
+     'id',a.id,'publicUrl',a.public_url,'altText',a.alt_text,'width',a.width,'height',a.height)) END
+   ) ORDER BY p.id) FROM p LEFT JOIN outpost_reader.assets a ON a.id=p.og_asset_id AND a.post_id=p.id),'[]'),
  'cards',coalesce((SELECT jsonb_agg(item ORDER BY public_order,published_at DESC,updated_at DESC,id) FROM cards),'[]'),
  'tags',coalesce((SELECT jsonb_agg(item || jsonb_build_object('postCount',n) ORDER BY n DESC,name,id) FROM topic),'[]'),
  'categories',coalesce((SELECT jsonb_agg(item || jsonb_build_object('postCount',n) ORDER BY n DESC,name,id) FROM category),'[]'),

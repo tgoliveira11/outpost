@@ -1,3 +1,5 @@
+import {assembleArticle} from "./article.mjs";
+import {assembleDiscovery} from "./discovery.mjs";
 import {readFileSync,writeFileSync,copyFileSync,realpathSync} from "node:fs";
 import assert from "node:assert/strict";
 export function assembleReader(portal){
@@ -22,4 +24,6 @@ copy("blog-config.ts",pub+"blog-config.ts");
 copy("sitemap.ts","app/sitemap.ts");
 copy("rss.ts","app/rss.xml/route.ts");
 copy("home-journal.ts","outpost/home-journal.ts");
+assembleArticle(root);
+assembleDiscovery(root);
 }
