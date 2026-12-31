@@ -238,3 +238,15 @@ if (portal) {
   const { assembleReader } = await import("./evaluations/reader/authority/assemble-reader.mjs");
   assembleReader(root);
 }
+
+// Keep Publisher MCP, asset handlers and media derivatives excluded.
+if (portal) {
+  const patch = readFileSync(new URL("./viewer/image.patch", import.meta.url));
+  if (createHash("sha256").update(patch).digest("hex") !== "afd924efdecccb4e3e1e116c6457f871dcb4d73f2e75b4cbf5ed9a00333ba332")
+    throw Error("Unexpected PostForge viewer revision");
+  execFileSync("git", ["apply", "--include=src/*", "-"], {
+    cwd: root, input: patch, env: { PATH: process.env.PATH, GIT_CEILING_DIRECTORIES: process.cwd() },
+  });
+  if (!read("src/themes/default/article.tsx").includes("<ArticleImageViewer"))
+    throw Error("Missing article viewer");
+}
