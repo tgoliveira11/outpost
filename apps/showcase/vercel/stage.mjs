@@ -1,7 +1,7 @@
 // Run only inside a disposable build checkout. Never stage a preview or editor.
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { readFileSync, readdirSync, renameSync } from "node:fs";
+import { lstatSync, readFileSync, readdirSync, renameSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 
 const here = fileURLToPath(new URL(".", import.meta.url));
@@ -23,5 +23,10 @@ for (const key of ["regions", "buildCommand", "framework"]) {
 }
 assert.equal(config.installCommand, "node stage.mjs && " + generated.installCommand);
 for (const file of readdirSync(source)) {
+  // npm can restore a local dependency into the disposable build root.
+  // Move the entire cached tree aside so stale files cannot join the archive.
+  if (file === "packages" && lstatSync(file, { throwIfNoEntry: false })) {
+    renameSync(file, source + ".previous-packages");
+  }
   if (file !== "vercel.json") renameSync(source + file, file);
 }
