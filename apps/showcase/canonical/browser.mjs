@@ -23,7 +23,8 @@ const out = await build({
 import {createRoot} from 'react-dom/client'
 import {PostEditorForm} from './${file}'
 window.saves=[]
-createRoot(document.body).render(<PostEditorForm bundle={{post:{title:"Title",status:"draft",slug:"old",id:"dummy"},tagIds:[]}} assets={[]} tags={[]} categories={[]}/>)`,
+import {origin} from './src/outpost/guides'
+createRoot(document.body).render(<PostEditorForm bundle={{siteBaseUrl:origin,post:{title:"Title",status:"draft",slug:"old",id:"dummy"},tagIds:[]}} assets={[]} tags={[]} categories={[]}/>)`,
   },
   write: false,
   bundle: true,

@@ -2,7 +2,7 @@
 See the [PF-retry-v2 evaluation and deployment procedure](evaluations/reader/README.md) for the isolated catalog experiment and deployment prerequisites.
 
 
-The site runs the MIT-licensed [PostForge 0.7.0 Next.js application](https://github.com/tgoliveira11/postforge/tree/2109a41e007df1d619fd551119d99672bef1da03). The production home page uses the PostForge publication filter and ordering through the isolated reader. The journal at `/blog`, editorial dashboard at `/admin`, search, RSS and [Publisher MCP](https://github.com/tgoliveira11/postforge/blob/2109a41e007df1d619fd551119d99672bef1da03/docs/article-mcp.md) are upstream features. The deployed profile excludes Publisher MCP. Ten versioned guides stay in source control. The home page compares Standalone with private Server delivery, maps features to guides and distinguishes the two MCP integrations. The existing /roadmap URL also covers Server onboarding, dispatch and tracking. The former offline delivery simulation and draft exporter have been retired. An empty journal displays documentation links until an editor publishes an article.
+The site runs the MIT-licensed [PostForge 0.7.1 Next.js application](https://github.com/tgoliveira11/postforge/tree/74140fb6ec62909aec4609bce86ba12446496a75). The production home page uses the PostForge publication filter and ordering through the isolated reader. The journal at `/blog`, editorial dashboard at `/admin`, search, RSS and [Publisher MCP](https://github.com/tgoliveira11/postforge/blob/74140fb6ec62909aec4609bce86ba12446496a75/docs/article-mcp.md) are upstream features. The deployed profile excludes Publisher MCP. Ten versioned guides stay in source control. The home page compares Standalone with private Server delivery, maps features to guides and distinguishes the two MCP integrations. The existing /roadmap URL also covers Server onboarding, dispatch and tracking. The former offline delivery simulation and draft exporter have been retired. An empty journal displays documentation links until an editor publishes an article.
 
 ## Product pages and idle compute
 
@@ -337,6 +337,8 @@ requests before and after withdrawal. It does not exercise a live CDN.
 
 ### Canonical URL preview
 
+The upstream editor uses the existing post lookup with the trusted Outpost
+origin supplied by the portal. This avoids a settings join or new grants.
 The editor derives the automatic URL from the trusted Outpost origin and
 the normalized slug. It updates the preview on input without an additional
 request. The placeholder is never submitted. Only an explicit override is

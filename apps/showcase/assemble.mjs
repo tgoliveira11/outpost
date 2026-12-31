@@ -3,8 +3,8 @@ import { execFileSync } from "node:child_process";
 import { copyFileSync, mkdirSync, renameSync, readFileSync, writeFileSync, existsSync, readdirSync } from "node:fs";
 import { pages } from "./guides.ts";
 
-const revision = "2109a41e007df1d619fd551119d99672bef1da03";
-const digest = "9161974134503bb18cb9049e247fceb28af1bd84bfbc4863d4a110fb8bcf07d8";
+const revision = "74140fb6ec62909aec4609bce86ba12446496a75";
+const digest = "e2f46b11e9f2d03291712a71c0366889475c0f1ae8bfd5c85f4d84dcb85e468c";
 const editorial = process.argv.includes("--editorial");
 const portal = process.argv.includes("--portal");
 
@@ -206,9 +206,8 @@ if (portal) {
 if (!editorial) {
   const settings = "src/modules/public/blog-config.ts";
   save(settings, read(settings)
-    .replace(/  const publicOrigin = \[[\s\S]*?\.find\(.*?;\n/, "")
-    .replace('import { parsePublicHttpUrl } from "./site-origin";', 'import { origin } from "@/outpost/guides";')
-    .replace("baseUrl: publicOrigin ? new URL(publicOrigin).origin : DEFAULT_CONFIG.baseUrl,", "baseUrl: origin,")
+    .replace('import { publicOrigin } from "./site-origin";', 'import { origin } from "@/outpost/guides";')
+    .replace('baseUrl: publicOrigin(map.get("baseUrl"), readEnv("APP_BASE_URL"), readEnv("NEXTAUTH_URL")),', "baseUrl: origin,")
     .replace(/    language: readSettingOrEnv.*$/m, '    language: "en",'));
   const discovery = "src/modules/public/ai-discovery.ts";
   if (!read(discovery).includes("@/outpost/guides")) {
