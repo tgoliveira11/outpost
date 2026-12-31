@@ -234,3 +234,8 @@ if (portal) {
   const { configureCanonical } = await import("./canonical/assemble.mjs");
   configureCanonical(root);
 }
+
+if (portal) {
+  const { configurePublicPages } = await import("./analytics/assemble.mjs");
+  configurePublicPages(root);
+}
