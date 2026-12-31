@@ -28,10 +28,10 @@ for (const path of admin) {
     /^export default async function Admin\w+Page\([^\n]*\) \{\s*await requireAdminSession\(\);/m, path);
 }
 assert.match(read("app/admin/layout.tsx"), /await requireAdminSession\(\)/);
-assert.match(read("modules/admin/authorization.ts"), /cache\(checkAdminSession\)/);
+assert.match(read("modules/admin/authorization.ts"), /cache\(async function requireAdminSession\(/);
 assert.match(read("app/robots.txt/route.ts"), /productConfig/);
 assert.doesNotMatch(read("app/robots.txt/route.ts"), /getBlogConfig/);
-assert.match(read("components/public/public-link.tsx"), /prefetch=\{false\}/);
+assert.match(read("components/public/public-link.tsx"), /READER_LINK_PREFETCH !== "on"/);
 assert.match(read("components/public/site-nav.tsx"), /from "\.\/public-link"/);
 const result = await build({
   absWorkingDir:cwd, stdin:{ contents:`

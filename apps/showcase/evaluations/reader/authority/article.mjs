@@ -5,6 +5,15 @@ import { readFileSync, writeFileSync } from "node:fs";
 // related-post ranking and neighbor order. Replace only the storage path:
 // details and cards must come from the same attested response.
 export function assembleArticle(root) {
+  // Only the validated primary may prove absence. Never skip the public
+  // redirect lookup when a published slug disappears.
+  const route = readFileSync(root + "app/(public)/blog/[slug]/page.tsx", "utf8");
+  assert(route.includes('if ((await lookupPublished(slug)).state === "absent") return {};'));
+  assert(route.includes("const lookup = redirectsRepo.findRedirectBySourcePathPublic;"));
+  assert(route.includes("const projected = await articlePage(slug);"));
+  const contract = readFileSync(root + "modules/public/reader-contract.ts", "utf8");
+  assert(contract.includes("const snapshot = await readSnapshot();"));
+  assert(contract.includes('if (!snapshot) return { state: "fallback" }'));
   const file = root + "modules/public/article-snapshot.ts";
   const source = readFileSync(file, "utf8");
   const start = source.indexOf("export const articlePage = cache(async (slug: string) => {");

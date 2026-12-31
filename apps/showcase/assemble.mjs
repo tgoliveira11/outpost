@@ -3,8 +3,8 @@ import { execFileSync } from "node:child_process";
 import { copyFileSync, mkdirSync, renameSync, readFileSync, writeFileSync, existsSync, readdirSync } from "node:fs";
 import { pages } from "./guides.ts";
 
-const revision = "d183de8c8340c694fa10dd7a65f59f0301b4f3d4";
-const digest = "3ee990fae65d7fd0e6ca8378869aff50756a4e0bf622ab7beed17797a3949951";
+const revision = "2109a41e007df1d619fd551119d99672bef1da03";
+const digest = "9161974134503bb18cb9049e247fceb28af1bd84bfbc4863d4a110fb8bcf07d8";
 const editorial = process.argv.includes("--editorial");
 const portal = process.argv.includes("--portal");
 
@@ -14,7 +14,7 @@ const root = portal ? ".server-portal/" : editorial ? ".postforge/" : ".reader/"
 if (portal && existsSync(root)) throw Error("Use a fresh Server mail build directory");
 const privateRoutes = portal ? [
   "api/cron/outpost",
-  "api/mcp","api/admin/article-mcp","admin/article-mcp","admin/analytics","admin/import",
+  "signed-out","api/mcp","api/admin/article-mcp","admin/article-mcp","admin/analytics","admin/import",
   "api/analytics","api/media","api/assets","api/auth/package-health","api/auth/login/trace","(public)/mcp",
 ] : ["account-deleted","admin","api","check-email","forgot-password","login","register","reset-password","settings","verify-email","(public)/mcp"];
 const read = name => readFileSync(root+name,"utf8");
@@ -30,18 +30,15 @@ if (portal || !existsSync(root)) {
     "*/src/app/(public)/*legacyPath*", ...(portal ? ["*/src/app/admin/posts/*/analytics"] : ["*/src/proxy.ts"]), "*/vercel.ts"];
   execFileSync("tar",["xzf","-","--strip-components=1","-C",root,...omit.map(pattern=>"--exclude="+pattern),
     ...(portal ? ["--exclude=*/src/lib/email","--exclude=*.test.ts","--exclude=*.test.tsx",
-      ...["src","public","LICENSE",".npmrc","package.json","package-lock.json","tsconfig.json","next.config.ts","postcss.config.mjs"].map(file=>"postforge-"+revision+"/"+file)] : [])],{input: archive});
+      ...["src","packages/domutils-compat","public","LICENSE",".npmrc","package.json","package-lock.json","tsconfig.json","next.config.ts","postcss.config.mjs"].map(file=>"postforge-"+revision+"/"+file)] : [])],{input: archive});
   save(".source",digest);
 }
 if (read(".source") !== digest) throw Error("Use a fresh build directory for a template upgrade");
 const pkg=json("package.json"), lock=json("package-lock.json");
-const overlay=JSON.parse(readFileSync("lock-overlay.json","utf8"));
-delete pkg.overrides.uuid;
-pkg.dependencies["@tgoliveira/secure-auth"]="0.16.3";
+if(pkg.dependencies["@tgoliveira/secure-auth"]!=="0.16.3" ||
+   lock.packages["node_modules/@tgoliveira/secure-auth"].version!=="0.16.3")
+  throw Error("Review Secure Auth before upgrading PostForge");
 pkg.private=true;
-lock.version=lock.packages[""].version=pkg.version;
-lock.packages[""].dependencies=pkg.dependencies;
-Object.assign(lock.packages,overlay);
 if (!editorial) {
   // The Outpost reader uses filtered database views with no PostForge writer
   // role or shared catalog store. Never allow an inherited flag to switch it.
@@ -172,13 +169,6 @@ if (!editorial) {
 if (portal) {
   const { configureAuth } = await import("./portal-auth.mjs");
   await configureAuth(root);
-  // Secure Auth redirects pending OAuth sessions here after form verification.
-  mkdirSync(root+"src/app/login/2fa/complete", {recursive:true});
-  save("src/app/login/2fa/complete/page.tsx",
-    'export { LoginTwoFactorOauthCompletePage as default } from "@tgoliveira/secure-auth/react";\n');
-  mkdirSync(root+"src/app/api/auth/login/oauth-2fa-complete", {recursive:true});
-  save("src/app/api/auth/login/oauth-2fa-complete/route.ts",
-    'import { secureAuth } from "@/lib/auth/secure-auth";\n\nexport const POST = secureAuth.routes.loginOauth2faComplete.POST;\n');
   // Only the full portal has the separate reader connection.
   const product = "src/app/(product)/";
   mkdirSync(root+product);
@@ -205,7 +195,6 @@ if (portal) {
   save(dest+"Showcase.tsx",home.replace("@/modules/public/public-posts.service","@/outpost/home-journal"));
   for (const file of ["server-mail.ts", "identity-intent.ts"])
     copyFileSync(file,root+"src/lib/email/"+file);
-  save("next.config.ts", read("next.config.ts").replace("  turbopack:", "  experimental: { authInterrupts: true },\n  turbopack:"));
   save(dest+"Showcase.tsx",read(dest+"Showcase.tsx").replace("</footer>",
     '<a href="/login">Sign in</a><a href="/register">Create account</a></footer>'));
   save("check-routes.mjs", read("check-routes.mjs")
@@ -239,14 +228,10 @@ if (portal) {
   assembleReader(root);
 }
 
-// Keep Publisher MCP, asset handlers and media derivatives excluded.
+if (portal && !read("src/themes/default/article.tsx").includes("<ArticleImageViewer"))
+  throw Error("Missing PostForge image viewer");
+
 if (portal) {
-  const patch = readFileSync(new URL("./viewer/image.patch", import.meta.url));
-  if (createHash("sha256").update(patch).digest("hex") !== "afd924efdecccb4e3e1e116c6457f871dcb4d73f2e75b4cbf5ed9a00333ba332")
-    throw Error("Unexpected PostForge viewer revision");
-  execFileSync("git", ["apply", "--include=src/*", "-"], {
-    cwd: root, input: patch, env: { PATH: process.env.PATH, GIT_CEILING_DIRECTORIES: process.cwd() },
-  });
-  if (!read("src/themes/default/article.tsx").includes("<ArticleImageViewer"))
-    throw Error("Missing article viewer");
+  const { configureCanonical } = await import("./canonical/assemble.mjs");
+  configureCanonical(root);
 }

@@ -8,14 +8,14 @@ assert.equal(process.argv.length,2,"Preview accepts no flags");
 assert.notEqual(process.env.VERCEL_ENV,"production","Preview build only");
 assert.ok(!existsSync(".preview"),"Use a fresh checkout without .preview");
 const stage=mkdtempSync(".preview-stage-");
-for (const file of ["assemble.mjs","guides.ts","check-routes.mjs","lock-overlay.json",
+for (const file of ["assemble.mjs","guides.ts","check-routes.mjs",
   "Showcase.tsx","style.css","mark.svg","stack.svg"]) {
   copyFileSync(file,stage+"/"+file);
 }
 execFileSync(process.execPath,["assemble.mjs"],{cwd:stage,stdio:"inherit"});
 const root=stage+"/preview/";
 mkdirSync(root);
-for (const file of ["src","public","LICENSE","package.json","package-lock.json","tsconfig.json",
+for (const file of ["src","packages/domutils-compat","public","LICENSE","package.json","package-lock.json","tsconfig.json",
   "next.config.ts","postcss.config.mjs","vercel.json","check-routes.mjs",".vercelignore"]) {
   cpSync(stage+"/.reader/"+file,root+file,{recursive:true});
 }

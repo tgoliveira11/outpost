@@ -18,6 +18,18 @@ patch("db/get-db.ts","process.env.READER_WRITER_URL","projectionWriter(process.e
 patch("db/get-db.ts","publisherClient = createPostgresClient(url);",'publisherClient = postgres(url,{ssl:"verify-full",max:1,connect_timeout:5});');
 patch("db/get-reader.ts",/export function publisherDb\(\) \{[\s\S]*?\n\}/,'export function publisherDb(): never {throw Error("Reader cannot publish")}');
 patch(pub+"catalog-store.ts","(undefined as string | undefined)",'process.env.READER_CATALOG');
+// PostForge 0.7 adds a direct Blob index for missing topics and redirect aliases.
+// A filtered public projection cannot prove that a topic is empty or an alias
+// absent. Keep these lookups on the restricted reader, even under inherited flags.
+const routes = pub+"reader-routes.ts";
+assert(read(routes).includes("export async function missingTopic("));
+assert(read(routes).includes("export async function lookupAlias("));
+writeFileSync(root+routes,`// Outpost has no direct Blob route companion. Unknown requires a live lookup.
+export async function missingTopic(_kind: "tags" | "categories", _slug: string) { return false; }
+export async function lookupAlias(_path: string) { return undefined; }
+`);
+assert(!read(pub+"public-posts.repository.ts").includes('"@/db/get-db"'));
+assert(read(pub+"public-posts.repository.ts").includes('"@/db/get-reader"'));
 patch("modules/redirects/redirects.repository.ts",/await guardedRedirects\(\) \? await catalogWrite\(write\) : await write\(db\)/g,"await catalogWrite(write)");
 patch(pub+"public-posts.service.ts","journalPage(options).then(page => page ?? repo.listPublishedPostBundlesPaginated(options))","readCatalog().then(async catalog => catalog ? paginate(catalog.cards, options) : await journalPage(options) ?? repo.listPublishedPostBundlesPaginated(options))");
 copy("blog-config.ts",pub+"blog-config.ts");

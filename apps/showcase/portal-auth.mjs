@@ -16,14 +16,9 @@ export async function configureAuth(root) {
     await save(file, body);
   }
 
-  await configureLogin(edit);
-  // Use the login provider's app slug for saved credential hints as well.
-  await edit("components/admin/secure-auth-admin-page-props.ts",
-    ['  appSlug: "postforge",\n', ""]);
-  await edit("components/admin/admin-header.tsx",
-    ["adminNavItems.slice(0, 4)", 'adminNavItems.filter((item, index) => index < 4 || item.href === "/admin/security")']);
+  // PostForge supplies the email-first form, MFA session seeding and security link.
   await configureLogout(edit);
-  await configureDemandReads(edit, root);
+  await configureDemandReads(edit);
   await configureJournal(edit);
   const original = await read("db/get-db.ts");
   await save("db/get-reader.ts", original.replaceAll("__postforge", "__outpostReader"));
@@ -52,7 +47,7 @@ export async function configureAuth(root) {
     [/const lookup = [^;]*redirectsRepo\.findRedirectBySourcePath;/,
       "const lookup = redirectsRepo.findRedirectBySourcePathPublic;"]);
 
-  await edit("lib/auth/secure-auth.ts", ['  afterLoginPath: "/admin",\n});', `  afterLoginPath: "/admin",
+  await edit("lib/auth/secure-auth.ts", ['  afterLogoutPath: "/signed-out",\n});', `  afterLogoutPath: "/",
 }, {
   ...process.env,
   AUTH_RATE_LIMIT_STORE: "postgres",
@@ -109,78 +104,39 @@ async function currentPublisher(id: string, email?: string | null): Promise<bool
   await save("lib/email/email-provider-factory.ts", 'export { createEmailProvider } from "./server-mail";\n');
 }
 
-// Match the published email-first flow while keeping the PostForge form rewrites,
-// invitation checks and CAPTCHA configuration. Vault passkeys are independent.
-export async function configureLogin(edit) {
-  await edit("app/login/page.tsx",
-    [/^"use client";\s+export \{ LoginPage as default \} from "@tgoliveira\/secure-auth\/react";/, `import { LoginPage } from "@tgoliveira/secure-auth/react";
-
-type Props = { searchParams: Promise<Record<string, string | string[] | undefined>> };
-
-export default async function Page({ searchParams }: Props) {
-  const params = await searchParams;
-  return <LoginPage twoStep autoSubmitSavedLogin initialPasswordStep={params.step === "password"} />;
-}`]);
-  await edit("components/providers.tsx",
-    ['import { SessionProvider }', 'import type { Session } from "next-auth";\nimport { SessionProvider }'],
-    ["  uiConfig,", "  uiConfig,\n  initialSession,"],
-    ["  uiConfig: SecureAuthUIPublicConfig;", "  uiConfig: SecureAuthUIPublicConfig;\n  initialSession?: Session | null;"],
-    ["<SessionProvider refetchInterval=", "<SessionProvider session={initialSession} refetchInterval="]);
-  await edit("app/layout.tsx",
-    ['import type { Metadata }', 'import { getServerSession } from "next-auth";\nimport { cookies } from "next/headers";\nimport type { Metadata }'],
-    ["export default function RootLayout", "export default async function RootLayout"],
-    ["  const forcedPublicTheme = readPublicSiteTheme();", `  const forcedPublicTheme = readPublicSiteTheme();
-  // Avoid initializing the auth service for anonymous public guide requests.
-  const hasToken = (await cookies()).getAll().some(({ name }) =>
-    /^(?:__Secure-)?next-auth\\.session-token(?:\\.\\d+)?$/.test(name));
-  const session = hasToken
-    ? await getServerSession((await secureAuth.getServices()).getAuthOptions())
-    : null;`],
-    ["<Providers uiConfig=", "<Providers initialSession={!session || ('twoFactorPending' in session && session.twoFactorPending === true) ? session : undefined} uiConfig="]);
-}
-
 // Keep sign-out away from forms that password managers can submit automatically.
 export async function configureLogout(edit) {
   await edit("components/admin/admin-sign-out-button.tsx",
-    ['import { useRouter } from "next/navigation";\n', ""],
-    ["  const router = useRouter();\n", ""],
-    ['router.push("/login");\n      router.refresh();', 'window.location.replace("/");']);
+    ['window.location.replace("/signed-out");', 'window.location.replace("/");']);
   await edit("lib/env/secure-auth-from-env.ts",
     ['readEnv(env, "AUTH_AFTER_LOGOUT_PATH") ?? defaults.afterLogoutPath ?? "/login"', '"/"']);
 }
 
 // Reader and editor overlays are intentionally limited to the assembled portal.
-export async function configureDemandReads(edit, root) {
-  // A layout and its page can start rendering concurrently. Gate each page
-  // before data access and share only the current render's account check.
-  await edit("modules/admin/authorization.ts",
-    ['import "server-only";', 'import "server-only";\nimport { cache } from "react";'],
-    ["export async function requireAdminSession() {",
-     "export const requireAdminSession = cache(checkAdminSession);\nasync function checkAdminSession() {"]);
-  const { readdir } = await import("node:fs/promises");
-  for (const name of await readdir(join(root, "src/app/admin"), { recursive: true })) {
-    if (!/(^|\/)page\.tsx$/.test(name)) continue;
-    await edit("app/admin/" + name,
-      [/^export default (?:async )?function (Admin\w+Page\([^\n]*\) \{)$/m,
-       'export default async function $1\n  await requireAdminSession();'],
-      [/^/, 'import { requireAdminSession } from "@/modules/admin/authorization";\n']);
-  }
-
+export async function configureDemandReads(edit) {
+  // PostForge now guards all administrative pages before loading data.
   // buildRobotsTxt reads only baseUrl, pinned by the Outpost assembly.
   await edit("app/robots.txt/route.ts",
     ['import { getBlogConfig } from "@/modules/public/blog-config";',
      'import { productConfig } from "@/outpost/product-config";'],
     ["const config = await getBlogConfig();", "const config = productConfig;"]);
 
-  // Keep click navigation and disable speculative journal reads. Do not enable
-  // upstream pilot flags, catalogs, or cross-request snapshots.
+  // Default off. An explicit opt-in still respects the upstream granular controls.
   await edit("components/public/public-link.tsx",
-    ['import { idlePilot } from "@/lib/showcase-idle";\n', ""],
-    ["prefetch={idlePilot() ? false : props.prefetch}", "prefetch={false}"]);
-  for (const file of ["site-nav", "site-header", "home-hero", "featured-post-card", "topics-section"]) {
-    await edit("components/public/" + file + ".tsx",
-      ['import Link from "next/link";', 'import Link from "./public-link";']);
-  }
+    ['process.env.READER_LINK_PREFETCH === "off"', 'process.env.READER_LINK_PREFETCH !== "on"']);
+  // No Publisher MCP routes or review state queries in this profile.
+  const reviewImport = 'import { postReviewStates } from "@/app/admin/article-mcp/post-states";\n';
+  await edit("app/admin/posts/page.tsx",
+    [reviewImport, ""],
+    ["  const reviews = await postReviewStates(posts.map(post => post.id));\n", ""],
+    ["          reviews={reviews}\n", ""]);
+  await edit("app/admin/posts/[id]/edit/page.tsx",
+    [reviewImport, ""],
+    ["assets, reviews]", "assets]"],
+    ["    postReviewStates([id]),\n", ""],
+    ["      review={reviews[id]}\n", ""]);
+  await edit("components/public/site-nav.tsx",
+    ['import Link from "next/link";', 'import Link from "./public-link";']);
 
   // Use PostForge's bulk relation loader without the process-wide cache.
   // Tag and category changes need not change the post's updatedAt.
@@ -212,24 +168,4 @@ export async function configureJournal(edit) {
     [/^/, include],
     [/result: await paginatePublicPosts\(where, getPublicPostOrderBy\(\), options\)/g,
      "result: await journalPage(options, where) ?? await paginatePublicPosts(where, getPublicPostOrderBy(), options)"]);
-  await edit("app/rss.xml/route.ts",
-    [/import \{ readCatalog \}[^\n]*\n/, include],
-    [/  const catalog = [\s\S]*?await listPublishedPostsForFeed\(50\);/,
-     `  const page = await journalPage({ page: 1, pageSize: 50 });
-  const bundles = page!.items.map(card => ({
-    ...card, post: { ...card.post, status: "published" as const },
-  }));`],
-    ["export async function GET() {", `export async function HEAD() {
-  const config = await getBlogConfig();
-  return new NextResponse(null, {
-    status: config.rssEnabled ? 200 : 404,
-    headers: {
-      "Content-Type": config.rssEnabled ? "application/rss+xml; charset=utf-8" : "text/plain;charset=UTF-8",
-      "Cache-Control": "no-store",
-    },
-  });
-}
-
-export async function GET() {`],
-    [/import \{ listPublishedPostsForFeed \}[^\n]*\n/, ""]);
 }
