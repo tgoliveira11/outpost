@@ -316,3 +316,22 @@ Live routes can still wake the compute. Missing articles need redirect checks.
 Do not extrapolate CU savings from query counts. Run check-portal-reader.mjs
 against the assembled portal and verify RSS GET/HEAD after disabling RSS.
 Rollback by reverting the journal assembly changes and projection together.
+
+### Article image viewer
+
+Portal assembly applies only the source files of the pinned PostForge image
+patch (candidate e9808fc). The fullscreen viewer reuses the loaded image in
+articles and administrative previews. It adds no SQL, media endpoint or
+storage permissions. Editorial MCP review is excluded because this profile
+does not expose Publisher MCP. External origins control their own ETags and
+retention. Withdrawal removes published references but cannot recall bytes
+already downloaded. Roll back by promoting the preceding Showcase deployment
+with the same catalog generation contract.
+
+For a disposable browser fixture, copy viewer/viewer-* into a freshly
+assembled portal with dependencies installed. Extract the patch's e2e file
+with git apply --include='e2e/*' and provide Playwright through PF_PLAYWRIGHT.
+Bundle viewer-entry.jsx with esbuild --bundle --jsx=automatic --outfile=viewer.js
+and run node viewer-test.mjs. The fixture checks Chromium mobile emulation
+and desktop, no additional requests during zoom, and synthetic conditional
+requests before and after withdrawal. It does not exercise a live CDN.

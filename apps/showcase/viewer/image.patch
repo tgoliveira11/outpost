@@ -1,0 +1,602 @@
+diff --git a/scripts/reader-catalog/check-http.ts b/scripts/reader-catalog/check-http.ts
+index b7fdf75..9567f06 100644
+--- a/scripts/reader-catalog/check-http.ts
++++ b/scripts/reader-catalog/check-http.ts
+@@ -95,6 +95,11 @@ async function offline(images: string[]) {
+         assert.match(response.headers.get("content-type") ?? "", /^image\//);
+         assert.ok((await response.arrayBuffer()).byteLength);
+       }
++      if (images.length && process.env.PF_VIEWER_TEST === "1") {
++        const { checkViewer } = await import(join(process.cwd(), "e2e/article-image-viewer.mjs"));
++        await checkViewer(origin, process.env.PF_VIEWER_BASELINE === "1");
++        assert.equal(connections, 0, "Image viewer attempted a database connection");
++      }
+       assert.equal(connections, 0, "A warm reader attempted a database connection");
+     }, url.href);
+   } finally {
+diff --git a/src/app/admin/posts/[id]/preview/page.tsx b/src/app/admin/posts/[id]/preview/page.tsx
+index c5c0615..2f61626 100644
+--- a/src/app/admin/posts/[id]/preview/page.tsx
++++ b/src/app/admin/posts/[id]/preview/page.tsx
+@@ -1,3 +1,4 @@
++import { ArticleImageViewer } from "@/components/public/article-image-viewer";
+ import { requireAdminSession } from "@/modules/admin/authorization";
+ import { notFound } from "next/navigation";
+ import { PostPreviewFrame } from "@/components/admin/posts/post-preview-frame";
+@@ -56,6 +57,7 @@ export default async function AdminPostPreviewPage({ params }: PageProps) {
+         {bundle.post.readingTimeMinutes ? <span>{bundle.post.readingTimeMinutes} min read</span> : null}
+       </div>
+       <div className="prose mt-8 max-w-none" dangerouslySetInnerHTML={{ __html: html }} />
++      <ArticleImageViewer revision={id} />
+     </PostPreviewFrame>
+   );
+ }
+diff --git a/src/components/admin/posts/markdown-preview.tsx b/src/components/admin/posts/markdown-preview.tsx
+index c50d792..472f5dd 100644
+--- a/src/components/admin/posts/markdown-preview.tsx
++++ b/src/components/admin/posts/markdown-preview.tsx
+@@ -1,5 +1,6 @@
+ "use client";
+ 
++import { ArticleImageViewer } from "@/components/public/article-image-viewer";
+ import { useEffect, useState, useTransition } from "react";
+ import { previewMarkdownAction } from "@/modules/posts/admin-posts.actions";
+ 
+@@ -28,6 +29,7 @@ export function MarkdownPreview({ markdown }: { markdown: string }) {
+     <div className="relative">
+       {pending ? <p className="mb-2 text-xs text-[var(--muted)]">Updating preview…</p> : null}
+       <div className="prose min-h-48 rounded-md border border-[var(--border)] bg-[var(--card)] p-4" dangerouslySetInnerHTML={{ __html: html }} />
++      <ArticleImageViewer revision={html} />
+     </div>
+   );
+ }
+diff --git a/src/themes/default/article.tsx b/src/themes/default/article.tsx
+index 5509a73..ed8fdd5 100644
+--- a/src/themes/default/article.tsx
++++ b/src/themes/default/article.tsx
+@@ -1,3 +1,4 @@
++import { ArticleImageViewer } from "@/components/public/article-image-viewer";
+ import { PostList } from "@/components/public/post-list";
+ import { ArticleHeader } from "@/components/public/article-header";
+ import { ArticleNavigation } from "@/components/public/article-navigation";
+@@ -20,6 +21,7 @@ export const Article: PublicTheme["Article"] = ({ bundle, html, neighbors, relat
+           dangerouslySetInnerHTML={{ __html: html }}
+         />
+ 
++        <ArticleImageViewer revision={bundle.post.id} />
+         <ArticleNavigation previous={neighbors.previous} next={neighbors.next} />
+       </article>
+       {related.length > 0 ? (
+diff --git a/docs/article-image-viewer.md b/docs/article-image-viewer.md
+new file mode 100644
+index 0000000..ca1ab88
+--- /dev/null
++++ b/docs/article-image-viewer.md
+@@ -0,0 +1,15 @@
++# Article image viewer
++
++Mount ArticleImageViewer inside a container dedicated to an article or preview. Pass a revision that changes when the preview content is replaced. The viewer enhances unlinked, noninteractive images within its parent. Keep the existing sanitized server HTML, access checks, cache policy and media routes. The Showcase inherits the default article. In a consumer, copy both article-image-viewer files from src/components/public and mount the component in the equivalent public article and authenticated preview, including live Markdown previews if appropriate. Do not relax an isolated review iframe's sandbox.
++
++Press Enter or Space on a focused image, then use the buttons, +/- or arrows. Pinch and drag on the open canvas. Escape and Close restore focus and scroll. Native page zoom remains available outside the canvas. The viewer redraws the loaded image at the current viewport resolution with a bounded canvas. Animation is not replayed. Already delivered pixels cannot be withdrawn remotely. Closing clears the canvas. No image data is persisted.
++
++HD is an explicit request for a same-origin 1200w candidate already listed for the same canonical public asset when displaying 480w or 768w. A private preview without those public candidates has no HD control. A server-side cache miss can still require authoritative reads. No original is prefetched. Rotation can trigger normal browser selection of a responsive source. Links retain their destinations.
++
++## Reproduction
++
++After a production build, run the existing scripts/reader-catalog/smoke.sh against a fresh disposable PostgreSQL container with PF_VIEWER_TEST=1 and PF_PLAYWRIGHT pointing at the absolute path of an installed Playwright index.mjs. Install Chromium in the test environment. For comparison, run the same harness against the previous build with PF_VIEWER_BASELINE=1. It traps attempted database connections while serving synthetic posts and media. Never use production credentials.
++
++## Local measurements against 324e777
++
++Chromium emulation at 400 × 808 and 1366 × 768, first visit and revisit. The browser chose the 480w candidate before and after. Initial requests increased from 25 to 27 on mobile and 32 to 34 on desktop. Opening, zooming, panning and closing generated no new requests, connections or SQL. HD fetched one 1200w derivative. Two-instance ETag and withdrawal checks passed. A separate 400 × 808 fixture using real local login, synthetic draft and TCP frame counting returned 307 for anonymous preview and 404 for anonymous media. Authorized preview used private no-store responses and 16 SQL commands on both builds per visit. Viewer interactions added zero. Physical iOS and Android devices have not been tested.
+diff --git a/e2e/article-image-viewer.mjs b/e2e/article-image-viewer.mjs
+new file mode 100644
+index 0000000..6112895
+--- /dev/null
++++ b/e2e/article-image-viewer.mjs
+@@ -0,0 +1,102 @@
++// Optional browser extension of the isolated reader smoke. No remote origins.
++import assert from "node:assert/strict";
++
++export async function checkViewer(origin, baseline = false) {
++  assert.equal(new URL(origin).hostname, "127.0.0.1");
++  const { chromium } = await import(process.env.PF_PLAYWRIGHT || "playwright");
++  const browser = await chromium.launch({
++    args: ["--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE 127.0.0.1"],
++  });
++  try {
++    for (const mobile of [true, false]) {
++      const viewport = mobile ? { width: 400, height: 808 } : { width: 1366, height: 768 };
++      const page = await browser.newPage({ viewport, hasTouch: mobile, isMobile: mobile });
++      page.setDefaultTimeout(5000);
++      const requests = [],
++        errors = [];
++      page.on("request", (r) => requests.push(new URL(r.url()).pathname));
++      page.on("pageerror", (e) => errors.push(e.message));
++      const image = page.locator("[data-article-content] img").first();
++      const dialog = page.locator("dialog.pf-viewer");
++      const cdp = await page.context().newCDPSession(page);
++      for (const phase of ["cold", "warm"]) {
++        requests.length = 0;
++        const res = await page.goto(origin + "/blog/smoke-three", { waitUntil: "networkidle" });
++        assert.equal(res.status(), 200);
++        await image.scrollIntoViewIfNeeded();
++        await image.evaluate((img) => img.decode());
++        const media = () =>
++          requests.filter((p) => p.startsWith("/api/assets/") || p.startsWith("/api/media/"));
++        const loaded = media().map((p) => p.split("/").slice(0, 5).join("/"));
++        assert(!loaded.some((p) => p.startsWith("/api/assets/")));
++        const selected = await image.evaluate((img) => new URL(img.currentSrc).pathname.split("/")[4]);
++        console.log({ phase, mobile, selected, loaded, requests: requests.length });
++        if (baseline) continue;
++        const y = await page.evaluate(() => scrollY);
++        const count = requests.length;
++        if (mobile) await image.tap();
++        else await image.press("Enter");
++        await dialog.waitFor();
++        const canvas = dialog.locator("canvas");
++        const zoom = dialog.locator("output");
++        const button = (name) => dialog.getByRole("button", { name });
++        assert(
++          await canvas.evaluate(
++            (c) => c.getContext("2d").getImageData(c.width / 2, c.height / 2, 1, 1).data[3] > 0,
++          ),
++        );
++        if (mobile) {
++          const touch = (type, points) =>
++            cdp.send("Input.dispatchTouchEvent", {
++              type,
++              touchPoints: points.map((x, id) => ({ x, id, y: 330 })),
++            });
++          await touch("touchStart", [145, 255]);
++          await touch("touchMove", [65, 335]);
++          await touch("touchEnd", []);
++          await page.waitForFunction(
++            () => parseInt(document.querySelector(".pf-viewer output").value) > 180,
++          );
++          await touch("touchStart", [200]);
++          await touch("touchMove", [140]);
++          await touch("touchEnd", []);
++        }
++        await button("Zoom in").click();
++        await page.keyboard.press("ArrowRight");
++        await page.waitForTimeout(80);
++        const level = parseInt(await zoom.textContent());
++        assert(level > 100);
++        await button("Zoom out").click();
++        await page.waitForTimeout(80);
++        assert(parseInt(await zoom.textContent()) < level);
++        await page.keyboard.press("Escape");
++        assert(await image.evaluate((img) => document.activeElement === img));
++        assert.equal(await page.evaluate(() => scrollY), y);
++        await image.click();
++        await button("Close image viewer").click();
++        await page.waitForTimeout(100);
++        assert.deepEqual(requests.slice(count), []);
++        if (phase === "warm") {
++          await image.click();
++          if (["480", "768"].includes(selected)) {
++            await button("Load higher resolution").click();
++            await dialog.getByText("High resolution").waitFor();
++            assert.equal(media().length, loaded.length + 1);
++            assert.equal(media().at(-1).split("/")[4], "1200");
++          }
++          if (mobile) {
++            await page.setViewportSize({ width: 808, height: 400 });
++            await page.waitForFunction(
++              () => document.querySelector(".pf-viewer canvas").clientWidth >= 800,
++            );
++          }
++          await button("Close image viewer").click();
++        }
++        assert.deepEqual(errors, []);
++      }
++      await page.close();
++    }
++  } finally {
++    await browser.close();
++  }
++}
+diff --git a/src/components/public/article-image-viewer.css b/src/components/public/article-image-viewer.css
+new file mode 100644
+index 0000000..b3ec639
+--- /dev/null
++++ b/src/components/public/article-image-viewer.css
+@@ -0,0 +1,91 @@
++img[aria-haspopup="dialog"][role="button"] {
++  cursor: zoom-in;
++}
++img[aria-haspopup="dialog"]:focus-visible {
++  outline: 3px solid currentColor;
++  outline-offset: 4px;
++}
++dialog.pf-viewer {
++  position: fixed;
++  inset: 0;
++  margin: 0;
++  padding: 0;
++  border: 0;
++  width: 100%;
++  height: 100dvh;
++  max-width: none;
++  max-height: none;
++  background: #15171a;
++  color: white;
++  overflow: hidden;
++  overscroll-behavior: contain;
++}
++.pf-viewer::backdrop {
++  background: #15171a;
++}
++.pf-viewer[open] {
++  display: grid;
++  grid-template-rows: minmax(0, 1fr) auto;
++  padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom)
++    env(safe-area-inset-left);
++}
++.pf-viewer canvas {
++  width: 100%;
++  height: 100%;
++  min-height: 0;
++  min-width: 0;
++  background: white;
++  touch-action: none;
++  cursor: grab;
++}
++.pf-viewer canvas:active {
++  cursor: grabbing;
++}
++.pf-viewer-tools {
++  display: flex;
++  justify-content: center;
++  align-items: center;
++  gap: 6px;
++  padding: 8px 0;
++  font: 600 14px/1 system-ui;
++  font-variant-numeric: tabular-nums;
++}
++.pf-viewer-tools output {
++  min-width: 54px;
++  text-align: center;
++}
++.pf-viewer-tools button {
++  width: 44px;
++  height: 44px;
++  border-radius: 50%;
++  border: 0;
++  cursor: pointer;
++  color: white;
++  background: #34383f;
++  font: 500 26px/1 system-ui;
++}
++.pf-viewer-tools button[data-detail] {
++  font-size: 14px;
++}
++.pf-viewer-tools button[data-close] {
++  background: white;
++  color: #15171a;
++}
++.pf-viewer-tools button:focus-visible {
++  outline: 3px solid #73cfff;
++  outline-offset: 2px;
++}
++.pf-viewer-tools button:disabled {
++  opacity: 0.6;
++}
++.pf-viewer [role="status"]:not(:empty) {
++  position: absolute;
++  top: max(8px, env(safe-area-inset-top));
++  left: 50%;
++  transform: translateX(-50%);
++  background: #15171a;
++  padding: 6px 12px;
++  border-radius: 16px;
++  font: 14px system-ui;
++  pointer-events: none;
++}
+diff --git a/src/components/public/article-image-viewer.tsx b/src/components/public/article-image-viewer.tsx
+new file mode 100644
+index 0000000..f357f67
+--- /dev/null
++++ b/src/components/public/article-image-viewer.tsx
+@@ -0,0 +1,301 @@
++"use client";
++
++import { useEffect, useRef } from "react";
++import "./article-image-viewer.css";
++
++type Point = { x: number; y: number };
++
++function gesture(points: Map<number, Point>) {
++  const [a, b = a] = points.values();
++  return { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2, distance: Math.hypot(a.x - b.x, a.y - b.y) };
++}
++
++// Only offer an existing, same-asset public derivative. Never infer a URL
++// for private previews, external images, Next Image or arbitrary srcsets.
++function detailVariant(image: HTMLImageElement) {
++  const src = image.getAttribute("src");
++  if (!src || !/^\/api\/assets\/posts\/[\w-]+\/[\w.-]+$/.test(src) || src.includes("..")) return;
++  const suffix = src.slice("/api/assets/".length);
++  const candidate = "/api/media/v1/1200/" + suffix;
++  const set = image.closest("picture")?.querySelector("source")?.srcset ?? image.srcset;
++  if (!set.split(",").some((item) => item.trim() === candidate + " 1200w")) return;
++  if ([480, 768].some((w) => image.currentSrc === location.origin + "/api/media/v1/" + w + "/" + suffix))
++    return location.origin + candidate;
++}
++
++// Mount beside the server-rendered article. Keep its HTML and image elements
++// intact: even cloning an img can revalidate a private, no-store response.
++export function ArticleImageViewer({ revision }: { revision?: string }) {
++  const ref = useRef<HTMLDialogElement>(null);
++  useEffect(() => {
++    const dialog = ref.current!;
++    const root = dialog.parentElement!;
++    if (typeof dialog.showModal !== "function") return;
++    const canvas = dialog.querySelector("canvas")!;
++    const output = dialog.querySelector("output")!;
++    const hd = dialog.querySelector<HTMLButtonElement>("[data-detail]")!;
++    const close = dialog.querySelector<HTMLButtonElement>("[data-close]")!;
++    const status = dialog.querySelector("[role=status]")!;
++    const pointers = new Map<number, Point>();
++    let source: HTMLImageElement | undefined;
++    let bitmap: HTMLImageElement | undefined;
++    let pending: HTMLImageElement | undefined;
++    let scale = 1,
++      x = 0,
++      y = 0,
++      frame = 0;
++    let overflow = "",
++      top = 0,
++      left = 0;
++    const listeners = new AbortController();
++    const options = { signal: listeners.signal };
++
++    function draw() {
++      frame = 0;
++      if (!bitmap || !source) return;
++      const w = canvas.clientWidth,
++        h = canvas.clientHeight;
++      if (!w || !h || !bitmap.naturalWidth) return;
++      const ratio = Math.min(devicePixelRatio, 4096 / Math.max(w, h), Math.sqrt(8000000 / (w * h)));
++      const width = Math.round(w * ratio),
++        height = Math.round(h * ratio);
++      if (canvas.width !== width || canvas.height !== height) {
++        canvas.width = width;
++        canvas.height = height;
++      }
++      const fit = Math.min(w / bitmap.naturalWidth, h / bitmap.naturalHeight) * scale;
++      const dw = bitmap.naturalWidth * fit,
++        dh = bitmap.naturalHeight * fit;
++      const clamp = (offset: number, space: number) =>
++        Math.sign(offset) * Math.min(Math.abs(offset), Math.max(0, space / 2));
++      x = clamp(x, dw - w);
++      y = clamp(y, dh - h);
++      const ctx = canvas.getContext("2d")!;
++      ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
++      ctx.clearRect(0, 0, w, h);
++      ctx.drawImage(bitmap, (w - dw) / 2 + x, (h - dh) / 2 + y, dw, dh);
++      output.value = Math.round(scale * 100) + "%";
++    }
++    function schedule() {
++      if (!frame) frame = requestAnimationFrame(draw);
++    }
++    function zoom(factor: number, anchorX = 0, anchorY = 0) {
++      const next = Math.min(8, Math.max(1, scale * factor));
++      x = anchorX + ((x - anchorX) * next) / scale;
++      y = anchorY + ((y - anchorY) * next) / scale;
++      scale = next;
++      schedule();
++    }
++    const resize = new ResizeObserver(() => {
++      pointers.clear();
++      schedule();
++    });
++    function finish() {
++      if (!source) return;
++      const trigger = source;
++      if (pending) {
++        pending.onload = pending.onerror = null;
++        pending.removeAttribute("src");
++        pending = undefined;
++      }
++      source = bitmap = undefined;
++      resize.disconnect();
++      pointers.clear();
++      cancelAnimationFrame(frame);
++      frame = 0;
++      canvas.width = canvas.height = 0;
++      canvas.removeAttribute("aria-label");
++      dialog.close();
++      document.documentElement.style.overflow = overflow;
++      trigger.focus({ preventScroll: true });
++      window.scrollTo({ top, left, behavior: "instant" });
++    }
++    function open(image: HTMLImageElement) {
++      if (source || !image.complete || !image.naturalWidth) return;
++      source = bitmap = image;
++      top = window.scrollY;
++      left = window.scrollX;
++      overflow = document.documentElement.style.overflow;
++      document.documentElement.style.overflow = "hidden";
++      scale = 1;
++      x = y = 0;
++      canvas.setAttribute("aria-label", image.alt || "Article image");
++      hd.hidden = !detailVariant(image);
++      hd.disabled = false;
++      status.textContent = "";
++      dialog.showModal();
++      close.focus({ preventScroll: true });
++      resize.observe(canvas);
++      draw();
++    }
++    hd.addEventListener(
++      "click",
++      () => {
++        const url = source && detailVariant(source);
++        if (!url || !source) return;
++        hd.disabled = true;
++        const original = source;
++        const detail = new Image();
++        pending = detail;
++        detail.referrerPolicy = "no-referrer";
++        status.textContent = "Loading detail…";
++        detail.onload = () => {
++          if (source !== original || !hd.disabled) return;
++          pending = undefined;
++          bitmap = detail;
++          status.textContent = "High resolution";
++          schedule();
++        };
++        detail.onerror = () => {
++          if (source !== original || !hd.disabled) return;
++          pending = undefined;
++          status.textContent = "Detail unavailable";
++        };
++        detail.src = url;
++      },
++      options,
++    );
++    canvas.addEventListener(
++      "pointerdown",
++      (e) => {
++        if (e.button || pointers.size >= 2) return;
++        canvas.setPointerCapture(e.pointerId);
++        pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
++      },
++      options,
++    );
++    canvas.addEventListener(
++      "pointermove",
++      (e) => {
++        if (!pointers.has(e.pointerId)) return;
++        const before = gesture(pointers);
++        pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
++        const after = gesture(pointers);
++        const box = canvas.getBoundingClientRect();
++        if (before.distance)
++          zoom(
++            after.distance / before.distance,
++            before.x - box.left - box.width / 2,
++            before.y - box.top - box.height / 2,
++          );
++        x += after.x - before.x;
++        y += after.y - before.y;
++        schedule();
++      },
++      options,
++    );
++    canvas.addEventListener("lostpointercapture", (e) => pointers.delete(e.pointerId), options);
++    close.addEventListener("click", finish, options);
++    dialog.addEventListener(
++      "cancel",
++      (e) => {
++        e.preventDefault();
++        finish();
++      },
++      options,
++    );
++    dialog.addEventListener(
++      "close",
++      () => {
++        if (!dialog.open) finish();
++      },
++      options,
++    );
++    dialog.querySelector("[data-in]")!.addEventListener("click", () => zoom(1.5), options);
++    dialog.querySelector("[data-out]")!.addEventListener("click", () => zoom(1 / 1.5), options);
++    dialog.addEventListener(
++      "keydown",
++      (e) => {
++        if (e.ctrlKey || e.metaKey || e.altKey) return;
++        switch (e.key) {
++          case "+":
++          case "=":
++            zoom(1.5);
++            break;
++          case "-":
++            zoom(1 / 1.5);
++            break;
++          case "ArrowLeft":
++            x += 60;
++            break;
++          case "ArrowRight":
++            x -= 60;
++            break;
++          case "ArrowUp":
++            y += 60;
++            break;
++          case "ArrowDown":
++            y -= 60;
++            break;
++          default:
++            return;
++        }
++        e.preventDefault();
++        schedule();
++      },
++      options,
++    );
++    const images = Array.from(root.querySelectorAll("img")).filter(
++      (img) => !img.closest("a,button,[role],[tabindex],[usemap],[aria-label],[aria-hidden=true]"),
++    );
++    for (const img of images) {
++      img.tabIndex = 0;
++      img.setAttribute("role", "button");
++      img.setAttribute("aria-haspopup", "dialog");
++      img.setAttribute("aria-label", "Enlarge image" + (img.alt ? ": " + img.alt : ""));
++      img.addEventListener("click", () => open(img), options);
++      img.addEventListener(
++        "load",
++        () => {
++          if (source === img) schedule();
++        },
++        options,
++      );
++      img.addEventListener(
++        "error",
++        () => {
++          if (source === img) finish();
++        },
++        options,
++      );
++      img.addEventListener(
++        "keydown",
++        (e) => {
++          if (e.key === "Enter" || e.key === " ") {
++            e.preventDefault();
++            open(img);
++          }
++        },
++        options,
++      );
++    }
++    return () => {
++      listeners.abort();
++      finish();
++      for (const img of images)
++        for (const key of ["tabindex", "role", "aria-haspopup", "aria-label"]) img.removeAttribute(key);
++    };
++  }, [revision]);
++
++  return (
++    <dialog ref={ref} className="pf-viewer" aria-label="Image viewer">
++      <canvas role="img" />
++      <div className="pf-viewer-tools">
++        <button type="button" data-out aria-label="Zoom out">
++          −
++        </button>
++        <output aria-label="Zoom level">100%</output>
++        <button type="button" data-in aria-label="Zoom in">
++          +
++        </button>
++        <button type="button" data-detail aria-label="Load higher resolution" hidden>
++          HD
++        </button>
++        <button type="button" data-close aria-label="Close image viewer">
++          ×
++        </button>
++      </div>
++      <span role="status" />
++    </dialog>
++  );
++}
