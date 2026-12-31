@@ -1,9 +1,17 @@
+import { createHash } from "node:crypto";
 import assert from "node:assert/strict";
 import { copyFileSync, readFileSync, writeFileSync } from "node:fs";
 import { configureSitemap } from "./sitemap.mjs";
 
 export function configurePublicPages(root) {
   configureSitemap(root);
+  const script = readFileSync("analytics/frame.js", "utf8");
+  const digest = createHash("sha256").update(script).digest("base64");
+  writeFileSync(root + "public/public-measurement.html", `<!doctype html>
+<meta name="robots" content="noindex,nofollow">
+<meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-${digest}' https://www.googletagmanager.com; connect-src https://www.google-analytics.com https://region1.google-analytics.com; img-src https://www.google-analytics.com; base-uri 'none'; form-action 'none'">
+<script>${script}</script>`);
   copyFileSync(
     "analytics/PublicAnalytics.tsx",
     root + "src/outpost/PublicAnalytics.tsx",

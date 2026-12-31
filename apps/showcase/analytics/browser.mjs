@@ -1,4 +1,5 @@
 // Run from a disposable assembled portal with all traffic intercepted.
+import {readFileSync} from "node:fs";
 import assert from "node:assert/strict";
 import { build } from "esbuild";
 const { chromium } = await import(process.env.PF_PLAYWRIGHT || "playwright");
@@ -38,16 +39,25 @@ try {
   p.setDefaultTimeout(4000);
   const tags = [],
     other = [];
+  const script = process.env.GTAG_FIXTURE;
+  const views = [];
   await p.route("**/*", (r) => {
     const req = r.request(),
       url = req.url();
+    if (url === site+"/public-measurement.html")
+      return r.fulfill({contentType:"text/html",body:readFileSync("public/public-measurement.html","utf8")});
+    if (url.startsWith("https://www.google-analytics.com/g/collect?")) {
+      const params=new URL(url).searchParams;
+      views.push([params.get("en"),params.get("dl"),params.get("dr")||"",params.get("tid")]);
+      return r.fulfill({status:204,headers:{"access-control-allow-origin":"null","access-control-allow-credentials":"true"}});
+    }
     if (req.isNavigationRequest())
       return r.fulfill({ contentType: "text/html", body: "<body></body>" });
     if (url === "https://www.googletagmanager.com/gtag/js?id=G-ZJVB0EWTB4") {
       tags.push(req.headers().referer ?? "");
       return r.fulfill({
         contentType: "application/javascript",
-        body: "window.testLoaded=true",
+        body: script ? readFileSync(script,"utf8") : "window.testLoaded=true",
       });
     }
     other.push(new URL(url).hostname);
@@ -73,17 +83,18 @@ try {
   await p.getByText("Allow analytics").click();
   await p.waitForFunction(() => !!document.querySelector("iframe"));
   const f = p.frames()[1];
-  await f.waitForFunction(() => window.testLoaded);
+  await f.waitForFunction(() => window.dataLayer);
+  if(script) await p.waitForTimeout(3200);
   assert.deepEqual(tags, [""]);
   const data = await f.evaluate(() =>
     window.dataLayer.map((x) => Array.from(x)),
   );
   assert.equal(
-    data.filter((a) => a[0] === "event" && a[1] === "page_view").length,
+    data.filter((a) => a[0] === "config" && a[1] === "G-ZJVB0EWTB4").length,
     1,
   );
   assert(!JSON.stringify(data).includes("private"));
-  assert.equal(data.at(-1)[2].page_location, site + "/");
+  assert.equal(data.find(a=>a[0]==="config")[2].page_location, site + "/");
   assert(
     await f.evaluate(() => {
       try {
@@ -99,7 +110,7 @@ try {
   assert.equal(tags.length, 1);
   await p.locator("summary").click();
   await p.getByText("Allow analytics").click();
-  await p.waitForTimeout(200);
+  await p.waitForTimeout(script ? 3200 : 200);
   await p.evaluate(() => {
     history.pushState(null, "", "?code=private");
     dispatchEvent(new PopStateEvent("popstate"));
@@ -121,6 +132,7 @@ try {
   await visit("https://preview.example.org/");
   assert.deepEqual(tags, ["", ""]);
   assert.deepEqual(other, []);
+  if(script)assert.deepEqual(views,["/","/blog"].map(path=>["page_view",site+path,"","G-ZJVB0EWTB4"]));
   console.log(
     "PASS opt-in, withdrawal, isolation, sanitized view and exclusions",
   );

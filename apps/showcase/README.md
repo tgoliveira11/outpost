@@ -377,3 +377,11 @@ Run node analytics/sitemap.test.mjs against the generated portal directory.
 Copy analytics/browser.mjs into that installed directory and run it with
 PF_PLAYWRIGHT set to the Playwright module. It intercepts every network
 request and checks the queued commands, not Google ingestion.
+
+Set GTAG_FIXTURE to a temporary copy of the official Google tag to check
+actual collect requests with local HTTP 204 responses. Do not commit that
+script. The sandbox uses a static noindex HTTPS document, a hashed script
+policy and a single message from its production parent. Direct visits do
+nothing. Cookie reads return an empty string and writes are discarded.
+The tag receives the fixed page fields before initialization and issues
+the view from config only. Never add a second manual event.
