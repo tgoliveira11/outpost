@@ -352,3 +352,28 @@ Copy canonical/browser.mjs into a disposable installed portal and run
 `node browser.mjs` with PF_PLAYWRIGHT pointing to the Playwright entry.
 This exercises the generated editor and its autosave hook with a synthetic
 draft and local action stubs. No browser request is permitted.
+
+### Public measurement and indexing
+
+Only anonymous production visits to /, /community, /blog, /tags and
+/categories are eligible. Analytics preferences default to off. The choice
+is local to the browser and can be withdrawn on those pages. No script is
+loaded for search terms, fragments, account pages, docs, article slugs, DNT
+or Global Privacy Control. The server checks existing auth cookies without
+opening a connection. Keep enhanced measurement disabled for G-ZJVB0EWTB4.
+
+The isolated frame has no same-origin permission and no access to the host
+document. A single explicit page view uses a fixed title and path, empty
+referrer and a fresh client ID. Browser requests still disclose network and
+browser information to Google. Counts are opt-in views, not unique visitors.
+The parent CSP and authentication handlers are unchanged.
+
+Private routes receive a noindex response header. The sitemap uses the
+public canonical resolver against the same catalog generation or existing
+SQL projection. An article with a different canonical destination is omitted.
+Do not add external destinations or private routes to the sitemap.
+
+Run node analytics/sitemap.test.mjs against the generated portal directory.
+Copy analytics/browser.mjs into that installed directory and run it with
+PF_PLAYWRIGHT set to the Playwright module. It intercepts every network
+request and checks the queued commands, not Google ingestion.
