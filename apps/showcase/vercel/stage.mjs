@@ -1,7 +1,7 @@
 // Run only inside a disposable build checkout. Never stage a preview or editor.
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { lstatSync, readFileSync, readdirSync, renameSync } from "node:fs";
+import { lstatSync, mkdtempSync, readFileSync, readdirSync, renameSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 
 const here = fileURLToPath(new URL(".", import.meta.url));
@@ -13,6 +13,14 @@ assert.equal(process.env.VERCEL_GIT_REPO_SLUG, "outpost");
 assert.equal(process.env.VERCEL_GIT_COMMIT_REF, "main");
 const json = file => JSON.parse(readFileSync(file, "utf8"));
 assert.equal(json("package.json").name, "outpost-showcase-vercel");
+// Restored local npm packages can also bring back their previous staging
+// directory. Quarantine both paths outside the application before assembly.
+const quarantine = mkdtempSync("../.discarded-stage-");
+for (const path of ["../.server-portal", "packages"]) {
+  if (lstatSync(path, { throwIfNoEntry: false })) {
+    renameSync(path, quarantine + "/" + path.split("/").at(-1));
+  }
+}
 execFileSync(process.execPath, ["assemble.mjs", "--portal"], { cwd: "..", stdio: "inherit" });
 const source = "../.server-portal/";
 assert.equal(json(source + "package.json").dependencies.next, json("package.json").dependencies.next);
@@ -23,10 +31,5 @@ for (const key of ["regions", "buildCommand", "framework"]) {
 }
 assert.equal(config.installCommand, "node stage.mjs && " + generated.installCommand);
 for (const file of readdirSync(source)) {
-  // npm can restore a local dependency into the disposable build root.
-  // Move the entire cached tree aside so stale files cannot join the archive.
-  if (file === "packages" && lstatSync(file, { throwIfNoEntry: false })) {
-    renameSync(file, source + ".previous-packages");
-  }
   if (file !== "vercel.json") renameSync(source + file, file);
 }
